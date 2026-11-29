@@ -52,6 +52,15 @@ const messages = {
     sourceBadge: "local demo",
     githubBadge: "GitHub main",
     openPr: "PR #{number} under review ↗",
+    feedback: "PR feedback",
+    feedbackCaps: "PULL REQUEST",
+    feedbackEmpty: "No review feedback yet.",
+    feedbackError: "Could not load PR feedback.",
+    suggestionCaps: "REVIEW SUGGESTION",
+    suggestionTitle: "Apply suggestion",
+    suggestionApply: "Commit to PR",
+    suggestionDone: "The suggestion was committed to the PR branch.",
+    reviewState: { APPROVED: "Approved", CHANGES_REQUESTED: "Changes requested", COMMENTED: "Review comment" },
     mergedPr: "PR #{number} was merged. Showing current main.",
     closedPr: "PR #{number} was closed. Showing current main.",
     prStatusError: "Could not check PR #{number}; current main is shown.",
@@ -150,6 +159,15 @@ const messages = {
     sourceBadge: "ローカルの例",
     githubBadge: "GitHub正本",
     openPr: "レビュー中のPR #{number} ↗",
+    feedback: "PRの指摘",
+    feedbackCaps: "プルリクエスト",
+    feedbackEmpty: "レビュー指摘はまだありません。",
+    feedbackError: "PRの指摘を取得できませんでした。",
+    suggestionCaps: "変更提案",
+    suggestionTitle: "提案を採用",
+    suggestionApply: "PRにコミット",
+    suggestionDone: "変更提案をPRブランチにコミットしました。",
+    reviewState: { APPROVED: "承認", CHANGES_REQUESTED: "修正依頼", COMMENTED: "レビューコメント" },
     mergedPr: "PR #{number}はマージ済みです。最新の正本を表示しています。",
     closedPr: "PR #{number}はクローズ済みです。最新の正本を表示しています。",
     prStatusError: "PR #{number}の状態を確認できません。正本を表示しています。",
@@ -252,8 +270,77 @@ function clearPrQuery() {
   url.searchParams.delete("pr");
   history.replaceState(null, "", url.pathname + url.search + url.hash);
 }
+let pendingSuggestion = null;
+async function openFeedback() {
+  const number = Number(new URLSearchParams(location.search).get("pr"));
+  if (!number) return;
+  $("feedback-list").replaceChildren();
+  $("feedback-status").textContent = "…";
+  $("feedback-dialog").showModal();
+  try {
+    const response = await fetch(`/api/pr-feedback?number=${number}`, {
+      cache: "no-store", headers: editorToken ? { "X-Editor-Token": editorToken } : {},
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || t("feedbackError"));
+    $("feedback-status").textContent = result.feedback.length ? "" : t("feedbackEmpty");
+    for (const feedback of result.feedback) {
+      const card = item("article", "feedback-card");
+      const heading = item("strong", "", feedback.kind === "review"
+        ? (t("reviewState")[feedback.state] || t("feedback"))
+        : feedback.kind === "line" ? `${feedback.path}:${feedback.line}` : t("feedback"));
+      card.append(heading, item("small", "", ` ${feedback.author} · ${feedback.at || ""}`));
+      if (feedback.body) card.append(item("p", "", feedback.body));
+      if (feedback.can_apply_suggestion) {
+        const apply = item("button", "secondary", t("suggestionTitle"));
+        apply.type = "button";
+        apply.addEventListener("click", () => openSuggestion(number, feedback.id));
+        card.append(apply);
+      }
+      if (typeof feedback.url === "string" && feedback.url.startsWith("https://github.com/")) {
+        const link = item("a", "", "GitHub ↗");
+        link.href = feedback.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        card.append(link);
+      }
+      $("feedback-list").append(card);
+    }
+  } catch (error) { $("feedback-status").textContent = error.message; }
+}
+async function openSuggestion(number, commentId) {
+  pendingSuggestion = null;
+  $("suggestion-status").textContent = "…";
+  $("suggestion-diff").textContent = "";
+  $("suggestion-apply").disabled = true;
+  $("suggestion-dialog").showModal();
+  try {
+    const result = await api("/api/pr-suggestion-preview", { number, comment_id: commentId });
+    pendingSuggestion = { number, comment_id: commentId, preview_hash: result.preview_hash };
+    $("suggestion-diff").textContent = result.diff;
+    $("suggestion-status").textContent = "";
+    $("suggestion-apply").disabled = false;
+  } catch (error) { $("suggestion-status").textContent = error.message; }
+}
+$("feedback-open").addEventListener("click", openFeedback);
+$("suggestion-apply").addEventListener("click", async () => {
+  if (!pendingSuggestion) return;
+  $("suggestion-apply").disabled = true;
+  try {
+    await api("/api/pr-suggestion-apply", pendingSuggestion);
+    $("suggestion-status").textContent = t("suggestionDone");
+    pendingSuggestion = null;
+    $("suggestion-dialog").close();
+    $("feedback-dialog").close();
+    await openFeedback();
+  } catch (error) {
+    $("suggestion-status").textContent = error.message;
+    $("suggestion-apply").disabled = false;
+  }
+});
 async function refreshPrStatus() {
   $("active-pr").hidden = true;
+  $("feedback-open").hidden = true;
   const number = new URLSearchParams(location.search).get("pr");
   if (!number) return;
   if (!state.publishing || !/^[1-9]\d*$/.test(number)) {
@@ -271,6 +358,7 @@ async function refreshPrStatus() {
       $("active-pr").href = pull.url;
       $("active-pr").textContent = t("openPr").replace("{number}", number);
       $("active-pr").hidden = false;
+      $("feedback-open").hidden = false;
     } else {
       clearPrQuery();
       status(t(pull.state === "merged" ? "mergedPr" : "closedPr").replace("{number}", number));

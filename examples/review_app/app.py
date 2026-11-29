@@ -27,6 +27,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
 from trikedb import TrikeDB
 
@@ -503,7 +504,8 @@ def apply_operations(original: str, proposal: Proposal) -> str:
         try:
             graph = TrikeDB(candidate, validate_on_load=True)
             from trikedb.agent_workflow import _definition
-            for workflow_id in (document.get("workflows") or {}):
+
+            for workflow_id in document.get("workflows") or {}:
                 _definition(graph, workflow_id)
         except (ValueError, TypeError) as exc:
             raise HTTPException(400, f"Invalid graph: {exc}") from exc
@@ -611,6 +613,15 @@ def history(request: Request):
 
 @app.get("/api/pr-status")
 def pr_status(request: Request, number: int):
+    pull = graph_pull(request, number)
+    return {
+        "number": number,
+        "state": "merged" if pull.get("merged_at") else pull.get("state"),
+        "url": f"https://github.com/{REPOSITORY}/pull/{number}",
+    }
+
+
+def graph_pull(request: Request, number: int, *, open_only: bool = False):
     if not configured():
         raise HTTPException(503, "GitHub App is not connected")
     require_editor(request)
@@ -620,18 +631,220 @@ def pr_status(request: Request, number: int):
     base = pull.get("base") or {}
     head = pull.get("head") or {}
     if not (
-        (base.get("repo") or {}).get("full_name", "").lower()
-        == REPOSITORY.lower()
+        (base.get("repo") or {}).get("full_name", "").lower() == REPOSITORY.lower()
         and base.get("ref") == "main"
         and pull.get("title") == f"Graph proposal: {REPO_FILE}"
         and re.fullmatch(r"trikedb/review-[0-9a-f]{16}", head.get("ref") or "")
     ):
         raise HTTPException(404, "PR does not belong to this graph")
-    return {
-        "number": number,
-        "state": "merged" if pull.get("merged_at") else pull.get("state"),
-        "url": f"https://github.com/{REPOSITORY}/pull/{number}",
-    }
+    if open_only and pull.get("state") != "open":
+        raise HTTPException(409, "PR is no longer open")
+    if (
+        open_only
+        and (head.get("repo") or {}).get("full_name", "").lower() != REPOSITORY.lower()
+    ):
+        raise HTTPException(403, "PR branch is not in the connected repository")
+    return pull
+
+
+def github_pages(token: str, path: str) -> list[dict]:
+    items = []
+    for page in range(1, 6):
+        batch = git_request(token, "GET", f"{path}?per_page=100&page={page}")
+        if not isinstance(batch, list):
+            raise HTTPException(502, "Unexpected GitHub response")
+        items.extend(batch)
+        if len(batch) < 100:
+            break
+    return items
+
+
+def suggestion_lines(body: str) -> list[str] | None:
+    fences = re.findall(
+        r"^```suggestion\s*\r?\n([\s\S]*?)^```[ \t]*$", body or "", re.MULTILINE
+    )
+    if len(fences) != 1:
+        return None
+    content = fences[0].removesuffix("\n").removesuffix("\r")
+    return content.splitlines() if content else []
+
+
+def suggested_yaml(source: str, comment: dict) -> str:
+    replacement = suggestion_lines(comment.get("body", ""))
+    start = comment.get("start_line") or comment.get("line")
+    end = comment.get("line")
+    if (
+        replacement is None
+        or not isinstance(start, int)
+        or not isinstance(end, int)
+        or start < 1
+        or end < start
+        or end - start > 79
+        or comment.get("side") != "RIGHT"
+        or (comment.get("start_line") and comment.get("start_side") != "RIGHT")
+    ):
+        raise HTTPException(400, "Suggestion cannot be applied automatically")
+    lines = source.splitlines()
+    if end > len(lines):
+        raise HTTPException(409, "Suggestion line is no longer present")
+    result = "\n".join(lines[: start - 1] + replacement + lines[end:])
+    return result + ("\n" if source.endswith("\n") else "")
+
+
+def prepared_suggestion(request: Request, number: int, comment_id: int):
+    if comment_id < 1:
+        raise HTTPException(400, "Invalid comment ID")
+    pull = graph_pull(request, number, open_only=True)
+    token = installation_token()
+    comment = git_request(token, "GET", f"/pulls/comments/{comment_id}")
+    if (
+        comment.get("pull_request_url")
+        != f"{GITHUB_API}/repos/{REPOSITORY}/pulls/{number}"
+        or comment.get("path") != REPO_FILE
+        or comment.get("commit_id") != (pull.get("head") or {}).get("sha")
+    ):
+        raise HTTPException(
+            409, "Suggestion is not on this graph at the current PR head"
+        )
+    head = pull["head"]
+    file = git_request(token, "GET", f"/contents/{REPO_FILE}?ref={head['sha']}")
+    source = base64.b64decode(file["content"]).decode("utf-8")
+    updated = suggested_yaml(source, comment)
+    if updated == source:
+        raise HTTPException(400, "Suggestion makes no change")
+    with tempfile.TemporaryDirectory() as directory:
+        candidate = Path(directory) / "candidate.yaml"
+        candidate.write_text(updated, encoding="utf-8")
+        try:
+            graph = TrikeDB(candidate, validate_on_load=True)
+            from trikedb.agent_workflow import _definition
+
+            for workflow_id in yaml.load(updated).get("workflows") or {}:
+                _definition(graph, workflow_id)
+        except (ValueError, TypeError, AttributeError, YAMLError) as exc:
+            raise HTTPException(400, f"Invalid suggested graph: {exc}") from exc
+    digest = hashlib.sha256(
+        json.dumps(
+            {
+                "number": number,
+                "comment_id": comment_id,
+                "head": head["sha"],
+                "file_sha": file["sha"],
+                "updated": updated,
+            },
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+    diff = "".join(
+        difflib.unified_diff(
+            source.splitlines(keepends=True),
+            updated.splitlines(keepends=True),
+            fromfile=f"a/{REPO_FILE}",
+            tofile=f"b/{REPO_FILE}",
+        )
+    )
+    return token, pull, file, updated, digest, diff
+
+
+@app.get("/api/pr-feedback")
+def pr_feedback(request: Request, number: int):
+    pull = graph_pull(request, number)
+    token = installation_token()
+    reviews = github_pages(token, f"/pulls/{number}/reviews")
+    inline = github_pages(token, f"/pulls/{number}/comments")
+    conversation = github_pages(token, f"/issues/{number}/comments")
+    feedback = [
+        *(
+            {
+                "kind": "review",
+                "id": item["id"],
+                "state": item.get("state"),
+                "author": (item.get("user") or {}).get("login", "Unknown"),
+                "body": item.get("body") or "",
+                "at": item.get("submitted_at"),
+                "url": item.get("html_url"),
+            }
+            for item in reviews
+            if item.get("submitted_at") and item.get("state") != "PENDING"
+        ),
+        *(
+            {
+                "kind": "line",
+                "id": item["id"],
+                "author": (item.get("user") or {}).get("login", "Unknown"),
+                "body": item.get("body") or "",
+                "at": item.get("created_at"),
+                "url": item.get("html_url"),
+                "path": item.get("path"),
+                "line": item.get("line") or item.get("original_line"),
+                "can_apply_suggestion": bool(
+                    pull.get("state") == "open"
+                    and item.get("path") == REPO_FILE
+                    and item.get("commit_id") == (pull.get("head") or {}).get("sha")
+                    and isinstance(item.get("line"), int)
+                    and item["line"] > 0
+                    and suggestion_lines(item.get("body", "")) is not None
+                    and item.get("side") == "RIGHT"
+                    and (
+                        not item.get("start_line") or item.get("start_side") == "RIGHT"
+                    )
+                ),
+            }
+            for item in inline
+        ),
+        *(
+            {
+                "kind": "conversation",
+                "id": item["id"],
+                "author": (item.get("user") or {}).get("login", "Unknown"),
+                "body": item.get("body") or "",
+                "at": item.get("created_at"),
+                "url": item.get("html_url"),
+            }
+            for item in conversation
+        ),
+    ]
+    feedback.sort(key=lambda item: item.get("at") or "")
+    return {"number": number, "feedback": feedback}
+
+
+class SuggestionRequest(BaseModel):
+    number: int = Field(gt=0)
+    comment_id: int = Field(gt=0)
+    preview_hash: str | None = None
+
+
+@app.post("/api/pr-suggestion-preview")
+def suggestion_preview(body: SuggestionRequest, request: Request):
+    _, _, _, _, digest, diff = prepared_suggestion(
+        request, body.number, body.comment_id
+    )
+    return {"diff": diff, "preview_hash": digest}
+
+
+@app.post("/api/pr-suggestion-apply")
+def suggestion_apply(body: SuggestionRequest, request: Request):
+    token, pull, file, updated, digest, _ = prepared_suggestion(
+        request, body.number, body.comment_id
+    )
+    if not body.preview_hash or not secrets.compare_digest(body.preview_hash, digest):
+        raise HTTPException(409, "Preview the current suggestion diff again")
+    head = pull["head"]
+    current = git_request(token, "GET", f"/git/ref/heads/{head['ref']}")
+    if current["object"]["sha"] != head["sha"]:
+        raise HTTPException(409, "PR changed; preview the suggestion again")
+    written = git_request(
+        token,
+        "PUT",
+        f"/contents/{REPO_FILE}",
+        {
+            "message": f"docs(graph): apply review suggestion #{body.comment_id}",
+            "content": base64.b64encode(updated.encode()).decode(),
+            "sha": file["sha"],
+            "branch": head["ref"],
+        },
+    )
+    return {"url": pull.get("html_url"), "commit_sha": written["commit"]["sha"]}
 
 
 @app.post("/api/preview")

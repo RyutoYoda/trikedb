@@ -417,6 +417,10 @@ dialog {
 .history-row a { font-weight: 700; overflow-wrap: anywhere; }
 .history-row small { display: block; margin-top: 5px; color: #7186a2; }
 .pr-status-link { text-decoration: none; white-space: nowrap; }
+.feedback-card { border: 1px solid #d8e4f2; border-radius: 10px; padding: 13px; margin: 10px 0; overflow-wrap: anywhere; }
+.feedback-card small { color: #7186a2; margin-left: 8px; }
+.feedback-card p { white-space: pre-wrap; margin: 10px 0; }
+.feedback-card button, .feedback-card a { display: inline-block; margin: 4px 8px 0 0; }
 dialog::backdrop {
   background: #1837577d;
 }

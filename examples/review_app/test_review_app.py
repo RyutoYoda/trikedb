@@ -60,19 +60,28 @@ class ReviewAppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
 
     def test_step_action_contract_survives_editor_preview(self):
-        operation = {**self.proposal["operations"][0], "agent": {
-            "affects": [{"concept": "report-table", "operation": "create"}],
-            "executor": {"kind": "mcp", "server": "example-service",
-                         "tool": "archive_report", "parameter_map": {"id": "report_id"}},
-        }}
-        response = self.client.post("/api/preview", json={
-            **self.proposal, "operations": [operation]})
+        operation = {
+            **self.proposal["operations"][0],
+            "agent": {
+                "affects": [{"concept": "report-table", "operation": "create"}],
+                "executor": {
+                    "kind": "mcp",
+                    "server": "example-service",
+                    "tool": "archive_report",
+                    "parameter_map": {"id": "report_id"},
+                },
+            },
+        }
+        response = self.client.post(
+            "/api/preview", json={**self.proposal, "operations": [operation]}
+        )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIn("archive_report", response.json()["diff"])
         self.assertIn("report-table", response.json()["diff"])
         operation["agent"]["affects"][0]["concept"] = "missing-concept"
-        response = self.client.post("/api/preview", json={
-            **self.proposal, "operations": [operation]})
+        response = self.client.post(
+            "/api/preview", json={**self.proposal, "operations": [operation]}
+        )
         self.assertEqual(response.status_code, 400)
         self.assertIn("unknown affects concept", response.text)
 
@@ -177,30 +186,172 @@ class ReviewAppTests(unittest.TestCase):
             patch.object(module, "installation_token", return_value="test-token"),
             patch.object(module, "git_request", return_value=pull) as github,
         ):
-            self.assertEqual(self.client.get("/api/pr-status?number=27").status_code, 403)
+            self.assertEqual(
+                self.client.get("/api/pr-status?number=27").status_code, 403
+            )
             headers = {"X-Editor-Token": "editor-secret"}
             response = self.client.get("/api/pr-status?number=27", headers=headers)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()["state"], "merged")
             self.assertEqual(
-                response.json()["url"], "https://github.com/example-org/graph-repo/pull/27"
+                response.json()["url"],
+                "https://github.com/example-org/graph-repo/pull/27",
             )
             github.assert_called_once_with("test-token", "GET", "/pulls/27")
             pull["merged_at"] = None
             self.assertEqual(
-                self.client.get("/api/pr-status?number=27", headers=headers).json()["state"],
+                self.client.get("/api/pr-status?number=27", headers=headers).json()[
+                    "state"
+                ],
                 "closed",
             )
             pull["state"] = "open"
             self.assertEqual(
-                self.client.get("/api/pr-status?number=27", headers=headers).json()["state"],
+                self.client.get("/api/pr-status?number=27", headers=headers).json()[
+                    "state"
+                ],
                 "open",
             )
             pull["title"] = "Unrelated proposal"
             self.assertEqual(
-                self.client.get("/api/pr-status?number=27", headers=headers).status_code,
+                self.client.get(
+                    "/api/pr-status?number=27", headers=headers
+                ).status_code,
                 404,
             )
+
+    def test_review_suggestion_requires_current_head_and_preview_before_commit(self):
+        path = "ontology/example.yaml"
+        line = self.original.splitlines().index("    label: Daily order report") + 1
+        pull = {
+            "number": 27,
+            "state": "open",
+            "html_url": "https://github.com/example-org/graph-repo/pull/27",
+            "title": f"Graph proposal: {path}",
+            "base": {"ref": "main", "repo": {"full_name": "example-org/graph-repo"}},
+            "head": {
+                "ref": "trikedb/review-0123456789abcdef",
+                "sha": "head-sha",
+                "repo": {"full_name": "example-org/graph-repo"},
+            },
+        }
+        comment = {
+            "id": 31,
+            "body": "```suggestion\n    label: Daily orders report\n```",
+            "path": path,
+            "line": line,
+            "side": "RIGHT",
+            "commit_id": "head-sha",
+            "pull_request_url": "https://api.github.com/repos/example-org/graph-repo/pulls/27",
+        }
+        calls = []
+
+        def fake_git(_token, method, endpoint, body=None):
+            calls.append((method, endpoint, body))
+            if endpoint == "/pulls/27":
+                return pull
+            if endpoint == "/pulls/comments/31":
+                return comment
+            if endpoint == f"/contents/{path}?ref=head-sha":
+                import base64
+
+                return {
+                    "sha": "file-sha",
+                    "content": base64.b64encode(self.original.encode()).decode(),
+                }
+            if endpoint == "/git/ref/heads/trikedb/review-0123456789abcdef":
+                return {"object": {"sha": "head-sha"}}
+            if method == "PUT":
+                return {"commit": {"sha": "new-sha"}}
+            raise AssertionError(endpoint)
+
+        with (
+            patch.object(module, "configured", return_value=True),
+            patch.object(module, "EDITOR_TOKEN", "editor-secret"),
+            patch.object(module, "REPOSITORY", "example-org/graph-repo"),
+            patch.object(module, "REPO_FILE", path),
+            patch.object(module, "installation_token", return_value="test-token"),
+            patch.object(module, "git_request", side_effect=fake_git),
+        ):
+            headers = {"X-Editor-Token": "editor-secret"}
+            self.assertEqual(
+                self.client.post(
+                    "/api/pr-suggestion-preview", json={"number": 27, "comment_id": 31}
+                ).status_code,
+                403,
+            )
+            preview = self.client.post(
+                "/api/pr-suggestion-preview",
+                json={"number": 27, "comment_id": 31},
+                headers=headers,
+            )
+            self.assertEqual(preview.status_code, 200, preview.text)
+            self.assertIn("Daily orders report", preview.json()["diff"])
+            stale = self.client.post(
+                "/api/pr-suggestion-apply",
+                json={"number": 27, "comment_id": 31, "preview_hash": "0" * 64},
+                headers=headers,
+            )
+            self.assertEqual(stale.status_code, 409)
+            self.assertFalse(any(method == "PUT" for method, _, _ in calls))
+            comment["commit_id"] = "old-head"
+            self.assertEqual(
+                self.client.post(
+                    "/api/pr-suggestion-apply",
+                    json={
+                        "number": 27,
+                        "comment_id": 31,
+                        "preview_hash": preview.json()["preview_hash"],
+                    },
+                    headers=headers,
+                ).status_code,
+                409,
+            )
+            comment["commit_id"] = "head-sha"
+            applied = self.client.post(
+                "/api/pr-suggestion-apply",
+                json={
+                    "number": 27,
+                    "comment_id": 31,
+                    "preview_hash": preview.json()["preview_hash"],
+                },
+                headers=headers,
+            )
+            self.assertEqual(applied.status_code, 200, applied.text)
+            self.assertEqual(applied.json()["commit_sha"], "new-sha")
+            self.assertEqual(sum(method == "PUT" for method, _, _ in calls), 1)
+            comment["body"] = "```suggestion\n    label: [invalid\n```"
+            self.assertEqual(
+                self.client.post(
+                    "/api/pr-suggestion-preview",
+                    json={"number": 27, "comment_id": 31},
+                    headers=headers,
+                ).status_code,
+                400,
+            )
+            comment["body"] = "```suggestion\n    label: Daily orders report\n```"
+            comment["path"] = "other.yaml"
+            self.assertEqual(
+                self.client.post(
+                    "/api/pr-suggestion-preview",
+                    json={"number": 27, "comment_id": 31},
+                    headers=headers,
+                ).status_code,
+                409,
+            )
+
+    def test_suggestion_must_keep_graph_valid(self):
+        line = self.original.splitlines().index("    label: Daily order report") + 1
+        comment = {
+            "body": "```suggestion\n    label: [invalid\n```",
+            "line": line,
+            "side": "RIGHT",
+        }
+        changed = module.suggested_yaml(self.original, comment)
+        self.assertIn("label: [invalid", changed)
+        comment["side"] = "LEFT"
+        with self.assertRaises(module.HTTPException):
+            module.suggested_yaml(self.original, comment)
 
     def test_draft_pr_requires_current_preview_and_targets_main(self):
         calls = []
