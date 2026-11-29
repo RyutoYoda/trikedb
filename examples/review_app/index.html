@@ -20,6 +20,7 @@
         <button id="redo" class="secondary history-action" type="button" disabled aria-label="Redo" title="Redo (⇧⌘Z / Ctrl+Y)">↷</button>
         <span id="source-badge" class="badge">Loading graph…</span
         ><a id="active-pr" class="secondary pr-status-link" target="_blank" rel="noopener noreferrer" hidden></a
+        ><button id="feedback-open" class="secondary" type="button" hidden data-i18n="feedback">PR feedback</button
         ><button id="history-open" class="secondary" type="button" data-i18n="history">History</button
         ><button
           id="setup-open"
@@ -135,6 +136,17 @@
           </button>
         </div>
       </form>
+    </dialog>
+    <dialog id="feedback-dialog" class="review-dialog">
+      <div class="dialog-head"><div><small data-i18n="feedbackCaps">PULL REQUEST</small><h2 data-i18n="feedback">PR feedback</h2></div>
+        <button class="icon-close" type="button" data-close="feedback-dialog" aria-label="Close">×</button></div>
+      <div class="review-body"><p id="feedback-status" role="status"></p><div id="feedback-list"></div></div>
+    </dialog>
+    <dialog id="suggestion-dialog" class="review-dialog">
+      <div class="dialog-head"><div><small data-i18n="suggestionCaps">REVIEW SUGGESTION</small><h2 data-i18n="suggestionTitle">Apply suggestion</h2></div>
+        <button class="icon-close" type="button" data-close="suggestion-dialog" aria-label="Close">×</button></div>
+      <div class="review-body"><p id="suggestion-status" role="status"></p><pre id="suggestion-diff"></pre></div>
+      <div class="dialog-actions"><button id="suggestion-apply" class="primary" type="button" disabled data-i18n="suggestionApply">Commit to PR</button></div>
     </dialog>
     <dialog id="review-dialog">
       <div class="dialog-head">

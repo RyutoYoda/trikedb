@@ -33,10 +33,18 @@ def main():
             "document.querySelectorAll('.workflow-flow .connection-label').length === 3"
         )
         assert page.locator(".workflow-flow marker#workflow-arrowhead").count() == 1
-        assert page.locator(".workflow-flow .connection-path[marker-end='url(#workflow-arrowhead)']").count() == 3
-        assert all("×" not in label for label in page.locator(
-            ".workflow-flow .connection-label text"
-        ).all_text_contents())
+        assert (
+            page.locator(
+                ".workflow-flow .connection-path[marker-end='url(#workflow-arrowhead)']"
+            ).count()
+            == 3
+        )
+        assert all(
+            "×" not in label
+            for label in page.locator(
+                ".workflow-flow .connection-label text"
+            ).all_text_contents()
+        )
         upper, lower = [
             step.bounding_box() for step in branch.locator(".step-wrap").all()
         ]
@@ -119,12 +127,24 @@ def main():
             route.fulfill(response=response, json=state)
 
         page.route("**/api/state", publishing_state)
-        page.route("**/api/pr", lambda route: route.fulfill(json={
-            "number": 7, "url": "https://github.com/example/graph/pull/7",
-        }))
-        page.route("**/api/pr-status?*", lambda route: route.fulfill(json={
-            "state": "open", "url": "https://github.com/example/graph/pull/7",
-        }))
+        page.route(
+            "**/api/pr",
+            lambda route: route.fulfill(
+                json={
+                    "number": 7,
+                    "url": "https://github.com/example/graph/pull/7",
+                }
+            ),
+        )
+        page.route(
+            "**/api/pr-status?*",
+            lambda route: route.fulfill(
+                json={
+                    "state": "open",
+                    "url": "https://github.com/example/graph/pull/7",
+                }
+            ),
+        )
         page.reload(wait_until="networkidle")
         page.locator("#review-bottom").click()
         page.locator("#source").fill("Example guide")
@@ -136,11 +156,62 @@ def main():
         assert "#7" in page.locator("#pr-success").inner_text()
         assert "merge" in page.locator("#pr-success").inner_text().lower()
         assert page.locator("#pr-success a").get_attribute("href") == (
-            "https://github.com/example/graph/pull/7")
+            "https://github.com/example/graph/pull/7"
+        )
         page.locator("#pr-success-close").click()
         page.locator("#language").click()
         page.locator("#review-bottom").click()
         assert "作成しました" in page.locator("#pr-success").inner_text()
+        page.locator("#review-dialog .icon-close").click()
+        page.route(
+            "**/api/pr-feedback?*",
+            lambda route: route.fulfill(
+                json={
+                    "number": 7,
+                    "feedback": [
+                        {
+                            "kind": "line",
+                            "id": 31,
+                            "author": "reviewer",
+                            "body": "```suggestion\n    label: Daily orders report\n```",
+                            "path": "ontology/example.yaml",
+                            "line": 18,
+                            "at": "2026-11-29T00:00:00Z",
+                            "can_apply_suggestion": True,
+                        }
+                    ],
+                }
+            ),
+        )
+        page.route(
+            "**/api/pr-suggestion-preview",
+            lambda route: route.fulfill(
+                json={
+                    "diff": "-    label: Daily order report\n+    label: Daily orders report",
+                    "preview_hash": "a" * 64,
+                }
+            ),
+        )
+        page.route(
+            "**/api/pr-suggestion-apply",
+            lambda route: route.fulfill(
+                json={
+                    "url": "https://github.com/example/graph/pull/7",
+                    "commit_sha": "b" * 40,
+                }
+            ),
+        )
+        page.locator("#feedback-open").click()
+        page.locator("#feedback-dialog .feedback-card").first.wait_for()
+        assert page.locator("#feedback-dialog .feedback-card").count() == 1
+        page.locator("#feedback-dialog .feedback-card button").click()
+        page.wait_for_function(
+            "document.querySelector('#suggestion-diff').textContent.includes('Daily orders report')"
+        )
+        assert "Daily orders report" in page.locator("#suggestion-diff").inner_text()
+        page.locator("#suggestion-apply").click()
+        page.locator("#suggestion-dialog").wait_for(state="hidden")
+        assert page.locator("#feedback-dialog").is_visible()
         assert not errors, errors
         browser.close()
 
