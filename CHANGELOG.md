@@ -5,6 +5,15 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.1.0
+
+- Preserve SPARQL SELECT XSD booleans and numbers as Python `bool`, `int`,
+  and `float` in both RDFLib and PyOxigraph results. This changes the result
+  value types of `sparql()`; use `sparql_lexical()` for the previous string
+  values.
+- Show a clear, bilingual draft PR creation confirmation in the OSS ontology
+  editor, with a link and an explicit reminder that the PR still needs merging.
+
 ## 2.0.6
 
 - Declare intended effects and trusted MCP executor bindings on workflow steps,
