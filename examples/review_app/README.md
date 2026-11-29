@@ -36,6 +36,8 @@ Alternatively, register your own GitHub App and set these environment variables 
 
 The editor token in this example is one shared secret. For a multiuser deployment, put authenticated access control and TLS in front of the service, issue user specific authorization, and record the authenticated identity in the PR. Do not expose this sample directly to the internet as an anonymous editor. Browser drafts use local storage and are scoped to the browser; they are not a collaboration system.
 
+After a draft PR is created, the editor shows its number and link and explains that the canonical graph changes only after merge. This success state can be dismissed without discarding the PR.
+
 The example uses simple cards for graph editing. It does not replace the full TrikeDB HTML workbench.
 
 ## Cloudflare Workers demo

@@ -37,6 +37,10 @@ const messages = {
     discard: "Discard changes",
     preview: "1. Preview YAML diff",
     publish: "2. Create draft PR",
+    prCreated: "Draft PR #{number} created",
+    prCreatedDetail: "The proposal is ready for review. The canonical graph changes only after the PR is merged.",
+    prCreatedOpen: "Open PR ↗",
+    prCreatedClose: "Close",
     processMap: "Process map",
     relationMap: "Relationship map",
     linkNode: "+ Link a node",
@@ -131,6 +135,10 @@ const messages = {
     discard: "変更を破棄",
     preview: "① YAML差分を確認",
     publish: "② ドラフトPRを作成",
+    prCreated: "ドラフトPR #{number}を作成しました！",
+    prCreatedDetail: "レビュー用の提案を作成しました。正本グラフへの反映にはPRのマージが必要です。",
+    prCreatedOpen: "PRを開く ↗",
+    prCreatedClose: "閉じる",
     processMap: "工程の流れ",
     relationMap: "関係のマップ",
     linkNode: "＋ノードを紐付け",
@@ -221,7 +229,19 @@ function translatePage() {
     if (number)
       $("active-pr").textContent = t("openPr").replace("{number}", number);
   }
+  if (!$("pr-success").hidden)
+    renderPrSuccess($("pr-success").dataset.number, $("pr-link").href);
   if (state) render();
+}
+
+function renderPrSuccess(number, url) {
+  $("pr-success").dataset.number = String(number);
+  $("pr-success-title").textContent = t("prCreated").replace("{number}", number);
+  $("pr-success-detail").textContent = t("prCreatedDetail");
+  $("pr-link").href = url;
+  $("pr-link").textContent = t("prCreatedOpen");
+  $("pr-success-close").textContent = t("prCreatedClose");
+  $("pr-success").hidden = false;
 }
 
 function status(message) {
@@ -1059,6 +1079,7 @@ function proposal() {
   };
 }
 function openReview() {
+  if (draft.length) $("pr-success").hidden = true;
   $("operations").replaceChildren(
     ...draft.map((change) =>
       item(
@@ -1073,7 +1094,7 @@ function openReview() {
     : t("noChanges");
   const stale = draft.length && draftBaseSha !== state.sha;
   $("preview").disabled = !draft.length || stale;
-  $("publish").disabled = !previewHash || !state.publishing;
+  $("publish").disabled = !draft.length || !previewHash || !state.publishing;
   $("review-error").textContent = stale ? t("invalidDraft") : "";
   $("review-dialog").showModal();
 }
@@ -1099,9 +1120,6 @@ $("publish").addEventListener("click", async () => {
       ...proposal(),
       preview_hash: previewHash,
     });
-    $("pr-link").href = result.url;
-    $("pr-link").textContent = `Draft PR #${result.number} opened on GitHub ↗`;
-    $("pr-link").hidden = false;
     const url = new URL(location.href);
     url.searchParams.set("pr", String(result.number));
     history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -1109,10 +1127,15 @@ $("publish").addEventListener("click", async () => {
     draft = [];
     redoDraft = [];
     saveDraft();
+    $("publish").disabled = true;
+    $("preview").disabled = true;
+    renderPrSuccess(result.number, result.url);
+    $("pr-success").scrollIntoView({ block: "nearest" });
   } catch (error) {
     $("review-error").textContent = error.message;
   }
 });
+$("pr-success-close").addEventListener("click", () => $("review-dialog").close());
 $("discard").addEventListener("click", () => {
   draft = [];
   redoDraft = [];

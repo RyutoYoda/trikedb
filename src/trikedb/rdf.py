@@ -19,6 +19,39 @@ from .model import OntologyError, Triple, _iri_node, _shorten
 
 PPLAN = "http://purl.org/net/p-plan#"
 PROV = "http://www.w3.org/ns/prov#"
+XSD = "http://www.w3.org/2001/XMLSchema#"
+
+
+def _binding_value(term, base: str, typed: bool):
+    """Keep RDF literal datatypes when returning a SELECT binding."""
+    # rdflib terms are str subclasses; Oxigraph terms expose their lexical
+    # value separately and stringify to N-Triples syntax.
+    lexical = str(term) if isinstance(term, str) else getattr(term, "value", term)
+    if not typed:
+        return _shorten(lexical, base)
+    datatype = getattr(term, "datatype", None)
+    datatype = str(getattr(datatype, "value", datatype))
+    if datatype == XSD + "boolean":
+        if str(lexical).lower() in {"true", "1"}:
+            return True
+        if str(lexical).lower() in {"false", "0"}:
+            return False
+    elif datatype in {XSD + "integer", XSD + "long", XSD + "int",
+                      XSD + "short", XSD + "byte", XSD + "nonNegativeInteger",
+                      XSD + "positiveInteger", XSD + "nonPositiveInteger",
+                      XSD + "negativeInteger", XSD + "unsignedLong",
+                      XSD + "unsignedInt", XSD + "unsignedShort",
+                      XSD + "unsignedByte"}:
+        try:
+            return int(lexical)
+        except ValueError:
+            pass
+    elif datatype in {XSD + "decimal", XSD + "double", XSD + "float"}:
+        try:
+            return float(lexical)
+        except ValueError:
+            pass
+    return _shorten(lexical, base)
 
 
 def to_rdflib(db, base: str = "urn:trikedb:", node_props: bool = True,
@@ -154,12 +187,14 @@ def query_graph(db, base: str, engine: str = "rdflib"):
     return graph
 
 
-def sparql(db, query: str, base: str = "urn:trikedb:"):
+def sparql(db, query: str, base: str = "urn:trikedb:", *, typed: bool = True):
     """Run real SPARQL 1.1 (via rdflib) against the graph — reads and writes.
 
     The prefix `t:` is bound to `base`, so predicates are written
     `t:PROVIDES`. SELECT returns a list of {var: value} dicts with URIs
-    shortened back to plain names; ASK returns a bool. Update forms
+    shortened back to plain names and XSD scalar literals returned as Python
+    values. ``db.sparql_lexical()`` gives the legacy all-string SELECT result.
+    ASK returns a bool. Update forms
     (INSERT DATA, DELETE WHERE, ...) mutate the store and return the
     change in triple count.
 
@@ -189,7 +224,7 @@ def sparql(db, query: str, base: str = "urn:trikedb:"):
         "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\n" + query
     )
     if db.sparql_engine == "oxigraph":
-        rows = query_oxigraph(db, prefixed, base)
+        rows = query_oxigraph(db, prefixed, base, typed=typed)
         if rows is not NotImplemented:
             return rows
         # a CONSTRUCT or DESCRIBE: rdflib owns those, unchanged
@@ -209,12 +244,12 @@ def sparql(db, query: str, base: str = "urn:trikedb:"):
         row = {}
         for var, value in zip(result.vars, binding):
             if value is not None:
-                row[str(var)] = _shorten(value, base)
+                row[str(var)] = _binding_value(value, base, typed)
         rows.append(row)
     return rows
 
 
-def query_oxigraph(db, prefixed: str, base: str):
+def query_oxigraph(db, prefixed: str, base: str, *, typed: bool = True):
     """Answer a SELECT or ASK through oxigraph, in the same shape.
 
     Returns ``NotImplemented`` for query forms this path does not cover
@@ -244,7 +279,7 @@ def query_oxigraph(db, prefixed: str, base: str):
         row = {}
         for name, value in zip(names, solution):
             if value is not None:
-                row[name] = _shorten(value.value, base)
+                row[name] = _binding_value(value, base, typed)
         rows.append(row)
     return rows
 

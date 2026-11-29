@@ -488,6 +488,33 @@ pre {
   color: #b44245;
   margin-bottom: 12px;
 }
+.pr-success {
+  border: 1px solid #a8ddc7;
+  border-radius: 12px;
+  background: #f0fbf5;
+  padding: 18px;
+  margin-top: 18px;
+}
+.pr-success h3 {
+  color: #17633e;
+  margin: 0 0 8px;
+}
+.pr-success p {
+  margin: 0 0 16px;
+}
+.pr-success a {
+  display: inline-block;
+  padding: 9px 14px;
+  border: 1px solid #2869c4;
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 650;
+  text-decoration: none;
+}
+.pr-success a,
+.pr-success button {
+  margin-right: 8px;
+}
 a {
   color: #2167ba;
 }
