@@ -768,6 +768,10 @@ class TrikeDB:
         """Run a SPARQL 1.1 query. See rdf.sparql."""
         return rdf.sparql(self, query, base)
 
+    def sparql_lexical(self, query: str, base: str = "urn:trikedb:"):
+        """Run SPARQL with legacy string-valued SELECT bindings."""
+        return rdf.sparql(self, query, base, typed=False)
+
     def _query_oxigraph(self, prefixed: str, base: str):
         return rdf.query_oxigraph(self, prefixed, base)
 

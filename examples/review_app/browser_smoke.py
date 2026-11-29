@@ -109,6 +109,38 @@ def main():
         page.locator("#history-open").click()
         assert page.locator("#history-dialog").is_visible()
         assert "GitHub" in page.locator("#history-body").inner_text()
+        page.locator("#history-dialog .icon-close").click()
+
+        # Exercise the browser's completed PR state without publishing a PR.
+        def publishing_state(route):
+            response = route.fetch()
+            state = response.json()
+            state["publishing"] = True
+            route.fulfill(response=response, json=state)
+
+        page.route("**/api/state", publishing_state)
+        page.route("**/api/pr", lambda route: route.fulfill(json={
+            "number": 7, "url": "https://github.com/example/graph/pull/7",
+        }))
+        page.route("**/api/pr-status?*", lambda route: route.fulfill(json={
+            "state": "open", "url": "https://github.com/example/graph/pull/7",
+        }))
+        page.reload(wait_until="networkidle")
+        page.locator("#review-bottom").click()
+        page.locator("#source").fill("Example guide")
+        page.locator("#reason").fill("Clarify the sample workflow")
+        page.locator("#preview").click()
+        page.locator("#diff").wait_for(state="visible")
+        page.locator("#publish").click()
+        page.locator("#pr-success").wait_for(state="visible")
+        assert "#7" in page.locator("#pr-success").inner_text()
+        assert "merge" in page.locator("#pr-success").inner_text().lower()
+        assert page.locator("#pr-success a").get_attribute("href") == (
+            "https://github.com/example/graph/pull/7")
+        page.locator("#pr-success-close").click()
+        page.locator("#language").click()
+        page.locator("#review-bottom").click()
+        assert "作成しました" in page.locator("#pr-success").inner_text()
         assert not errors, errors
         browser.close()
 

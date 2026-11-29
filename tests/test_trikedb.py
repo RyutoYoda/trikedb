@@ -970,6 +970,32 @@ def test_sparql_ask(db):
     assert db.sparql("ASK { ?x t:NOPE ?y }") is False
 
 
+@pytest.mark.parametrize("engine", ["rdflib", "oxigraph"])
+def test_sparql_select_preserves_scalar_types(tmp_path, engine):
+    path = tmp_path / "typed.yaml"
+    db = TrikeDB(path, sparql_engine=engine)
+    db.set_node("sample", flag=False, enabled=True, count=3, ratio=1.5,
+                name="false")
+    db.save()
+    reopened = TrikeDB(path, read_only=True, sparql_engine=engine)
+    query = ("SELECT ?flag ?enabled ?count ?ratio ?name ?missing WHERE { "
+             "t:sample t:flag ?flag; t:enabled ?enabled; t:count ?count; "
+             "t:ratio ?ratio; t:name ?name . "
+             "OPTIONAL { t:sample t:unknown ?missing } }")
+    assert reopened.sparql(query) == [{
+        "flag": False, "enabled": True, "count": 3, "ratio": 1.5,
+        "name": "false",
+    }]
+    assert reopened.sparql_lexical(query) == [{
+        "flag": "false", "enabled": "true", "count": "3",
+        "ratio": "1.5", "name": "false",
+    }]
+    assert reopened.sparql(
+        "SELECT ?value ?node WHERE { "
+        "BIND(1.25 AS ?value) BIND(t:sample AS ?node) }"
+    ) == [{"value": 1.25, "node": "sample"}]
+
+
 def test_sparql_freetext_objects_are_literals():
     db = TrikeDB()
     db.add("T", "AFFECTED_BY", "2025-04 API v3: units changed")
@@ -3780,7 +3806,8 @@ def test_both_engines_answer_identically(engine, tmp_path):
     assert db.sparql(
         'SELECT ?x WHERE { ?x t:ratio "2.5"^^'
         "<http://www.w3.org/2001/XMLSchema#double> }") == [{"x": "RAW_CRM"}]
-    assert db.sparql("SELECT ?r WHERE { t:RAW_CRM t:ratio ?r }") == [{"r": "2.5"}]
+    assert db.sparql("SELECT ?r WHERE { t:RAW_CRM t:ratio ?r }") == [{"r": 2.5}]
+    assert db.sparql_lexical("SELECT ?r WHERE { t:RAW_CRM t:ratio ?r }") == [{"r": "2.5"}]
 
     # a free-text object is a literal, not a node
     assert db.sparql("SELECT ?e WHERE { t:T t:AFFECTED_BY ?e }") == [

@@ -171,7 +171,12 @@
         </label>
         <div id="review-error" class="error" role="alert"></div>
         <pre id="diff" hidden></pre>
-        <a id="pr-link" target="_blank" rel="noopener noreferrer" hidden></a>
+        <section id="pr-success" class="pr-success" role="status" hidden>
+          <h3 id="pr-success-title"></h3>
+          <p id="pr-success-detail"></p>
+          <a id="pr-link" class="primary" target="_blank" rel="noopener noreferrer"></a>
+          <button id="pr-success-close" class="secondary" type="button"></button>
+        </section>
       </div>
       <div class="dialog-actions">
         <button id="discard" class="danger" data-i18n="discard">
