@@ -2133,6 +2133,60 @@ def test_a_remote_save_does_not_try_to_make_a_directory(monkeypatch):
     assert ("a", "P", "b") in TrikeDB(url)
 
 
+def test_a_remote_save_clears_the_listing_that_hid_it(monkeypatch):
+    """A graph has to be readable by the process that just wrote it.
+
+    fsspec caches directory listings and the write path never updates them.
+    gcsfs reads that cache in _get_object and raises FileNotFoundError
+    straight out of it, with no request made, so once a listing has been
+    taken while the graph was absent, exists() keeps saying absent -- in the
+    very process that saved it. In production that was a 24KB graph in a
+    bucket, a server that answered every question with nothing, and not one
+    error line anywhere to say why.
+
+    MemoryFileSystem has the same .dircache and neither reads nor clears it,
+    so the two gcsfs behaviours are stood in for here: answering exists()
+    from the cached parent listing, and an invalidate_cache that actually
+    invalidates. Without the fix the assertion below fails; nothing else in
+    the test changes.
+    """
+    pytest.importorskip("fsspec")
+    from fsspec.implementations.memory import MemoryFileSystem
+
+    from trikedb import storage
+
+    def exists(self, path, **kwargs):
+        path = self._strip_protocol(path)
+        listing = self.dircache.get(self._parent(path))
+        if listing is None:
+            return path in self.store
+        return any(entry["name"] == path for entry in listing)
+
+    def invalidate_cache(self, path=None):
+        if path is None:
+            self.dircache.clear()
+            return
+        path = self._strip_protocol(path).rstrip("/")
+        while path and path != self.root_marker:
+            self.dircache.pop(path, None)
+            path = self._parent(path)
+
+    monkeypatch.setattr(MemoryFileSystem, "exists", exists)
+    monkeypatch.setattr(MemoryFileSystem, "invalidate_cache", invalidate_cache)
+
+    url = "memory://stale/graph.yaml"
+    # Listed once, before anything was written there. This is the whole
+    # setup: one listing, taken at the wrong moment.
+    MemoryFileSystem().dircache["/stale"] = []
+
+    db = TrikeDB(url, ontology={"P": "test predicate"})
+    db.add("a", "P", "b")
+    db.save()
+
+    assert storage.exists(url), \
+        "save() left a cached listing saying its own write is not there"
+
+
 def test_batch_autosave_writes_once(tmp_path):
     """Counted on a subclass, not by patching save onto the instance: a
     bound method stored back on the object it came from is a reference

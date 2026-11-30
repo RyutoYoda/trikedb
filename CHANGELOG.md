@@ -5,6 +5,12 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+- Clear the cached directory listing after a remote save. fsspec backends
+  cache listings and the write path never updates them; gcsfs answers
+  `exists()` out of that cache without a request, so a process that looked
+  before the graph was there kept being told it was not there -- including
+  the process that had just written it. A 24KB graph sat in a bucket while
+  every retrieval against it returned nothing and raised nothing.
 - Stop asking object storage to create a directory before a remote save.
   fsspec calls `makedirs()` on the parent of every write; object stores have
   no parent to make, and on GCS the call needs `storage.buckets.get` -- a

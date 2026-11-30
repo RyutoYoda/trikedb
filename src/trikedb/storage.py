@@ -306,6 +306,26 @@ def write_text(path, text: str, expect=_UNCHECKED):
         # sitting there the whole time.
         with _fsspec().open(path, "w", encoding="utf-8", auto_mkdir=False) as f:
             f.write(text)
+        # Drop the directory listings that still say this file is not there.
+        #
+        # fsspec backends cache listings, and nothing in the write path
+        # updates them. gcsfs then answers exists() out of that cache without
+        # asking the network at all -- _get_object raises FileNotFoundError
+        # the moment a cached parent listing does not name the key. So a
+        # process that looked before the graph existed keeps being told it
+        # does not exist, for as long as that process lives, including the
+        # process that has just written it.
+        #
+        # That is not theoretical and it is not loud. A graph was written to
+        # GCS, 24KB of it, by a long-lived server that had failed one earlier
+        # write and cached the empty listing on the way; every retrieval
+        # afterwards found no file, returned nothing, and raised nothing. A
+        # database that cannot read back what it just saved is broken whoever
+        # owns the cache, so clear it here. On gcsfs this drops the key and
+        # its ancestors; on s3fs the key and its parent; on a backend with no
+        # cache it costs a method call.
+        fs, key = _fsspec().core.url_to_fs(path)
+        fs.invalidate_cache(key)
     else:
         path = Path(path).resolve()
         with _local_lock(path):
