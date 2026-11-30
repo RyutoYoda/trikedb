@@ -5,6 +5,8 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.2.0
+
 - Clear the cached directory listing after a remote save. fsspec backends
   cache listings and the write path never updates them; gcsfs answers
   `exists()` out of that cache without a request, so a process that looked
