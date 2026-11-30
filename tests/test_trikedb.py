@@ -2415,6 +2415,38 @@ def test_an_unhandled_url_scheme_is_an_error():
     TrikeDB("relative/path/graph.yaml")        # and a plain path is untouched
 
 
+def test_a_url_that_has_been_through_pathlib_is_an_error(tmp_path, monkeypatch):
+    """`Path("gs://bucket/kg.yaml")` is `gs:/bucket/kg.yaml`.
+
+    pathlib drops the empty component between the two slashes, and what
+    comes out is remote to a reader and local to everything else. It saves
+    without complaint into a file named `gs:/bucket/kg.yaml` next to
+    whatever is running, so the bucket stays empty and the first sign of it
+    is the graph vanishing with the machine.
+    """
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError) as e:
+        TrikeDB(Path("gs://bucket/kg.yaml"))
+    assert "gs:/" in str(e.value) and "gs://" in str(e.value)
+    assert list(tmp_path.iterdir()) == []      # and nothing was written
+
+
+def test_a_path_object_is_checked_like_a_string():
+    """The constructor takes str or Path, so checking only str left half of
+    what it accepts unexamined -- including the typo above, which pathlib
+    turns into `s2:/bucket/graph.yaml` on the way in."""
+    from trikedb.storage import check_scheme
+
+    for spelling in ("s2://bucket/graph.yaml", "s2:/bucket/graph.yaml"):
+        with pytest.raises(ValueError, match="no backend handles 's2://'"):
+            check_scheme(spelling)
+        with pytest.raises(ValueError, match="no backend handles 's2://'"):
+            check_scheme(Path(spelling))
+
+    check_scheme(Path("relative/path/graph.yaml"))   # a plain Path is untouched
+    check_scheme(Path("C:/Users/me/graph.yaml"))     # and so is a drive letter
+
+
 def test_a_parse_error_names_the_file(tmp_path):
     """PyYAML says "<unicode string>". In a workspace of five members that
     leaves the reader opening files one at a time."""
