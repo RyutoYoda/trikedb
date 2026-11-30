@@ -11,6 +11,12 @@ Notable changes, newest first. Versions before 0.30.0 are in the
   bucket-level permission an object writer otherwise never uses. Without it
   gcsfs raises `FileNotFoundError("Bucket does not exist")` about a bucket
   that does exist, and the save fails naming the wrong problem.
+- Reject a remote location that has been through `pathlib`. `Path("gs://bucket/kg.yaml")`
+  is `gs:/bucket/kg.yaml` — the second slash is gone — which read as a local
+  filename and was saved as one, leaving the bucket empty with nothing to say
+  so. `check_scheme()` now also inspects `Path` objects, which it previously
+  skipped entirely, so a mistyped scheme is caught whichever of the two
+  accepted types it arrives as.
 
 ## 2.1.0
 

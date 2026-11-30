@@ -16,6 +16,7 @@ from pathlib import Path
 from contextlib import contextmanager
 import hashlib
 import os
+import re
 import stat
 import tempfile
 
@@ -43,23 +44,69 @@ def is_remote(path) -> bool:
 
 
 def check_scheme(path) -> None:
-    """Reject a URL whose scheme no backend answers to.
+    """Reject a location whose scheme no backend answers to.
 
     Without this, ``s2://bucket/kg.yaml`` is not an error: nothing claims
     it, so it falls through to the local-file branch and becomes a new,
     empty graph in a file literally named ``s2://bucket/kg.yaml``. The typo
     reads as "the graph is empty", which is the worst way to learn about it.
-    A path with no ``://`` is a filename and is left alone.
+    A path with no scheme is a filename and is left alone.
+
+    A Path is checked as the text it holds, and a scheme that has lost its
+    second slash is checked as though it still had one. Both exist for the
+    same reason: this API takes ``str | Path``, and the moment a location
+    goes through pathlib it stops looking like a URL to code while still
+    looking like one to a person. See _collapsed_scheme.
     """
-    if not isinstance(path, str) or "://" not in path:
+    if isinstance(path, os.PathLike):
+        path = os.fspath(path)
+    if not isinstance(path, str):
         return
-    scheme = path.split("://", 1)[0]
+
+    scheme = path.split("://", 1)[0] if "://" in path else _collapsed_scheme(path)
+    if not scheme:
+        return
     if scheme + "://" not in REMOTE_PREFIXES:
         raise ValueError(
             f"{path}: no backend handles '{scheme}://' — supported schemes are "
             + ", ".join(REMOTE_PREFIXES)
             + " (a local path is written without a scheme)"
         )
+    if "://" not in path:
+        raise ValueError(
+            f"{path}: '{scheme}:/' should be '{scheme}://'. A remote location "
+            "loses its second slash when it goes through pathlib — "
+            "Path('gs://bucket') is 'gs:/bucket' — and would be written as a "
+            "local file by that name. Keep remote locations as plain strings "
+            "and join them with '/'."
+        )
+
+
+# Two or more characters before the colon, which is what keeps a Windows
+# drive letter out: "C:/Users/..." is a path, "gs:/bucket" is the wreckage
+# of a URL. A local name that matches this would have to be a relative path
+# whose first component ends in a colon, and the error says what to do.
+_COLLAPSED_SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]+):/(?!/)")
+
+
+def _collapsed_scheme(path: str) -> str:
+    """The scheme of a URL that pathlib has flattened, or "" for a filename.
+
+    ``Path("gs://bucket/kg.yaml")`` is ``gs:/bucket/kg.yaml``: to pathlib,
+    "gs:" is the first component of a relative path, so the empty component
+    between the two slashes is dropped. What comes out is remote to a reader
+    and local to everything else — is_remote() says no — so it lands in the
+    local branch and becomes a file named ``gs:/bucket/kg.yaml`` next to
+    whatever is running. The graph saves, the bucket stays empty, and the
+    first sign of it is the graph vanishing with the machine.
+
+    That is the same silent empty graph a typo'd scheme is rejected to
+    prevent, reached by the likelier route: building a location out of a
+    root and a name is what pathlib is for, and it is the one thing that
+    must not be done to a remote one.
+    """
+    match = _COLLAPSED_SCHEME.match(path)
+    return match.group(1) if match else ""
 
 
 def _scheme(path) -> str:
