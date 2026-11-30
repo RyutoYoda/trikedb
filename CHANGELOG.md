@@ -5,6 +5,13 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+- Stop asking object storage to create a directory before a remote save.
+  fsspec calls `makedirs()` on the parent of every write; object stores have
+  no parent to make, and on GCS the call needs `storage.buckets.get` -- a
+  bucket-level permission an object writer otherwise never uses. Without it
+  gcsfs raises `FileNotFoundError("Bucket does not exist")` about a bucket
+  that does exist, and the save fails naming the wrong problem.
+
 ## 2.1.0
 
 - Preserve SPARQL SELECT XSD booleans and numbers as Python `bool`, `int`,

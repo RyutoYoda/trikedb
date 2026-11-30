@@ -247,7 +247,17 @@ def write_text(path, text: str, expect=_UNCHECKED):
         return str(etag).strip('"') if etag else None
 
     if is_remote(path):
-        with _fsspec().open(path, "w", encoding="utf-8") as f:
+        # auto_mkdir=False. fsspec's default calls fs.makedirs() on the
+        # parent before every write, and object storage has no parent to
+        # make: the "graphs/" in gs://bucket/graphs/kg.yaml is a key prefix,
+        # not a directory. The call is not merely wasted work. On GCS it
+        # needs storage.buckets.get -- a bucket-level permission an object
+        # writer otherwise never uses -- and when that is missing gcsfs
+        # reports FileNotFoundError("Bucket does not exist") about a bucket
+        # that does exist. save() then fails naming the wrong problem, and
+        # the obvious next move is to go looking for a bucket that is
+        # sitting there the whole time.
+        with _fsspec().open(path, "w", encoding="utf-8", auto_mkdir=False) as f:
             f.write(text)
     else:
         path = Path(path).resolve()

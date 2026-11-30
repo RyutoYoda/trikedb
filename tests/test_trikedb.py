@@ -2105,6 +2105,34 @@ def test_remote_memory_roundtrip():
     assert isinstance(again.path, str)  # remote URLs stay strings
 
 
+def test_a_remote_save_does_not_try_to_make_a_directory(monkeypatch):
+    """Object storage has no directories, so there is nothing to make.
+
+    fsspec calls fs.makedirs() on the parent before any write unless told
+    not to. On GCS that needs storage.buckets.get, a bucket-level
+    permission an object writer otherwise never uses, and without it gcsfs
+    raises FileNotFoundError("Bucket does not exist") -- about a bucket
+    that does exist. The save fails naming the wrong problem, and the
+    obvious next move is to go looking for a bucket that was there all
+    along. This is that call, refused.
+    """
+    pytest.importorskip("fsspec")
+    from fsspec.implementations.memory import MemoryFileSystem
+
+    def refuse(self, path, exist_ok=False):
+        raise FileNotFoundError("Bucket does not exist: bucket")
+
+    monkeypatch.setattr(MemoryFileSystem, "makedirs", refuse)
+
+    url = "memory://no-mkdir/graph.yaml"
+    db = TrikeDB(url, ontology={"P": "test predicate"})
+    db.add("a", "P", "b")
+    db.save()
+
+    monkeypatch.undo()
+    assert ("a", "P", "b") in TrikeDB(url)
+
+
 def test_batch_autosave_writes_once(tmp_path):
     """Counted on a subclass, not by patching save onto the instance: a
     bound method stored back on the object it came from is a reference
