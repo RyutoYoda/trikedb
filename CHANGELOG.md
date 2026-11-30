@@ -5,6 +5,12 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+- Stop asking object storage to create a directory before a remote save.
+  fsspec calls `makedirs()` on the parent of every write; object stores have
+  no parent to make, and on GCS the call needs `storage.buckets.get` -- a
+  bucket-level permission an object writer otherwise never uses. Without it
+  gcsfs raises `FileNotFoundError("Bucket does not exist")` about a bucket
+  that does exist, and the save fails naming the wrong problem.
 - Reject a remote location that has been through `pathlib`. `Path("gs://bucket/kg.yaml")`
   is `gs:/bucket/kg.yaml` — the second slash is gone — which read as a local
   filename and was saved as one, leaving the bucket empty with nothing to say
