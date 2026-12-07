@@ -205,9 +205,11 @@ def build_server(
             f"Knowledge graph stored in {path}. Read with sparql/match/get_node, "
             "write with add_triple/set_node/import_source. Call ontology() before "
             "adding facts: predicates outside the declared ontology are rejected. "
-            "For a declared process, call agent_workflow(action='select', query=...) "
-            "or list, then start/next/complete/choose/skip/resume with the same run_id. "
+            "For a declared process, call agent_workflow(action='recommend', query=...) "
+            "to match linked Markdown playbooks, select(query), or list; explicitly start "
+            "a chosen workflow, then use next/complete/choose/skip/resume with its run_id. "
             "For a ready step with linked skill nodes, call read_skill for each before complete. "
+            "For a workflow with linked playbooks, call read_playbook for each before executing or completing steps. "
             "Complete a step only after providing its declared outputs and gate evidence. "
             "To get facts out of a document, call extraction_prompt(text) and "
             "follow what it returns, then preview_triples(rows) to see what they "
@@ -224,7 +226,7 @@ def build_server(
         evidence: Optional[list[dict[str, str]]] = None,
         query: Optional[str] = None, target_id: Optional[str] = None,
         reason: Optional[str] = None, skill_id: Optional[str] = None,
-        inputs: Optional[dict] = None,
+        inputs: Optional[dict] = None, playbook_id: Optional[str] = None,
     ) -> dict:
         """Run the serialized graph and ledger operation in a worker thread."""
         if is_remote(db.path):
@@ -232,6 +234,7 @@ def build_server(
         return workflow_service.handle(
             action, _identity(actor_claim) or "", workflow_id, run_id,
             step_id, artifacts, evidence, query, target_id, reason, skill_id, inputs,
+            playbook_id,
         )
 
     @server.tool()
@@ -242,15 +245,16 @@ def build_server(
         evidence: Optional[list[dict[str, str]]] = None,
         query: Optional[str] = None, target_id: Optional[str] = None,
         reason: Optional[str] = None, skill_id: Optional[str] = None,
-        inputs: Optional[dict] = None,
+        inputs: Optional[dict] = None, playbook_id: Optional[str] = None,
     ) -> dict:
         """Guide an agent through a declared workflow with optional trusted dispatch.
 
-        Actions: list; select(query); start(workflow_id); next(run_id);
+        Actions: list; select(query); recommend(query); start(workflow_id); next(run_id);
         execute_step(run_id, step_id, inputs) through a trusted configured executor;
         complete(run_id, step_id, artifacts, evidence);
         choose(run_id, step_id, target_id, reason); skip(run_id, step_id, reason);
-        read_skill(run_id, step_id, skill_id); resume(run_id). `ready` contains
+        read_skill(run_id, step_id, skill_id); read_playbook(run_id, playbook_id);
+        resume(run_id). `ready` contains
         steps on active routes whose predecessors are settled. Evidence items
         are {gate, result: "pass", reference}; references are recorded claims
         unless the gate declares a supported verifier. Runs survive restarts
@@ -261,6 +265,7 @@ def build_server(
         return await asyncio.to_thread(
             _agent_workflow_sync, action, workflow_id, run_id, step_id,
             artifacts, evidence, query, target_id, reason, skill_id, inputs,
+            playbook_id,
         )
 
     @server.tool()

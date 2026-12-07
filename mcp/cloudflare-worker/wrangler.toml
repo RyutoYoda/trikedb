@@ -15,3 +15,12 @@ compatibility_date = "2026-09-01"
 # [[routes]]
 # pattern = "mcp.example.com"
 # custom_domain = true
+
+# Workflow runs are optional. Uncomment after creating a D1 database and
+# applying migrations/0001_agent_workflow_runs.sql. Use your own database ID;
+# never commit account-specific identifiers or secrets here.
+# [[d1_databases]]
+# binding = "WORKFLOW_RUNS"
+# database_name = "trikedb-workflow-runs"
+# database_id = "<your-d1-database-id>"
+# migrations_dir = "migrations"

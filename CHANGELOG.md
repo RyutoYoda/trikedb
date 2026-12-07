@@ -5,6 +5,12 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+- Add linked Markdown playbooks to agent workflow recommendations, with
+  explainable lexical matches, tie-breaking priority, and a required MCP read
+  recorded by digest before execution or completion.
+- Add an optional D1-backed workflow run ledger to the Cloudflare Worker
+  example and bundle explicitly linked local Markdown playbooks and skills.
+
 ## 2.2.0
 
 - Clear the cached directory listing after a remote save. fsspec backends

@@ -38,6 +38,9 @@ from workers import Response, WorkerEntrypoint
 
 import graphdata
 from trikedb import TrikeDB
+from graph_assets import materialize_graph
+from workflow_rpc import handle_async, workflow_owner
+from workflow_runtime import D1RunLedger
 
 PROTOCOL_VERSION = "2025-06-18"
 SERVER_NAME = "trikedb"
@@ -50,13 +53,10 @@ GRAPH_FILE = "trike_workspace.yaml"
 
 # --------------------------------------------------------------- import time
 
-# Workers has no filesystem, but Pyodide gives us an in-memory one. The
-# YAML is embedded as Python strings (tools/embed_graph.py builds that
-# module); write it out, then open it the way you would anywhere else.
-os.makedirs(GRAPH_DIR, exist_ok=True)
-for _name, _text in graphdata.FILES.items():
-    with open(os.path.join(GRAPH_DIR, _name), "w", encoding="utf-8") as _f:
-        _f.write(_text)
+# Workers has no persistent filesystem, but Pyodide provides an in-memory
+# one. The YAML and linked Markdown travel together as Python strings; write
+# them there at startup, preserving relative playbook paths.
+materialize_graph(graphdata.FILES, GRAPH_DIR)
 
 DB = TrikeDB(os.path.join(GRAPH_DIR, GRAPH_FILE), read_only=True)
 
@@ -103,6 +103,37 @@ _warm_up()
 # absent because the store is read-only, and `search` means something
 # different here (see below).
 TOOLS = [
+    {
+        "name": "agent_workflow",
+        "description": (
+            "Guide an agent through a declared workflow. Use recommend or list, "
+            "then select/start; read every required playbook before completing "
+            "steps. This Worker records run state in D1 but never executes "
+            "external tools."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": [
+                    "list", "select", "recommend", "start", "next", "resume",
+                    "read_skill", "read_playbook", "execute_step", "complete",
+                    "choose", "skip",
+                ]},
+                "workflow_id": {"type": "string"},
+                "run_id": {"type": "string"},
+                "step_id": {"type": "string"},
+                "artifacts": {"type": "object"},
+                "evidence": {"type": "array", "items": {"type": "object"}},
+                "query": {"type": "string"},
+                "target_id": {"type": "string"},
+                "reason": {"type": "string"},
+                "skill_id": {"type": "string"},
+                "inputs": {"type": "object"},
+                "playbook_id": {"type": "string"},
+            },
+            "required": ["action"],
+        },
+    },
     {
         "name": "sparql",
         "description": (
@@ -292,7 +323,11 @@ def handle(message):
                 "you know the node name; otherwise start with search to "
                 "find candidates and confirm them. If the graph does not "
                 "say something, say that it does not -- do not fill the "
-                "gap with a guess."
+                "gap with a guess. For declared processes, use "
+                "agent_workflow(action='recommend', query=...) or list, then "
+                "select/start and read every required playbook before "
+                "completing steps. This Worker never executes external tools; "
+                "stateful workflow actions require the WORKFLOW_RUNS D1 binding."
             ),
         })
 
@@ -405,12 +440,31 @@ class Default(WorkerEntrypoint):
 
         try:
             if isinstance(message, list):  # a batch
-                out = [r for r in (handle(m) for m in message) if r is not None]
+                ledger = getattr(self.env, "WORKFLOW_RUNS", None)
+                owner = workflow_owner(
+                    request, getattr(self.env, "DEV_OPEN", None) == "1",
+                    getattr(self.env, "AUTH_TOKEN", None),
+                    getattr(self.env, "WORKFLOW_ID_SECRET", None),
+                )
+                out = await handle_async(
+                    message, DB, handle, D1RunLedger(ledger) if ledger else None,
+                    owner, "/tmp",
+                )
+                out = out or []
                 if not out:
                     return Response("", status=202, headers=JSON_HEADERS)
                 body = json.dumps(out, ensure_ascii=False)
             else:
-                response = handle(message)
+                ledger = getattr(self.env, "WORKFLOW_RUNS", None)
+                owner = workflow_owner(
+                    request, getattr(self.env, "DEV_OPEN", None) == "1",
+                    getattr(self.env, "AUTH_TOKEN", None),
+                    getattr(self.env, "WORKFLOW_ID_SECRET", None),
+                )
+                response = await handle_async(
+                    message, DB, handle, D1RunLedger(ledger) if ledger else None,
+                    owner, "/tmp",
+                )
                 if response is None:
                     return Response("", status=202, headers=JSON_HEADERS)
                 body = json.dumps(response, ensure_ascii=False)

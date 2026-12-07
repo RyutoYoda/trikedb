@@ -797,8 +797,8 @@ JS/WASMとライセンス表示を埋め込む。ファイルは大きくなる�
 各工程の `agent:` には使用ツール `tools`、開始条件 `entry`、成果物 `outputs`、
 完了条件 `gates` を宣言できる。gate の種類は `test`、`e2e`、`review`、`manual`。
 
-操作は `list`、`select(query)`、`start`、`next`、`execute_step`、`complete`、`choose`、
-`skip`、`read_skill`、`resume`。`select` はSPARQL（既定はPyOxigraph）でワークフローと工程の関係を取得し、ID・ラベル・概要・工程名をPythonで字句照合して候補と
+操作は `list`、`select(query)`、`recommend(query)`、`start`、`next`、`execute_step`、`complete`、`choose`、
+`skip`、`read_skill`、`read_playbook`、`resume`。`select` はSPARQL（既定はPyOxigraph）でワークフローと工程の関係を取得し、ID・ラベル・概要・工程名をPythonで字句照合して候補と
 一致語を返し、実行は開始しない。`complete` には全成果物の参照先と、各 gate の
 `pass` と証拠の参照先が必要。通常の分岐は並列の必須作業。工程に
 `next_mode: choose_one` を宣言すると、完了後に `choose` で接続先を一つ選び、
@@ -814,6 +814,19 @@ JS/WASMとライセンス表示を埋め込む。ファイルは大きくなる�
 ことの証明で、モデルが手順を守った保証ではない。非公開GitHubの認証は実行環境の
 `TRIKEDB_GITHUB_TOKEN` を使う。秘密情報はYAMLやスキル本文へ書かない。
 実行環境にトークンがない場合、認証済みの `gh` CLI でも非公開ファイルを取得できる。
+
+ワークフロー単位のMarkdown playbookは、`type: playbook` ノードにグラフの
+ディレクトリ内にある相対 `.md` `path` と、任意の整数 `priority`（0〜100）を設定し、
+通常の `HAS_PLAYBOOK` トリプルでworkflowへ接続する。`recommend(query)` は工程と
+関連playbookのラベル・説明・Markdown本文を検索し、一致語・理由・優先度を返す。優先度は関連度が
+同点の候補間だけに使い、実行は開始しない。workflowを選んで `start` した後、
+各playbookを `read_playbook(run_id, playbook_id)` で読み込む。本文ではなく内容の
+ハッシュを実行記録へ保存し、読取前の工程実行・完了を拒否する。これはMCPで本文を
+渡した証明であり、エージェントが指示に従った保証ではない。必須条件は機械検証する
+workflow gateに置く。MarkdownはUTF-8、200 KB以下で、グラフのディレクトリ外へ
+出るパスやシンボリックリンクを拒否する。URLからの取得や参照スクリプトの実行はしない。
+[架空のサンプル定義](../examples/agent_playbook.yaml)と
+[Markdown](../examples/playbooks/sample-review.md)を参照。
 
 通常の証拠はエージェントの申告として保存する。`test` / `e2e` の gate に
 `verifier: junit` を宣言すると、`TRIKEDB_AGENT_WORKFLOW_EVIDENCE_DIR` 配下の
@@ -838,8 +851,11 @@ JS/WASMとライセンス表示を埋め込む。ファイルは大きくなる�
 同じ実行回で、列挙したジョブがすべて成功した場合だけ完了を認める。
 実行記録は YAML と分けたローカル SQLite に保存し、コンテナでは
 `TRIKEDB_AGENT_WORKFLOW_STATE_DIR` を永続ボリュームに設定する。OAuth では
-本人の実行だけ再開できる。複数ホストで使うには共有ストアが必要。読み取り専用の
-Cloudflare Worker サンプルには、このツールはまだ含まれない。詳細は
+本人の実行だけ再開できる。複数ホストで使うには共有ストアが必要です。
+読み取り専用の Cloudflare Worker サンプルもこのツールを公開します。グラフYAMLと
+明示的に関連付けたローカルMarkdownのプレイブック／スキルをWorkerへ同梱し、実行記録は
+オプションのD1に保存します。D1なしでも `list` / `select` / `recommend` は使えますが、
+外部MCPツールの実行とURL参照のスキルには対応しません。設定の詳細は
 [英語の仕様](REFERENCE.md#agent-workflow-mcp)を参照。
 
 ## グラフをどこに置くか
