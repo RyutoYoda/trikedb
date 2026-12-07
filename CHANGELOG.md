@@ -5,6 +5,8 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.2.1
+
 - Put the Worker's bundle back on the in-memory filesystem before each
   request. Cloudflare snapshots linear memory, not Pyodide's filesystem, so
   the parsed graph returned while the files it came from did not. Queries
