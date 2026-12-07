@@ -1,8 +1,9 @@
 # Remote MCP on Cloudflare Workers
 
-A trikedb graph served as a remote MCP endpoint from a free Cloudflare
-Workers account. No database, no container, no object store, no bill: the
-graph ships inside the bundle and the whole server is one Python file.
+A trikedb graph served as a remote MCP endpoint from a Cloudflare Worker.
+The graph and its linked Markdown playbooks ship inside the immutable
+bundle. An optional D1 database stores workflow run state; read-only graph
+queries still need no database.
 
 Compare this with [`mcp/ecs/`](../ecs/), which runs the real
 `trikedb serve` against a graph in S3. That one is for a graph several
@@ -10,9 +11,11 @@ people write to. This one is for a graph you publish — read-only, small
 enough to embed, and in front of whatever model you point at it.
 
 ```
-src/entry.py          the server: unpack the graph, build it, answer JSON-RPC
-src/graphdata.py      the graph, embedded as Python strings (generated)
-tools/embed_graph.py  generates the above from a directory of YAML
+src/entry.py          the server: unpack assets, build the graph, answer JSON-RPC
+src/graphdata.py      graph YAML and linked Markdown, embedded as strings (generated)
+src/workflow_runtime.py shared workflow rules with a D1-backed run ledger
+tools/embed_graph.py  bundles YAML and only explicitly linked playbooks
+migrations/           optional D1 schema for workflow runs
 pyproject.toml        dependencies, minus the one that cannot load here
 wrangler.toml         Worker name and entry point
 ```
@@ -41,6 +44,44 @@ The token is not an optional third step. With neither `AUTH_TOKEN` nor
 ```bash
 npx wrangler secret put DEV_OPEN       # the value "1"
 ```
+
+### Workflow runs and Markdown playbooks
+
+The graph YAML and Markdown playbooks or local skills linked from the graph
+are a single deployable snapshot, but stay separate reviewable files in
+Git. The embed script refuses missing, absolute, traversal, or non-Markdown
+document paths and excludes unlinked Markdown files. Remote URL skills are
+not delivered by this Worker; a run stops with an explicit error when one is
+required. Re-run the embed script after either
+the graph or a linked playbook changes. Deploy only playbooks that are
+appropriate to expose to every authorized caller of this Worker.
+
+The Worker exposes the shared `agent_workflow` API. It supports listing,
+recommendation, selection, starting/resuming runs, reading required playbooks,
+and guarded completion. It does not execute external MCP tools: `execute_step`
+returns an explicit error because this read-only Worker has no trusted tool
+dispatcher. Workflow runs require a D1 binding; without it, `list`, `select`,
+and `recommend` remain available while stateful actions return a clear setup
+error. To enable runs:
+
+1. Create a D1 database in your own Cloudflare account.
+2. Apply `migrations/0001_agent_workflow_runs.sql` with Wrangler.
+3. Uncomment the `WORKFLOW_RUNS` binding in `wrangler.toml`, substituting your
+   database name and ID. Keep account IDs and secrets out of source control.
+4. Deploy the Worker again.
+
+The D1 ledger stores the run plan, completion state, artifacts, evidence, and
+hashes of linked documents, not the Markdown contents. Do not put credentials
+or other sensitive values in workflow artifacts or evidence. Caller identity
+is stored as an HMAC digest, never as an email or bearer token. For
+Cloudflare Access, set a random `WORKFLOW_ID_SECRET` with Wrangler; each
+authenticated email gets a separate ledger scope. A shared bearer token gives
+its holders a shared scope. Do not use
+`DEV_OPEN` for private workflows or a public route with D1 enabled.
+
+This Worker uses the published `trikedb` package. Before deploying this
+feature, publish a TrikeDB release that contains the workflow snapshot and
+restore API, then regenerate the Worker dependency lock to that release.
 
 A shared token is the right size for a graph you would not mind losing,
 and it is the wrong size twice over: a secret in a header is fine, but
@@ -111,8 +152,9 @@ decorated functions.
 **The graph is a Python module, not a file.** Workers ships code, not
 files. Pyodide does provide an in-memory filesystem, so `entry.py` writes
 the embedded strings out at import time and opens them normally. Every
-YAML in the directory is embedded together, which is what a workspace
-needs — the entry file names its members by relative path.
+top-level YAML is embedded together, plus only Markdown explicitly linked
+by playbook and local-skill nodes; relative paths are preserved for the
+workflow reader. Remote URL skills are not supported in this Worker.
 
 **`search` is not semantic here.** trikedb's real `search` tokenizes
 through model2vec, another Rust extension. This one is substring
@@ -150,10 +192,11 @@ starts appearing, the first thing to cut is large `SELECT` results.
 
 ## What this server does not do
 
-It is read-only. trikedb's own MCP server exposes `add_triple`, `act`,
+The ontology is read-only. trikedb's own MCP server exposes `add_triple`, `act`,
 `set_node` and the rest; none of them are here, because a Worker bundle
 is immutable — a write would land in the in-memory filesystem and vanish
-at the end of the request. A graph that people write to wants
+at the end of the request. Workflow run state is the exception and lives
+in the separately configured D1 ledger. A graph that people write to wants
 [`mcp/ecs/`](../ecs/) or a local `trikedb serve`.
 
 It does not scale by growing the graph. The whole graph is built once,

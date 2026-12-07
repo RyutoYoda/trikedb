@@ -722,9 +722,9 @@ being described here:
 [`mcp/ecs/`](https://github.com/RyutoYoda/trikedb/tree/main/mcp/ecs) is
 this Dockerfile grown up — ECS, a graph in S3, OAuth, Terraform — and
 [`mcp/cloudflare-worker/`](https://github.com/RyutoYoda/trikedb/tree/main/mcp/cloudflare-worker)
-is the opposite trade: a read-only graph embedded in a free Cloudflare
-Worker, no container and no store, answering JSON-RPC without the MCP SDK
-because that host cannot load it. They ship on GitHub only; `MANIFEST.in`
+is the opposite trade: a read-only graph embedded in a Cloudflare Worker,
+no container and no graph store, answering JSON-RPC without the MCP SDK
+because that host cannot load it. Both ship on GitHub only; `MANIFEST.in`
 keeps them out of the PyPI package.
 
 #### `--stateless`
@@ -997,12 +997,30 @@ an authenticated local `gh` CLI can fetch a private skill after an anonymous
 GitHub API request is denied. Local paths and symlinks cannot
 escape the graph directory.
 
+For a workflow-level Markdown playbook, declare a `type: playbook` node with a
+relative `.md` `path`, optional integer `priority` from 0 to 100, and link it
+from the workflow using the ordinary `HAS_PLAYBOOK` graph predicate. The
+separate `recommend(query)` action searches linked playbook labels, descriptions
+and Markdown text alongside workflow text, returns matched terms and a reason, and
+uses priority only to break equal relevance scores. It never starts a run.
+After explicitly choosing a workflow and calling `start`, call
+`read_playbook(run_id, playbook_id)` for each linked playbook. TrikeDB records
+the content digest, not the Markdown text, in the private run ledger and refuses
+step execution or completion until linked playbooks have been delivered. This
+proves delivery through MCP, not that an agent obeyed the instructions. Keep
+hard requirements in machine-checked workflow gates. The local `.md` file must
+be UTF-8, at most 200 KB, and remain under the graph directory; remote URLs and
+referenced scripts are not fetched or executed. See
+[`examples/agent_playbook.yaml`](../examples/agent_playbook.yaml) and its linked
+[`sample-review.md`](../examples/playbooks/sample-review.md).
+
 Call the **one** `agent_workflow` tool with these actions:
 
 | Action | Arguments | Result |
 |---|---|---|
 | `list` | none | Workflow IDs, labels and step counts |
 | `select` | `query` | Ranked lexical matches, matched terms and a reason; no run is started |
+| `recommend` | `query` | Ranked matches including linked playbooks, priorities and matched terms; no run is started |
 | `start` | `workflow_id` | New `run_id` and root `ready` steps |
 | `next` | `run_id` | Current ready steps and recorded completions |
 | `execute_step` | `run_id`, `step_id`, `inputs` | Dispatches a ready step through the host's trusted MCP adapter and records its receipt |
@@ -1010,6 +1028,7 @@ Call the **one** `agent_workflow` tool with these actions:
 | `choose` | `run_id`, `step_id`, `target_id`, `reason` | Chooses one successor of a completed `choose_one` step and records skipped routes |
 | `skip` | `run_id`, `step_id`, `reason` | Skips a ready step declared `agent.skippable: true` |
 | `read_skill` | `run_id`, `step_id`, `skill_id` | Delivers a required skill and records its content digest |
+| `read_playbook` | `run_id`, `playbook_id` | Delivers a linked Markdown playbook and records its content digest |
 | `resume` | `run_id` | Restores a run after a client or server restart |
 
 For `complete`, `artifacts` maps **every** declared output name to a non-empty
@@ -1059,6 +1078,9 @@ loading workflow YAML never dispatches a tool.
 by default), then ranks literal terms from workflow IDs, labels, summaries and
 step labels in Python, with Japanese character pairs for partial matches. It is not semantic
 search and never starts a run automatically; choose a candidate explicitly.
+`recommend` also searches linked playbook labels, descriptions and Markdown, and reports
+its lexical evidence. Priority breaks ties after relevance; it cannot override
+declared workflow gates.
 Do not put credentials or raw sensitive results in references. Runs are kept
 outside the ontology YAML in a private local SQLite file, one per graph,
 under `$XDG_STATE_HOME/trikedb/agent-workflow` (or
@@ -1067,8 +1089,12 @@ under `$XDG_STATE_HOME/trikedb/agent-workflow` (or
 running in a container. OAuth callers can only resume their own runs; stdio
 has one local caller. This local ledger is for a single server host; separate
 replicas need a shared run-store adapter before using this tool together.
-The read-only `mcp/cloudflare-worker` example has its own reduced tool set and
-does not yet expose `agent_workflow`.
+The read-only `mcp/cloudflare-worker` example also exposes `agent_workflow`.
+It bundles graph YAML and explicitly linked local Markdown playbooks/skills;
+its run ledger is an optional D1 binding, while `list`, `select` and
+`recommend` work without D1. It refuses to execute external MCP tools, and
+remote URL skills are not supported in that Worker. See its README for the
+binding and publication details.
 
 ## Where the graph lives
 

@@ -1,0 +1,23 @@
+ontology:
+  predicates:
+    HAS_STEP: workflow to step
+    NEXT_STEP: step to next step
+    HAS_PLAYBOOK: workflow to playbook
+nodes:
+  sample-review-guide:
+    type: playbook
+    label: Sample review guide
+    description: Guidance for reviewing a fictional sample package.
+    path: playbooks/sample-review.md
+    priority: 5
+workflows:
+  review-sample-package:
+    label: Review a sample package
+    summary: Check a fictional package against its review guide.
+    steps:
+      - id: inspect-sample-package
+        label: Inspect the sample package
+        agent:
+          outputs: [review-result]
+triples:
+  - {s: review-sample-package, p: HAS_PLAYBOOK, o: sample-review-guide}

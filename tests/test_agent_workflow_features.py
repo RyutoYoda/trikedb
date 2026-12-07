@@ -81,6 +81,100 @@ def test_select_returns_ranked_explainable_candidates_without_starting_run(tmp_p
     assert call(localized, "select", query="注文レポート")["candidates"][0]["id"] == "publish-report"
 
 
+def test_recommend_ranks_linked_playbooks_and_explains_the_match(tmp_path):
+    source = FLOW.replace(
+        "    NEXT_STEP: step to next step",
+        "    NEXT_STEP: step to next step\n    HAS_PLAYBOOK: workflow to playbook",
+    ).replace(
+        "workflows:\n  publish-report:",
+        "nodes:\n  report-playbook:\n    type: playbook\n    label: Report publishing guide\n"
+        "    description: Follow the checklist before publishing a report.\n"
+        "    path: playbooks/report.md\n    priority: 4\nworkflows:\n  publish-report:",
+    ).replace(
+        "workflows:\n  publish-report:",
+        "triples:\n  - {s: publish-report, p: HAS_PLAYBOOK, o: report-playbook}\n"
+        "workflows:\n  publish-report:",
+    )
+    path = tmp_path / "graph.yaml"
+    path.write_text(source, encoding="utf-8")
+    guide = tmp_path / "playbooks" / "report.md"
+    guide.parent.mkdir()
+    guide.write_text("For a report, use the fictional report checklist.", encoding="utf-8")
+    server = build_server(path, workflow_state_dir=tmp_path / "state")
+
+    result = call(server, "recommend", query="fictional checklist")
+
+    candidate = result["candidates"][0]
+    assert candidate["id"] == "publish-report"
+    assert candidate["priority"] == 4
+    assert candidate["playbooks"][0]["id"] == "report-playbook"
+    assert candidate["playbooks"][0]["path"] == "playbooks/report.md"
+    assert candidate["matched_terms"]
+    assert candidate["matched_playbook_terms"] == ["checklist", "fictional"]
+    assert candidate["reason"]
+    assert "run_id" not in result
+    # The legacy selector's response shape remains stable for existing clients.
+    legacy = call(server, "select", query="publish an example report")["candidates"][0]
+    assert set(legacy) == {"id", "label", "summary", "step_count", "score",
+                           "matched_terms", "reason"}
+
+
+def test_recommend_uses_priority_only_after_relevance_score(tmp_path):
+    graph = tmp_path / "graph.yaml"
+    graph.write_text("""ontology:
+  predicates:
+    HAS_PLAYBOOK: workflow to playbook
+nodes:
+  low-priority-guide:
+    type: playbook
+    label: Shared task guide
+    description: Shared task details.
+    path: low.md
+    priority: 1
+  high-priority-guide:
+    type: playbook
+    label: Shared task guide
+    description: Shared task details.
+    path: high.md
+    priority: 8
+  unrelated-high-priority-guide:
+    type: playbook
+    label: Miscellaneous catalog guide
+    description: Catalog maintenance only.
+    path: unrelated.md
+    priority: 100
+workflows:
+  matching-low-priority:
+    label: Prepare the shared task package
+    steps:
+      - {id: prepare-low, label: Prepare shared task}
+  matching-high-priority:
+    label: Prepare the shared task package
+    steps:
+      - {id: prepare-high, label: Prepare shared task}
+  weaker-unrelated:
+    label: Review a sample catalog
+    steps:
+      - {id: review-catalog, label: Review catalog}
+triples:
+  - {s: matching-low-priority, p: HAS_PLAYBOOK, o: low-priority-guide}
+  - {s: matching-high-priority, p: HAS_PLAYBOOK, o: high-priority-guide}
+  - {s: weaker-unrelated, p: HAS_PLAYBOOK, o: unrelated-high-priority-guide}
+""", encoding="utf-8")
+    for name in ("low.md", "high.md", "unrelated.md"):
+        (tmp_path / name).write_text("Shared task guide content.", encoding="utf-8")
+    server = build_server(graph, workflow_state_dir=tmp_path / "state")
+
+    candidates = call(server, "recommend", query="prepare shared task")["candidates"]
+
+    assert [candidate["id"] for candidate in candidates[:2]] == [
+        "matching-high-priority", "matching-low-priority"]
+    assert candidates[0]["score"] == candidates[1]["score"]
+    assert candidates[2]["id"] == "weaker-unrelated"
+    assert candidates[2]["priority"] == 100
+    assert candidates[2]["score"] < candidates[1]["score"]
+
+
 def test_select_queries_workflow_and_step_relations_through_oxigraph(tmp_path, monkeypatch):
     path = tmp_path / "graph.yaml"
     path.write_text(FLOW, encoding="utf-8")

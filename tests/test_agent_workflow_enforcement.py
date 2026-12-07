@@ -80,6 +80,253 @@ def test_skill_must_be_delivered_before_step_completion_and_survives_restart(tmp
     assert b"Run the checks." not in ledger.read_bytes()
 
 
+def test_linked_playbook_must_be_read_before_completion_and_survives_restart(tmp_path):
+    graph = tmp_path / "graph.yaml"
+    graph.write_text("""ontology:
+  predicates:
+    HAS_STEP: workflow to step
+    HAS_PLAYBOOK: workflow to playbook
+nodes:
+  fictional-playbook:
+    type: playbook
+    label: Fictional report guide
+    description: Use the guide when preparing the fictional report.
+    path: playbooks/report.md
+    priority: 3
+workflows:
+  fictional-report:
+    label: Prepare fictional report
+    summary: Check and prepare a sample report.
+    steps:
+      - id: prepare-report
+        label: Prepare report
+        agent:
+          outputs: [report]
+triples:
+  - {s: fictional-report, p: HAS_PLAYBOOK, o: fictional-playbook}
+""", encoding="utf-8")
+    playbook = tmp_path / "playbooks" / "report.md"
+    playbook.parent.mkdir()
+    playbook.write_text(
+        "# Fictional guide\n\nFor the synthetic check, return PLAYBOOK_READ_OK_7Q4.\n",
+        encoding="utf-8",
+    )
+    server = build_server(graph, workflow_state_dir=tmp_path / "state")
+    run = _call(server, "start", workflow_id="fictional-report")
+    run_id = run["run_id"]
+    assert run["playbooks"][0]["id"] == "fictional-playbook"
+    assert run["playbooks"][0]["read"] is False
+    with pytest.raises(Exception, match="playbook"):
+        _call(server, "complete", run_id=run_id, step_id="prepare-report",
+              artifacts={"report": "sample"}, evidence=[])
+
+    delivered = _call(server, "read_playbook", run_id=run_id,
+                       playbook_id="fictional-playbook")
+    assert "PLAYBOOK_READ_OK_7Q4" in delivered["content"]
+    assert delivered["sha256"] == hashlib.sha256(playbook.read_bytes()).hexdigest()
+    # The persistent ledger records that the content was read, not its text.
+    ledger = next((tmp_path / "state").glob("*.sqlite3"))
+    assert b"PLAYBOOK_READ_OK_7Q4" not in ledger.read_bytes()
+
+    reopened = build_server(graph, workflow_state_dir=tmp_path / "state")
+    resumed = _call(reopened, "resume", run_id=run_id)
+    assert resumed["playbooks"][0]["read"] is True
+    complete = _call(reopened, "complete", run_id=run_id, step_id="prepare-report",
+                     artifacts={"report": "PLAYBOOK_READ_OK_7Q4"}, evidence=[])
+    assert complete["completed"]["prepare-report"]["status"] == "completed"
+
+
+def test_playbook_path_cannot_escape_graph_directory_or_follow_escaping_symlink(tmp_path):
+    graph = tmp_path / "graph.yaml"
+    contents = """ontology:\n  predicates:\n    HAS_PLAYBOOK: workflow to playbook\nnodes:\n  external-guide:\n    type: playbook\n    path: {path}\nworkflows:\n  sample:\n    label: Sample\n    steps:\n      - id: step\n        label: Step\ntriples:\n  - {{s: sample, p: HAS_PLAYBOOK, o: external-guide}}\n"""
+    graph.write_text(contents.format(path="../outside.md"), encoding="utf-8")
+    server = build_server(graph, workflow_state_dir=tmp_path / "state")
+    with pytest.raises(Exception, match="playbook path"):
+        _call(server, "start", workflow_id="sample")
+
+    outside = tmp_path.parent / "outside-playbook.md"
+    outside.write_text("Synthetic instructions.", encoding="utf-8")
+    local = tmp_path / "inside.md"
+    local.symlink_to(outside)
+    graph.write_text(contents.format(path="inside.md"), encoding="utf-8")
+    server = build_server(graph, workflow_state_dir=tmp_path / "state")
+    with pytest.raises(Exception, match="playbook path"):
+        _call(server, "start", workflow_id="sample")
+
+
+def test_playbook_file_must_be_utf8_and_within_size_limit(tmp_path):
+    graph = tmp_path / "graph.yaml"
+    graph.write_text("""ontology:
+  predicates:
+    HAS_PLAYBOOK: workflow to playbook
+nodes:
+  guide:
+    type: playbook
+    path: guide.md
+workflows:
+  task:
+    label: Sample task
+    steps:
+      - id: step
+        label: Sample step
+triples:
+  - {s: task, p: HAS_PLAYBOOK, o: guide}
+""", encoding="utf-8")
+    guide = tmp_path / "guide.md"
+    guide.write_bytes(b"x" * 200_001)
+    server = build_server(graph, workflow_state_dir=tmp_path / "state")
+    with pytest.raises(Exception, match="too large"):
+        _call(server, "start", workflow_id="task")
+    guide.write_bytes(b"\xff")
+    server = build_server(graph, workflow_state_dir=tmp_path / "state")
+    with pytest.raises(Exception, match="UTF-8"):
+        _call(server, "start", workflow_id="task")
+
+
+def test_playbook_change_invalidates_an_existing_run(tmp_path):
+    graph = tmp_path / "graph.yaml"
+    graph.write_text("""ontology:
+  predicates:
+    HAS_STEP: workflow to step
+    HAS_PLAYBOOK: workflow to playbook
+nodes:
+  guide:
+    type: playbook
+    path: playbooks/guide.md
+workflows:
+  task:
+    label: Prepare sample package
+    steps:
+      - id: prepare
+        label: Prepare package
+        agent:
+          outputs: [result]
+triples:
+  - {s: task, p: HAS_PLAYBOOK, o: guide}
+""", encoding="utf-8")
+    markdown = tmp_path / "playbooks" / "guide.md"
+    markdown.parent.mkdir()
+    markdown.write_text("Original fictional instructions.\n", encoding="utf-8")
+    server = build_server(graph, workflow_state_dir=tmp_path / "state")
+    run_id = _call(server, "start", workflow_id="task")["run_id"]
+    markdown.write_text("Changed fictional instructions.\n", encoding="utf-8")
+    with pytest.raises(Exception, match="playbook changed"):
+        _call(server, "read_playbook", run_id=run_id, playbook_id="guide")
+    assert _call(server, "resume", run_id=run_id)["definition_changed"] is True
+
+
+def test_linked_playbook_blocks_declared_mcp_execution_until_read(tmp_path):
+    graph = tmp_path / "graph.yaml"
+    graph.write_text("""ontology:
+  predicates:
+    HAS_STEP: workflow to step
+    HAS_PLAYBOOK: workflow to playbook
+nodes:
+  guide:
+    type: playbook
+    path: guide.md
+workflows:
+  task:
+    label: Prepare sample package
+    steps:
+      - id: prepare
+        label: Prepare package
+        agent:
+          outputs: [result]
+          executor:
+            kind: mcp
+            server: sample-server
+            tool: sample_action
+            parameter_map: {input: value}
+triples:
+  - {s: task, p: HAS_PLAYBOOK, o: guide}
+""", encoding="utf-8")
+    (tmp_path / "guide.md").write_text("Synthetic action instructions.\n", encoding="utf-8")
+    calls = []
+
+    def dispatch(server, tool, arguments, owner):
+        calls.append((server, tool, arguments))
+        return True
+
+    server = build_server(graph, workflow_state_dir=tmp_path / "state",
+                          workflow_executor=dispatch)
+    run_id = _call(server, "start", workflow_id="task")["run_id"]
+    with pytest.raises(Exception, match="read required playbook"):
+        _call(server, "execute_step", run_id=run_id, step_id="prepare",
+              inputs={"value": "sample"})
+    assert calls == []
+    _call(server, "read_playbook", run_id=run_id, playbook_id="guide")
+    _call(server, "execute_step", run_id=run_id, step_id="prepare",
+          inputs={"value": "sample"})
+    assert calls == [("sample-server", "sample_action", {"input": "sample"})]
+
+
+def test_stdio_agent_reads_the_marked_playbook_before_completing(tmp_path):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    graph = tmp_path / "graph.yaml"
+    graph.write_text("""ontology:
+  predicates:
+    HAS_STEP: workflow to step
+    HAS_PLAYBOOK: workflow to playbook
+nodes:
+  sample-guide:
+    type: playbook
+    label: Sample guide
+    description: Guidance for a synthetic task.
+    path: guides/sample.md
+workflows:
+  sample-task:
+    label: Prepare a sample package
+    summary: Check and prepare the sample package.
+    steps:
+      - id: prepare
+        label: Prepare sample package
+        agent:
+          outputs: [answer]
+triples:
+  - {s: sample-task, p: HAS_PLAYBOOK, o: sample-guide}
+""", encoding="utf-8")
+    guide = tmp_path / "guides" / "sample.md"
+    guide.parent.mkdir()
+    guide.write_text("For the synthetic check, answer PLAYBOOK_READ_OK_7Q4.\n", encoding="utf-8")
+    state = tmp_path / "state"
+    env = {**os.environ, "TRIKEDB_AGENT_WORKFLOW_STATE_DIR": str(state)}
+    params = StdioServerParameters(
+        command=str(Path(sys.executable).with_name("trikedb")),
+        args=["mcp", str(graph)], env=env,
+    )
+
+    async def agent_run():
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+
+                async def act(action, **kwargs):
+                    result = await session.call_tool("agent_workflow", {"action": action, **kwargs})
+                    assert not result.isError, result.content
+                    return json.loads(result.content[0].text)
+
+                routed = await act("recommend", query="prepare sample package")
+                assert routed["candidates"][0]["id"] == "sample-task"
+                run = await act("start", workflow_id="sample-task")
+                run_id = run["run_id"]
+                with pytest.raises(Exception):
+                    await act("complete", run_id=run_id, step_id="prepare",
+                              artifacts={"answer": "PLAYBOOK_READ_OK_7Q4"}, evidence=[])
+                delivered = await act("read_playbook", run_id=run_id,
+                                      playbook_id="sample-guide")
+                assert "PLAYBOOK_READ_OK_7Q4" in delivered["content"]
+                # This deterministic MCP agent harness answers only from the delivered content.
+                answer = "PLAYBOOK_READ_OK_7Q4" if "PLAYBOOK_READ_OK_7Q4" in delivered["content"] else ""
+                return await act("complete", run_id=run_id, step_id="prepare",
+                                 artifacts={"answer": answer}, evidence=[])
+
+    completed = asyncio.run(agent_run())
+    assert completed["completed"]["prepare"]["artifacts"]["answer"] == "PLAYBOOK_READ_OK_7Q4"
+
+
 def test_skill_path_cannot_escape_graph_directory(tmp_path):
     graph, _, _ = _fixture(tmp_path)
     graph.write_text(GRAPH.replace("skills/example/SKILL.md", "../outside/SKILL.md"), encoding="utf-8")
@@ -291,3 +538,25 @@ def test_real_stdio_agent_receives_skill_and_cannot_finish_without_reading(tmp_p
                 assert json.loads(finished.content[0].text)["finished"]
 
     asyncio.run(run_agent())
+
+
+def test_run_store_snapshots_can_move_between_local_and_worker_ledgers(tmp_path):
+    plan = {
+        "id": "sample-workflow",
+        "steps": [],
+        "playbooks": [{"id": "guide", "sha256": "a" * 64}],
+    }
+    source = agent_workflow.RunStore(tmp_path / "source.sqlite3")
+    created = source.create(plan, "synthetic-owner")
+    source.record_playbook(created["run_id"], "synthetic-owner", "guide",
+                           "a" * 64, created["fingerprint"])
+    snapshot = source.snapshot(created["run_id"], "synthetic-owner")
+
+    restored = agent_workflow.RunStore(tmp_path / "restored.sqlite3")
+    restored.restore(snapshot)
+
+    assert restored.snapshot(created["run_id"], "synthetic-owner") == snapshot
+    with pytest.raises(ValueError, match="already exists"):
+        restored.restore(snapshot)
+    with pytest.raises(ValueError, match="run not found"):
+        restored.snapshot(created["run_id"], "another-synthetic-owner")

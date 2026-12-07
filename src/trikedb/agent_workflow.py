@@ -92,6 +92,9 @@ def _definition(db, workflow_id: str) -> dict:
     meta = db.node(workflow_id)
     plan = {"id": workflow_id, "label": meta.get("label", workflow_id),
             "summary": meta.get("summary", ""), "steps": steps}
+    playbooks = _workflow_playbooks(db, workflow_id)
+    if playbooks:
+        plan["playbooks"] = playbooks
     return plan
 
 
@@ -128,6 +131,59 @@ def _local_skill_path(reference: str, graph_path) -> Path:
     if not path.is_relative_to(root):
         raise ValueError("skill path must stay within the graph directory")
     return path
+
+
+def _local_playbook_path(reference: str, graph_path) -> Path:
+    if not isinstance(graph_path, Path) or not isinstance(reference, str):
+        raise ValueError("local playbook path requires a local graph")
+    relative = Path(reference)
+    if (relative.is_absolute() or not relative.parts or relative.suffix.lower() != ".md"
+            or any(part in {".", ".."} for part in relative.parts)):
+        raise ValueError("playbook path must be a relative .md file within the graph directory")
+    root = graph_path.parent.resolve()
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError("playbook path must stay within the graph directory")
+    return path
+
+
+def _workflow_playbooks(db, workflow_id: str) -> list[dict]:
+    playbooks = []
+    for edge in db.triples(s=workflow_id, p="HAS_PLAYBOOK"):
+        source = db.node(edge.o)
+        if source.get("type") != "playbook":
+            raise ValueError(f"playbook {edge.o!r}: HAS_PLAYBOOK target must have type playbook")
+        if "path" not in source or "url" in source:
+            raise ValueError(f"playbook {edge.o!r}: declare exactly one local path")
+        priority = source.get("priority", 0)
+        if type(priority) is not int or not 0 <= priority <= 100:
+            raise ValueError(f"playbook {edge.o!r}: priority must be an integer from 0 to 100")
+        _local_playbook_path(source["path"], db.path)
+        _, digest = _read_playbook_source({"path": source["path"]}, db.path)
+        playbooks.append({
+            "id": edge.o,
+            "label": source.get("label", edge.o),
+            "description": source.get("description", ""),
+            "path": source["path"],
+            "priority": priority,
+            "sha256": digest,
+        })
+    return sorted(playbooks, key=lambda item: (-item["priority"], item["id"]))
+
+
+def _read_playbook_source(playbook: dict, graph_path) -> tuple[str, str]:
+    path = _local_playbook_path(playbook["path"], graph_path)
+    if not path.is_file():
+        raise ValueError("playbook file is missing or too large")
+    with path.open("rb") as source:
+        content = source.read(200_001)
+    if len(content) > 200_000:
+        raise ValueError("playbook file is missing or too large")
+    try:
+        body = content.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("playbook must be UTF-8") from exc
+    return body, hashlib.sha256(content).hexdigest()
 
 
 def _read_skill_source(skill: dict, graph_path) -> tuple[str, str]:
@@ -196,7 +252,7 @@ def _read_skill_source(skill: dict, graph_path) -> tuple[str, str]:
     return body, hashlib.sha256(content).hexdigest()
 
 
-def _select_workflows(db, query: str) -> list[dict]:
+def _select_workflows(db, query: str, *, include_playbooks: bool = False) -> list[dict]:
     if not isinstance(query, str) or not query.strip():
         raise ValueError("select requires a non-empty query")
     normalized = unicodedata.normalize("NFKC", query).casefold()
@@ -208,39 +264,86 @@ def _select_workflows(db, query: str) -> list[dict]:
     # Use the RDF projection for workflow membership and metadata. TrikeDB's
     # SELECT path runs on PyOxigraph by default; keep lexical ranking in Python
     # so NFKC normalization and Japanese partial matches remain consistent.
-    rows = db.sparql("""
-        SELECT ?workflow ?label ?summary ?step ?stepLabel WHERE {
-          ?workflow t:type "workflow" .
-          OPTIONAL { ?workflow t:label ?label }
-          OPTIONAL { ?workflow t:summary ?summary }
+    playbook_pattern = """
           OPTIONAL {
-            ?workflow t:HAS_STEP ?step .
-            OPTIONAL { ?step t:label ?stepLabel }
+            ?workflow t:HAS_PLAYBOOK ?playbook .
+            ?playbook t:type "playbook" .
+            OPTIONAL { ?playbook t:label ?playbookLabel }
+            OPTIONAL { ?playbook t:description ?playbookDescription }
+            OPTIONAL { ?playbook t:priority ?playbookPriority }
+            OPTIONAL { ?playbook t:path ?playbookPath }
           }
-        }
+    """ if include_playbooks else ""
+    rows = db.sparql(f"""
+        SELECT ?workflow ?label ?summary ?step ?stepLabel
+               ?playbook ?playbookLabel ?playbookDescription ?playbookPriority ?playbookPath WHERE {{
+          ?workflow t:type "workflow" .
+          OPTIONAL {{ ?workflow t:label ?label }}
+          OPTIONAL {{ ?workflow t:summary ?summary }}
+          OPTIONAL {{
+            ?workflow t:HAS_STEP ?step .
+            OPTIONAL {{ ?step t:label ?stepLabel }}
+          }}
+          {playbook_pattern}
+        }}
     """)
     workflows = {}
     for row in rows:
         workflow_id = row["workflow"]
         entry = workflows.setdefault(workflow_id, {
             "id": workflow_id, "label": row.get("label", workflow_id),
-            "summary": row.get("summary", ""), "steps": {},
+            "summary": row.get("summary", ""), "steps": {}, "playbooks": {},
         })
         if "step" in row:
             entry["steps"][row["step"]] = row.get("stepLabel", row["step"])
+        if include_playbooks and "playbook" in row:
+            entry["playbooks"][row["playbook"]] = {
+                "id": row["playbook"],
+                "label": row.get("playbookLabel", row["playbook"]),
+                "description": row.get("playbookDescription", ""),
+                "priority": row.get("playbookPriority", 0),
+                "path": row.get("playbookPath"),
+            }
     candidates = []
     for plan in workflows.values():
-        fields = [plan["id"], plan["label"], plan["summary"]]
-        fields.extend(plan["steps"].values())
-        haystack = unicodedata.normalize("NFKC", " ".join(fields)).casefold()
-        matched = sorted(term for term in terms if term in haystack)
+        workflow_fields = [plan["id"], plan["label"], plan["summary"]]
+        workflow_fields.extend(plan["steps"].values())
+        playbooks = _workflow_playbooks(db, plan["id"]) if include_playbooks else []
+        playbook_fields = []
+        if include_playbooks:
+            for playbook in playbooks:
+                body, _ = _read_playbook_source(playbook, db.path)
+                playbook_fields.extend((playbook["label"], playbook["description"], body))
+        workflow_text = unicodedata.normalize("NFKC", " ".join(workflow_fields)).casefold()
+        playbook_text = unicodedata.normalize("NFKC", " ".join(playbook_fields)).casefold()
+        haystack = f"{workflow_text} {playbook_text}"
+        matched_workflow = sorted(term for term in terms if term in workflow_text)
+        matched_playbook = sorted(term for term in terms if term in playbook_text)
+        matched = sorted(set(matched_workflow) | set(matched_playbook))
         if matched:
-            candidates.append({"id": plan["id"], "label": plan["label"],
-                               "summary": plan["summary"], "step_count": len(plan["steps"]),
-                               "score": len(matched) + (3 if normalized in haystack else 0),
-                               "matched_terms": matched,
-                               "reason": "Matched workflow text; confirm the choice before start."})
-    return sorted(candidates, key=lambda row: (-row["score"], row["id"]))
+            candidate = {"id": plan["id"], "label": plan["label"],
+                         "summary": plan["summary"], "step_count": len(plan["steps"]),
+                         "score": len(matched) + (3 if normalized in haystack else 0),
+                         "matched_terms": matched,
+                         "reason": "Matched workflow text; confirm the choice before start."}
+            if include_playbooks:
+                candidate["playbooks"] = playbooks
+                candidate["priority"] = playbooks[0]["priority"] if playbooks else 0
+                candidate["reason"] = (
+                    "Matched terms in "
+                    + ("workflow metadata" if matched_workflow else "")
+                    + (" and " if matched_workflow and matched_playbook else "")
+                    + ("linked playbook Markdown" if matched_playbook else "")
+                    + ": " + ", ".join(matched)
+                    + (f". Highest linked playbook priority: {candidate['priority']}."
+                       if playbooks else ". No linked playbook."))
+                candidate["matched_workflow_terms"] = matched_workflow
+                candidate["matched_playbook_terms"] = matched_playbook
+            candidates.append(candidate)
+    return sorted(candidates,
+                  key=lambda row: (-row["score"],
+                                   -row.get("priority", 0) if include_playbooks else 0,
+                                   row["id"]))
 
 
 def _verify_junit(reference: str, root: Path | None) -> dict:
@@ -417,6 +520,7 @@ class RunStore:
             plan TEXT NOT NULL, fingerprint TEXT NOT NULL,
             completed TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
             skill_reads TEXT NOT NULL DEFAULT '{}',
+            playbook_reads TEXT NOT NULL DEFAULT '{}',
             executions TEXT NOT NULL DEFAULT '{}'
         )""")
         columns = {column[1] for column in conn.execute("PRAGMA table_info(runs)")}
@@ -424,6 +528,8 @@ class RunStore:
             conn.execute("ALTER TABLE runs ADD COLUMN skill_reads TEXT NOT NULL DEFAULT '{}'")
         if "executions" not in columns:
             conn.execute("ALTER TABLE runs ADD COLUMN executions TEXT NOT NULL DEFAULT '{}'")
+        if "playbook_reads" not in columns:
+            conn.execute("ALTER TABLE runs ADD COLUMN playbook_reads TEXT NOT NULL DEFAULT '{}'")
         return conn
 
     @contextmanager
@@ -439,14 +545,16 @@ class RunStore:
         now = _stamp()
         run = {"run_id": secrets.token_urlsafe(24), "workflow_id": plan["id"],
                "owner": owner, "plan": plan, "fingerprint": _fingerprint(plan),
-               "completed": {}, "skill_reads": {}, "executions": {}, "created_at": now, "updated_at": now}
+               "completed": {}, "skill_reads": {}, "playbook_reads": {},
+               "executions": {}, "created_at": now, "updated_at": now}
         with self.transaction() as conn:
             conn.execute("""INSERT INTO runs
                 (run_id, workflow_id, owner, plan, fingerprint, completed,
-                created_at, updated_at, skill_reads, executions) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                created_at, updated_at, skill_reads, playbook_reads, executions)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                          (run["run_id"], run["workflow_id"], owner,
                           json.dumps(plan, ensure_ascii=False), run["fingerprint"],
-                          "{}", now, now, "{}", "{}"))
+                          "{}", now, now, "{}", "{}", "{}"))
         return run
 
     @staticmethod
@@ -458,6 +566,7 @@ class RunStore:
         run["plan"] = json.loads(run["plan"])
         run["completed"] = json.loads(run["completed"])
         run["skill_reads"] = json.loads(run["skill_reads"])
+        run["playbook_reads"] = json.loads(run["playbook_reads"])
         run["executions"] = json.loads(run["executions"])
         return run
 
@@ -465,12 +574,51 @@ class RunStore:
         with self.transaction() as conn:
             return self._load(conn, run_id, owner)
 
+    def snapshot(self, run_id: str, owner: str) -> dict:
+        """Export one caller-owned run for a durable host-managed ledger."""
+        return self.get(run_id, owner)
+
+    def restore(self, run: dict) -> None:
+        """Load a trusted ledger snapshot into an isolated local run store."""
+        required = {
+            "run_id", "workflow_id", "owner", "plan", "fingerprint", "completed",
+            "created_at", "updated_at", "skill_reads", "playbook_reads", "executions",
+        }
+        if not isinstance(run, dict) or not required.issubset(run):
+            raise ValueError("workflow run snapshot is incomplete")
+        if any(not isinstance(run[key], str) or not run[key] for key in (
+            "run_id", "workflow_id", "owner", "fingerprint", "created_at", "updated_at",
+        )):
+            raise ValueError("workflow run snapshot has invalid identifiers")
+        if not isinstance(run["plan"], dict) or _fingerprint(run["plan"]) != run["fingerprint"]:
+            raise ValueError("workflow run snapshot has an invalid plan fingerprint")
+        if any(not isinstance(run[key], dict) for key in (
+            "completed", "skill_reads", "playbook_reads", "executions",
+        )):
+            raise ValueError("workflow run snapshot has invalid state")
+        try:
+            with self.transaction() as conn:
+                conn.execute("""INSERT INTO runs
+                    (run_id, workflow_id, owner, plan, fingerprint, completed,
+                    created_at, updated_at, skill_reads, playbook_reads, executions)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (run["run_id"], run["workflow_id"], run["owner"],
+                     json.dumps(run["plan"], ensure_ascii=False), run["fingerprint"],
+                     json.dumps(run["completed"], ensure_ascii=False),
+                     run["created_at"], run["updated_at"],
+                     json.dumps(run["skill_reads"], ensure_ascii=False),
+                     json.dumps(run["playbook_reads"], ensure_ascii=False),
+                     json.dumps(run["executions"], ensure_ascii=False)))
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("workflow run snapshot already exists") from exc
+
     @staticmethod
     def _save(conn, run: dict) -> None:
         run["updated_at"] = _stamp()
-        conn.execute("UPDATE runs SET completed=?, skill_reads=?, executions=?, updated_at=? WHERE run_id=?",
+        conn.execute("UPDATE runs SET completed=?, skill_reads=?, playbook_reads=?, executions=?, updated_at=? WHERE run_id=?",
                      (json.dumps(run["completed"], ensure_ascii=False),
                       json.dumps(run["skill_reads"], ensure_ascii=False),
+                      json.dumps(run["playbook_reads"], ensure_ascii=False),
                       json.dumps(run["executions"], ensure_ascii=False),
                       run["updated_at"], run["run_id"]))
 
@@ -494,6 +642,18 @@ class RunStore:
             self._save(conn, run)
             return run
 
+    def record_playbook(self, run_id: str, owner: str, playbook_id: str,
+                        digest: str, current_fingerprint: str) -> dict:
+        with self.transaction() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            run = self._load(conn, run_id, owner)
+            self._require_current(run, current_fingerprint)
+            if playbook_id not in {item["id"] for item in run["plan"].get("playbooks", [])}:
+                raise ValueError("playbook is not linked to this workflow")
+            run["playbook_reads"][playbook_id] = {"sha256": digest, "at": _stamp()}
+            self._save(conn, run)
+            return run
+
     def reserve_execution(self, run_id: str, owner: str, step_id: str,
                           inputs: dict, current_fingerprint: str) -> tuple[dict, dict]:
         """Durably reserve one side effect before calling an external tool.
@@ -510,6 +670,10 @@ class RunStore:
             executor = step["agent"].get("executor")
             if executor is None:
                 raise ValueError("step has no declared executor")
+            missing_playbooks = {item["id"] for item in run["plan"].get("playbooks", [])} - set(
+                run["playbook_reads"])
+            if missing_playbooks:
+                raise ValueError(f"read required playbook(s) before executing: {sorted(missing_playbooks)}")
             if step_id in run["executions"]:
                 raise ValueError("step execution is already recorded; reconcile an uncertain result before retrying")
             missing_skills = {skill["id"] for skill in step.get("skills", [])} - set(
@@ -601,6 +765,10 @@ class RunStore:
             )
             if missing_skills:
                 raise ValueError(f"read required skill(s) before completing: {sorted(missing_skills)}")
+            missing_playbooks = {item["id"] for item in run["plan"].get("playbooks", [])} - set(
+                run["playbook_reads"])
+            if missing_playbooks:
+                raise ValueError(f"read required playbook(s) before completing: {sorted(missing_playbooks)}")
             if step["agent"].get("executor") and run["executions"].get(step_id, {}).get("status") != "succeeded":
                 raise ValueError("execute the declared tool successfully before completing this step")
             required = set(step["agent"]["outputs"])
@@ -646,10 +814,13 @@ def _result(run: dict, current_fingerprint: str) -> dict:
         {**skill, "read": skill["id"] in run["skill_reads"].get(step["id"], {})}
         for skill in step["skills"]]} if step.get("skills") else {})}
         for step in _ready_steps(run)]
+    playbooks = [{**playbook, "read": playbook["id"] in run["playbook_reads"]}
+                 for playbook in plan.get("playbooks", [])]
     return {
         "run_id": run["run_id"], "workflow_id": run["workflow_id"],
         "workflow": {"label": plan["label"], "summary": plan["summary"]},
         "ready": ready, "completed": completed,
+        **({"playbooks": playbooks} if playbooks else {}),
         "executions": run["executions"],
         "finished": len(completed) == len(plan["steps"]),
         "definition_changed": run["fingerprint"] != current_fingerprint,
@@ -673,9 +844,12 @@ class AgentWorkflow:
                artifacts: dict | None = None, evidence: list[dict] | None = None,
                query: str | None = None, target_id: str | None = None,
                reason: str | None = None, skill_id: str | None = None,
-               inputs: dict | None = None) -> dict:
+               inputs: dict | None = None, playbook_id: str | None = None) -> dict:
         if action == "select":
             return {"query": query, "candidates": _select_workflows(self.db, query)}
+        if action == "recommend":
+            return {"query": query,
+                    "candidates": _select_workflows(self.db, query, include_playbooks=True)}
         if action == "list":
             workflows = []
             for node in self.db.nodes():
@@ -691,8 +865,9 @@ class AgentWorkflow:
             plan = _definition(self.db, workflow_id)
             run = self.store.create(plan, owner)
             return _result(run, run["fingerprint"])
-        if action not in {"next", "resume", "complete", "choose", "skip", "read_skill", "execute_step"}:
-            raise ValueError("action must be list, select, start, next, execute_step, complete, choose, skip, read_skill or resume")
+        if action not in {"next", "resume", "complete", "choose", "skip", "read_skill",
+                          "read_playbook", "execute_step"}:
+            raise ValueError("action must be list, select, recommend, start, next, execute_step, complete, choose, skip, read_skill, read_playbook or resume")
         if not run_id:
             raise ValueError(f"{action} requires run_id")
         run = self.store.get(run_id, owner)
@@ -730,6 +905,20 @@ class AgentWorkflow:
             return {"run_id": run_id, "step_id": step_id, "skill_id": skill_id,
                     "content": body, "sha256": digest,
                     "note": "Skill content was delivered; completion still requires declared evidence."}
+        if action == "read_playbook":
+            if not playbook_id:
+                raise ValueError("read_playbook requires playbook_id")
+            playbook = next((item for item in run["plan"].get("playbooks", [])
+                             if item["id"] == playbook_id), None)
+            if playbook is None:
+                raise ValueError("playbook is not linked to this workflow")
+            body, digest = _read_playbook_source(playbook, self.db.path)
+            if digest != playbook["sha256"]:
+                raise ValueError("playbook changed after this run started; start a new run")
+            self.store.record_playbook(run_id, owner, playbook_id, digest, current)
+            return {"run_id": run_id, "playbook_id": playbook_id,
+                    "content": body, "sha256": digest,
+                    "note": "Playbook content was delivered; the ledger records its digest, not its text."}
         if action == "complete":
             if not step_id:
                 raise ValueError("complete requires step_id")

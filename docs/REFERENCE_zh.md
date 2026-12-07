@@ -732,13 +732,23 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
 `tools`、开始条件 `entry`、成果物 `outputs` 和完成门槛 `gates`。
 门槛种类包括 `test`、`e2e`、`review`、`manual`。
 
-操作包括 `list`、`select(query)`、`start`、`next`、`complete`、`choose`、
-`skip` 和 `resume`。`select` 按 ID、名称、摘要和步骤名称进行词面匹配，返回候选
+操作包括 `list`、`select(query)`、`recommend(query)`、`start`、`next`、`complete`、`choose`、
+`skip`、`read_skill`、`read_playbook` 和 `resume`。`select` 按 ID、名称、摘要和步骤名称进行词面匹配，返回候选
 及匹配词，不会自动开始执行。完成步骤须提交所有成果物与门槛证据。普通分支仍表示
 并行的必需工作；声明 `next_mode: choose_one` 后，完成该步骤即可用 `choose`
 选一个后续步骤并记录理由，其他路线会标为跳过。`skip` 仅适用于声明
 `agent.skippable: true` 的可执行步骤，而且必须说明理由。定义变更后旧执行仍可读取，
 但不能继续，须开始新的执行。
+
+工作流级 Markdown playbook 使用 `type: playbook` 节点，声明图文件目录内的相对 `.md`
+`path` 和可选整数 `priority`（0–100），再用普通 `HAS_PLAYBOOK` 三元组连接工作流。
+`recommend(query)` 会检索步骤与关联 playbook 的名称、说明和 Markdown 正文，返回匹配词、理由和优先级；
+优先级只用于相关度相同时排序，不会自动启动工作流。显式选择并 `start` 后，用
+`read_playbook(run_id, playbook_id)` 读取每份关联文件。私有执行记录只保存内容哈希，
+读取前不能执行或完成步骤。这只能证明内容经 MCP 传递，不能证明 agent 遵从了指示；
+强制条件应放入机器验证的 workflow gate。文件需为 UTF-8 且不超过 200 KB；拒绝目录
+外路径和越界符号链接。不从 URL 获取文件，也不运行 Markdown 中引用的脚本。参见
+[虚构的定义](../examples/agent_playbook.yaml)和[Markdown 示例](../examples/playbooks/sample-review.md)。
 
 普通引用仍由 agent 报告。对 `test` / `e2e` 门槛，`verifier: junit` 会读取
 `TRIKEDB_AGENT_WORKFLOW_EVIDENCE_DIR` 中相对路径指向的 JUnit XML，确认有测试且
@@ -749,8 +759,10 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
 `agent.affects` 声明预期影响，不能单凭工具返回值证明实际效果。参见[虚构的分支示例](../examples/agent_workflow_decision.yaml)。执行记录保存在
 本地 SQLite 中，不写入本体 YAML。在容器中应将
 `TRIKEDB_AGENT_WORKFLOW_STATE_DIR` 指向持久卷。OAuth 调用方只能恢复自己的
-执行。多个主机共享执行需要另行实现共享存储。只读 Cloudflare Worker 示例尚未
-提供此工具。详见[英文契约](REFERENCE.md#agent-workflow-mcp)。
+执行。多个主机共享执行需要另行实现共享存储。只读 Cloudflare Worker 示例也提供此工具：
+它将图谱 YAML 和明确关联的本地 Markdown playbook/skill 一起打包，运行记录保存到可选的
+D1 数据库。未配置 D1 时仍可使用 `list`、`select` 和 `recommend`；该 Worker 不会执行外部
+MCP 工具，也不支持 URL skill。详情请参阅[英文契约](REFERENCE.md#agent-workflow-mcp)。
 
 ## 图存在哪里
 
