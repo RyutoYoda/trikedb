@@ -26,8 +26,8 @@ module when you deploy and snapshots the WASM linear memory, so unpacking
 the graph and building the RDF projection here costs nothing per request.
 The catch is in `_warm_up()`.
 
-To serve your own graph, replace the YAML files and re-run
-tools/embed_graph.py. Nothing else here needs to change.
+To serve your own graph, replace the YAML files, re-run
+tools/embed_graph.py, and set GRAPH_FILE below to the entry file's name.
 """
 
 import json
@@ -44,7 +44,9 @@ from workflow_runtime import D1RunLedger
 
 PROTOCOL_VERSION = "2025-06-18"
 SERVER_NAME = "trikedb"
-GRAPH_DIR = "/graph"
+# Pyodide's in-memory filesystem. Overridable only so the tests can
+# exercise this module without writing to the real root.
+GRAPH_DIR = os.environ.get("TRIKEDB_WORKER_GRAPH_DIR", "/graph")
 # The entry file among the embedded ones. The sample is a workspace: a
 # read-only union naming five member graphs, each of which is a normal
 # trikedb file on its own. A single-file graph works the same way -- name
@@ -58,7 +60,36 @@ GRAPH_FILE = "trike_workspace.yaml"
 # them there at startup, preserving relative playbook paths.
 materialize_graph(graphdata.FILES, GRAPH_DIR)
 
+if GRAPH_FILE not in graphdata.FILES:
+    # TrikeDB treats an absent file as an empty graph, so a name that does
+    # not match the bundle deploys cleanly and serves zero triples and zero
+    # tools. That reads as "the graph is empty", not "the graph is missing",
+    # and the two want very different fixes. Say which one it is here.
+    raise RuntimeError(
+        f"GRAPH_FILE {GRAPH_FILE!r} is not in the bundle; "
+        f"embedded files: {sorted(graphdata.FILES)}"
+    )
+
 DB = TrikeDB(os.path.join(GRAPH_DIR, GRAPH_FILE), read_only=True)
+
+
+def _ensure_assets():
+    """Put the bundle's files back if the snapshot did not carry them.
+
+    Import-time writes land in Pyodide's in-memory filesystem, and that
+    filesystem is not part of what the runtime restores per request: the
+    parsed graph survives in linear memory, the files it was parsed from
+    do not. Nothing notices while only the graph is queried, because the
+    graph is already an object by then. A playbook is different -- it is
+    read from disk at the moment a workflow call asks for it, so it is
+    read after the files are gone, and every such call fails claiming the
+    playbook is missing when the bundle has it all along.
+
+    Rewriting a few KB of strings is cheap, and only happens when the
+    directory is actually absent.
+    """
+    if not os.path.isdir(GRAPH_DIR):
+        materialize_graph(graphdata.FILES, GRAPH_DIR)
 
 
 def _warm_up():
@@ -411,6 +442,8 @@ class Default(WorkerEntrypoint):
     async def fetch(self, request):
         if request.method == "OPTIONS":
             return Response("", status=204, headers=JSON_HEADERS)
+
+        _ensure_assets()
 
         # Authorize before answering anything, the health check included.
         # A triple count is small, but it is exactly the thing that leaks

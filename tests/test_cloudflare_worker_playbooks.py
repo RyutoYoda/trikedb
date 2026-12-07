@@ -6,6 +6,9 @@ import importlib.util
 import asyncio
 import copy
 import json
+import os
+import shutil
+import types
 import sqlite3
 import sys
 from pathlib import Path
@@ -387,3 +390,148 @@ def test_d1_migration_creates_the_run_ledger_schema(tmp_path):
     indexes = {row[1] for row in database.execute("PRAGMA index_list(workflow_runs)")}
     assert columns == {"run_id", "owner", "version", "record", "updated_at"}
     assert "workflow_runs_owner_updated" in indexes
+
+
+def _bundle_files(playbook_body: str = "Synthetic guide: CYPRESS-4831.") -> dict:
+    """The embedded strings a deployed Worker carries, graph plus playbook."""
+    return {
+        "app.yaml": """ontology:
+  predicates:
+    HAS_PLAYBOOK: workflow to playbook
+nodes:
+  guide:
+    type: playbook
+    label: Fictional guide
+    path: playbooks/guide.md
+workflows:
+  review:
+    label: Review a fictional package
+    steps:
+      - id: inspect
+        label: Inspect the sample
+        agent:
+          outputs: [answer]
+triples:
+  - {s: review, p: HAS_PLAYBOOK, o: guide}
+""",
+        "playbooks/guide.md": playbook_body,
+    }
+
+
+def test_worker_reads_a_playbook_after_the_in_memory_filesystem_is_lost(tmp_path):
+    """A playbook must survive the gap between import time and a request.
+
+    The Worker writes its bundle into Pyodide's in-memory filesystem when
+    the module is imported, and the runtime snapshots linear memory -- not
+    that filesystem. The parsed graph is an object by then and comes back;
+    the files it was parsed from do not. Queries stay fine, so nothing
+    looks wrong until a workflow call reads a playbook from disk and is
+    told the playbook is missing while the bundle still holds it.
+
+    Every other test here builds the graph on a tmp_path that nobody takes
+    away, so none of them can see this.
+    """
+    from trikedb import TrikeDB
+
+    graph_dir = tmp_path / "graph"
+    files = _bundle_files()
+    materialize_graph(files, graph_dir)
+    graph = TrikeDB(graph_dir / "app.yaml", read_only=True)
+
+    ledger = D1RunLedger(FakeD1())
+    owner = "synthetic-owner-hash"
+    started = asyncio.run(handle_agent_workflow(
+        graph, ledger, {"action": "start", "workflow_id": "review"}, owner,
+        state_root=tmp_path / "request-state",
+    ))
+    run_id = started["run_id"]
+
+    # The snapshot restores the graph object but not the files behind it.
+    shutil.rmtree(graph_dir)
+    assert len(graph) > 0, "the parsed graph should outlive its files"
+    with pytest.raises(ValueError, match="missing or too large"):
+        asyncio.run(handle_agent_workflow(
+            graph, ledger,
+            {"action": "read_playbook", "run_id": run_id, "playbook_id": "guide"},
+            owner, state_root=tmp_path / "second-request-state",
+        ))
+
+    # What entry.py's _ensure_assets() does at the top of every request.
+    materialize_graph(files, graph_dir)
+    delivered = asyncio.run(handle_agent_workflow(
+        graph, ledger,
+        {"action": "read_playbook", "run_id": run_id, "playbook_id": "guide"},
+        owner, state_root=tmp_path / "third-request-state",
+    ))
+    assert delivered["content"] == files["playbooks/guide.md"]
+
+
+def _load_entry_module(tmp_path, files):
+    """Import the Worker entry module against a temporary filesystem.
+
+    entry.py cannot be imported as-is from a test: it expects the Workers
+    SDK, and it materializes its bundle into GRAPH_DIR at import time,
+    which in production is the absolute path /graph. Stub the SDK, hand it
+    a bundle, and point GRAPH_DIR somewhere writable.
+    """
+    workers = types.ModuleType("workers")
+
+    class _Response:
+        def __init__(self, body="", status=200, headers=None):
+            self.body, self.status, self.headers = body, status, headers
+
+    class _WorkerEntrypoint:
+        def __init__(self, *args, **kwargs):
+            self.env = kwargs.get("env")
+
+    workers.Response = _Response
+    workers.WorkerEntrypoint = _WorkerEntrypoint
+
+    graphdata = types.ModuleType("graphdata")
+    graphdata.FILES = files
+
+    graph_dir = tmp_path / "graph"
+    saved = {k: sys.modules.get(k) for k in ("workers", "graphdata", "entry")}
+    sys.modules["workers"] = workers
+    sys.modules["graphdata"] = graphdata
+    os.environ["TRIKEDB_WORKER_GRAPH_DIR"] = str(graph_dir)
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "trikedb_worker_entry", WORKER_ROOT / "src" / "entry.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        return module, graph_dir
+    finally:
+        os.environ.pop("TRIKEDB_WORKER_GRAPH_DIR", None)
+        for name, previous in saved.items():
+            if previous is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = previous
+
+
+def test_worker_entry_restores_bundle_assets_lost_with_the_snapshot(tmp_path):
+    """_ensure_assets() must put the files back before a request reads them."""
+    files = _bundle_files()
+    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    entry, graph_dir = _load_entry_module(tmp_path, files)
+
+    assert (graph_dir / "playbooks" / "guide.md").is_file()
+    shutil.rmtree(graph_dir)
+    assert not graph_dir.exists()
+
+    entry._ensure_assets()
+
+    assert (graph_dir / "trike_workspace.yaml").is_file()
+    assert (graph_dir / "playbooks" / "guide.md").read_text(
+        encoding="utf-8") == files["playbooks/guide.md"]
+
+
+def test_worker_entry_refuses_a_graph_file_that_is_not_in_the_bundle(tmp_path):
+    """A name that misses the bundle must not deploy as an empty graph."""
+    files = _bundle_files()
+    files["some-other-name.yaml"] = files.pop("app.yaml")
+    with pytest.raises(RuntimeError, match="not in the bundle"):
+        _load_entry_module(tmp_path, files)

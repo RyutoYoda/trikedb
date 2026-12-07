@@ -3,8 +3,15 @@ name = "trikedb-worker"
 version = "0.1.0"
 requires-python = "==3.13.*"
 dependencies = [
-    "trikedb>=0.44.1",
-    "workers-py>=1.9",
+    # Markdown playbooks need the playbook-aware agent_workflow API. An
+    # older trikedb resolves and deploys, then fails every agent_workflow
+    # call with a TypeError about an argument this Worker always sends.
+    "trikedb>=2.3.0",
+    # Deliberately unbounded. pywrangler resolves this set a second time
+    # against the Pyodide target with building disabled, and a lower bound
+    # here -- any lower bound, not only an old one -- makes that second
+    # resolution unsatisfiable through workers-py's pyjson5 dependency.
+    "workers-py",
 ]
 
 [tool.uv]

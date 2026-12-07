@@ -5,6 +5,17 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+- Put the Worker's bundle back on the in-memory filesystem before each
+  request. Cloudflare snapshots linear memory, not Pyodide's filesystem, so
+  the parsed graph returned while the files it came from did not. Queries
+  were unaffected and playbooks are read from disk when a workflow call asks
+  for one, so every playbook-linked workflow failed saying the playbook was
+  missing while the bundle carried it the whole time.
+- Refuse a Worker `GRAPH_FILE` that names nothing in the bundle instead of
+  deploying a graph with zero triples and zero tools.
+- Require a playbook-aware trikedb in the Worker example, and drop the
+  `workers-py` lower bound that made its Pyodide resolution unsatisfiable.
+
 - Add linked Markdown playbooks to agent workflow recommendations, with
   explainable lexical matches, tie-breaking priority, and a required MCP read
   recorded by digest before execution or completion.
