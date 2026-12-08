@@ -1,22 +1,21 @@
-# Example: the data platform of Acme Corp (a fictional company).
+# 例：架空のAcme社のデータ基盤
 #
-# This is the use case trikedb was designed for: a curated map of
-# "which SaaS feeds which ingestion job feeds which warehouse table",
-# including change events, deprecations and migrations — so that an
-# LLM agent can Read this one file and reason about the pipeline
-# without hallucinating table names.
-
-# A predicate can be a description, which is a comment nobody checks, or a
-# declared shape, which is enforced: write one of these edges between the
-# wrong node types and it is refused, not stored. `domain` is the type
-# allowed as the subject, `range` the type allowed as the object.
+# SaaSから取込ジョブを通ってDWHのテーブルへ届く流れをまとめたグラフです。
+# 変更履歴、廃止、移行も記録し、エージェントが存在しないテーブル名を
+# 作り出さずに、データの流れを読み取れる例にしています。
+#
+# このファイルの並び順はYAMLとして必須ではありません。
+# 読みやすさのため、述語、ワークフロー、ノード、関係（トリプル）の順に
+# まとめています。
+# 述語には説明だけを書くことも、domain / rangeで接続できるノード種別を
+# 制約することもできます。制約に合わない関係は追加時に拒否されます。
 ontology:
   predicates:
     PROVIDES: {description: "SaaS vendor -> ingestion job", domain: saas, range: job}
     INGESTS_TO: {description: "ingestion job -> warehouse table", domain: job, range: table}
-    # the object of a change event is prose, so only the subject has a type
+    # 変更履歴の内容は文章なので、ここでは主語（変更された対象）だけを制約します。
     AFFECTED_BY: {description: "warehouse table -> change event", domain: table}
-    # an action on a job, not a table — a declared shape keeps the two apart
+    # 再実行の対象はテーブルではなくジョブです。種別制約で取り違えを防ぎます。
     RESTARTED: {description: "ingestion job -> what an operator did to it", domain: job}
     SUPPLEMENTS: {description: "table -> table it fills gaps for", domain: table, range: table}
     MIGRATED_TO: {description: "deprecated table -> its replacement", domain: table, range: table}
@@ -29,10 +28,9 @@ ontology:
     SERVES_LAYER: {description: "workflow step -> semantic layer", domain: process_step, range: semantic_layer}
     READS_LAYER: {description: "workflow step -> medallion data layer", domain: process_step, range: data_layer}
 
-# The same graph can also describe an ordered operational workflow.  These
-# steps are deliberately separate from the jobs and tables below: the
-# workflow is the human/operator process, while the linked nodes provide its
-# technical context.
+# 同じグラフに、担当者が行う作業の順序も記述できます。
+# 工程の流れはworkflowsに書き、ジョブやテーブルなどの関連情報は
+# 後半のtriplesで工程IDに結び付けます。
 workflows:
   daily-customer-data-refresh:
     label: 顧客データ日次更新
@@ -143,8 +141,8 @@ workflows:
         label: BI指標公開
         description: Publish the semantic model to dashboards and self-service analysis.
 
-# node properties: type drives color + legend, everything else shows in
-# the detail panel and is queryable via SPARQL (?x t:type "table")
+# ノードの属性です。typeはグラフ表示の色分けや種別フィルターに使われます。
+# それ以外の属性も詳細欄に表示され、SPARQLから検索できます。
 nodes:
   salesflow-crm: {type: saas, url: "https://salesflow.example", description: CRM vendor, plan: enterprise}
   adastra-ads: {type: saas, url: "https://adastra.example", description: ad platform}
@@ -174,9 +172,13 @@ nodes:
   customer-elt-job: {type: job, label: 顧客ELTジョブ, category: ELT tool, description: scheduled customer transformation and quality checks}
 
 triples:
-  # The workflow's ordered steps are ordinary graph nodes. These context
-  # edges let the workbench show the technical jobs and tables beside the
-  # process without treating them as additional workflow stages.
+  # 関係（トリプル）はここにまとめます。workflows内で定義したstepも
+  # グラフ上のノードになります。以下でstep IDとジョブ・テーブルを結ぶと、
+  # 工程の順序を変えずに、関連する技術情報をワークフロー画面に表示できます。
+  #
+  # 短い関係は1行形式、属性が多い関係は複数行形式にしています。
+  # どちらも同じYAMLの書き方で、項目の並び順も意味に影響しません。
+  # 顧客データ日次更新：工程とジョブ・テーブルの関係
   - {s: extract-customer-records, p: USES_JOB, o: crm-sync-job}
   - {s: extract-customer-records, p: WRITES_TABLE, o: RAW_CRM_CONTACTS}
   - {s: land-customer-bronze-table, p: USES_PLATFORM, o: cloud-data-warehouse}
@@ -187,17 +189,18 @@ triples:
   - {s: run-customer-job, p: USES_JOB, o: customer-elt-job}
   - {s: validate-customer-records, p: REVIEWS_TABLE, o: RAW_CRM_CONTACTS}
   - {s: publish-customer-table, p: WRITES_TABLE, o: RAW_CRM_CONTACTS}
+  # 広告費日次照合：工程とジョブ・テーブルの関係
   - {s: collect-ad-spend, p: USES_JOB, o: ads-spend-collector}
   - {s: collect-ad-spend, p: WRITES_TABLE, o: RAW_AD_SPEND_DAILY}
   - {s: reconcile-ad-spend, p: REVIEWS_TABLE, o: RAW_AD_SPEND_DAILY}
   - {s: review-ad-spend, p: REVIEWS_TABLE, o: RAW_AD_SPEND_MANUAL}
   - {s: publish-ad-spend, p: WRITES_TABLE, o: RAW_AD_SPEND_DAILY}
+  # 取込障害対応：工程とジョブ・テーブルの関係
   - {s: triage-ingestion-failure, p: USES_JOB, o: crm-sync-job}
   - {s: triage-ingestion-failure, p: REVIEWS_TABLE, o: RAW_CRM_CONTACTS}
   - {s: restart-ingestion-job, p: USES_JOB, o: crm-sync-job}
-  # Data-engineering components used by the workflows. These are context
-  # nodes, not extra ordered stages, so the workflow view can show both the
-  # process and the architecture it runs on.
+  # ワークフローが使う基盤・層・ポリシーとの関係です。
+  # これらは工程の順序に追加されるステップではなく、工程の背景情報です。
   - {s: extract-customer-records, p: USES_PLATFORM, o: cloud-data-warehouse}
   - {s: extract-customer-records, p: SERVES_LAYER, o: bronze-layer}
   - {s: validate-customer-records, p: USES_PLATFORM, o: elt-transformation-tool}
@@ -219,13 +222,13 @@ triples:
   - {s: triage-ingestion-failure, p: USES_PLATFORM, o: cloud-data-warehouse}
   - {s: triage-ingestion-failure, p: ENFORCES_POLICY, o: quality-policy}
 
-  # vendors -> ingestion jobs
+  # SaaSベンダー -> 取込ジョブ
   - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}
   - {s: adastra-ads, p: PROVIDES, o: ads-spend-collector}
   - {s: pingtrack-web, p: PROVIDES, o: web-events-stream}
   - {s: salesflow-crm, p: PROVIDES, o: crm-nightly-dump, deprecated: true}
 
-  # ingestion jobs -> warehouse tables
+  # 取込ジョブ -> DWHテーブル
   - s: crm-sync-job
     p: INGESTS_TO
     o: RAW_CRM_CONTACTS
@@ -239,10 +242,9 @@ triples:
   - {s: web-events-stream, p: INGESTS_TO, o: RAW_WEB_EVENTS, schedule: streaming}
   - {s: crm-nightly-dump, p: INGESTS_TO, o: LEGACY_CONTACTS_DUMP, deprecated: true}
 
-  # change events — the action layer. Every event hangs off the node whose
-  # state it changed, and carries when it happened, who did it and what
-  # state it left that node in. So "what is RAW_AD_SPEND_MANUAL's state
-  # right now" is a question the graph answers, not a string you re-read.
+  # 変更履歴です。変更されたノードにつなぎ、いつ、誰が、何をしたかと
+  # 変更後の状態を記録します。たとえばRAW_AD_SPEND_MANUALの現在の状態を
+  # グラフから確認でき、説明文を別途読み直す必要がありません。
   - s: RAW_AD_SPEND_DAILY
     p: AFFECTED_BY
     o: adastra API v3 — spend now reported in micros (was cents)
@@ -261,9 +263,8 @@ triples:
     at: 2025-07-02
     by: data-platform
     state: pending-review
-  # a second event on a table that already had one: the node keeps both and
-  # wears the newer one's state, so the history is readable and the answer
-  # to "where does this stand" is still one value
+  # 同じテーブルに複数の変更履歴を残せます。履歴はすべて保持され、
+  # ノードの状態は最新の履歴に基づきます。
   - s: RAW_AD_SPEND_DAILY
     p: AFFECTED_BY
     o: micros conversion applied to the 2024 backfill as well
@@ -289,10 +290,8 @@ triples:
     by: data-platform
     state: rolled-back
 
-  # deprecations and gap-filling. The migration is an action that happened
-  # between two objects, so it is dated like one: the line between the old
-  # table and its replacement is where you read when it happened and what
-  # it left behind — not a note filed somewhere off to the side.
+  # 廃止と補完の関係です。移行元と移行先を結び、移行日や実施者、
+  # 移行後の状態をその関係に記録します。
   - s: LEGACY_CONTACTS_DUMP
     p: MIGRATED_TO
     o: RAW_CRM_CONTACTS
