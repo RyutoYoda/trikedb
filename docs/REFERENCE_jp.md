@@ -797,7 +797,7 @@ JS/WASMとライセンス表示を埋め込む。ファイルは大きくなる�
 各工程の `agent:` には使用ツール `tools`、開始条件 `entry`、成果物 `outputs`、
 完了条件 `gates` を宣言できる。gate の種類は `test`、`e2e`、`review`、`manual`。
 
-操作は `list`、`select(query)`、`recommend(query)`、`start`、`next`、`execute_step`、`complete`、`choose`、
+操作は `prepare_task(query)`、`list(task_id)`、`select(query, task_id)`、`recommend(query, task_id)`、`start(workflow_id, task_id)`、`next`、`execute_step`、`complete`、`choose`、
 `skip`、`read_skill`、`read_playbook`、`resume`。`select` はSPARQL（既定はPyOxigraph）でワークフローと工程の関係を取得し、ID・ラベル・概要・工程名をPythonで字句照合して候補と
 一致語を返し、実行は開始しない。`complete` には全成果物の参照先と、各 gate の
 `pass` と証拠の参照先が必要。通常の分岐は並列の必須作業。工程に
@@ -827,6 +827,24 @@ workflow gateに置く。MarkdownはUTF-8、200 KB以下で、グラフのディ
 出るパスやシンボリックリンクを拒否する。URLからの取得や参照スクリプトの実行はしない。
 [架空のサンプル定義](../examples/agent_playbook.yaml)と
 [Markdown](../examples/playbooks/sample-review.md)を参照。
+
+ワークフロー選択より前に全タスクへ渡す共通ガイドは、workflowへリンクせず
+`type: playbook` ノードに `scope: global` とグラフ内の相対 `.md` `path` を設定します。
+エージェントは最初に `prepare_task(query)` を呼び、Markdown本文と、認証済みの呼出者情報が
+ある場合はその人に紐づく短時間有効な `task_id` を受け取ります。タスク文や本文は実行記録に保存しません。
+本文を読んでから `recommend(query, task_id)` で候補を確認し、明示的に選びます。
+共通Playbookがある場合、`list` / `select` / `recommend` / `start` は未指定・期限切れ・
+再利用・古い `task_id` を拒否し、workflow選択をその `task_id` に記録します。
+`start` は同じ `task_id` で候補として返されたworkflowだけを受け付けます。
+開始した実行にはPlaybookのハッシュを記録します。
+ファイルはUTF-8で各200 KB以下、合計1 MB以下です。これはMCP経由で実行開始前に
+ガイドを渡した証明であり、モデルの理解・遵守は証明しません。またMCPの指示文だけで
+ホストが全ての依頼にTrikeDBを呼ぶよう強制はできません。重要な条件は機械検証する
+workflow gateに置いてください。[架空のサンプル](../examples/agent_global_playbook.yaml)。
+Cloudflare Workerサンプルはまだ `scope: global` に対応していません。
+Worker側に準備コンテキスト保存と同等のテストを実装するまでは、標準MCPサーバーで使ってください。
+共通Playbookがなければ、`prepare_task` は空配列と `task_id: null` を返し、既存の
+`list` / `select` / `recommend` / `start` の動作は変わりません。
 
 通常の証拠はエージェントの申告として保存する。`test` / `e2e` の gate に
 `verifier: junit` を宣言すると、`TRIKEDB_AGENT_WORKFLOW_EVIDENCE_DIR` 配下の

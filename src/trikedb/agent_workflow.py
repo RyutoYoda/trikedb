@@ -171,6 +171,31 @@ def _workflow_playbooks(db, workflow_id: str) -> list[dict]:
     return sorted(playbooks, key=lambda item: (-item["priority"], item["id"]))
 
 
+def _global_playbooks(db) -> list[dict]:
+    """Load shared Markdown policy declared in the graph, before task routing."""
+    playbooks = []
+    for node_id in db.nodes():
+        source = db.node(node_id)
+        if source.get("type") != "playbook" or source.get("scope") != "global":
+            continue
+        if "path" not in source or "url" in source:
+            raise ValueError(f"global playbook {node_id!r}: declare exactly one local path")
+        priority = source.get("priority", 0)
+        if type(priority) is not int or not 0 <= priority <= 100:
+            raise ValueError(f"global playbook {node_id!r}: priority must be an integer from 0 to 100")
+        item = {
+            "id": node_id,
+            "label": source.get("label", node_id),
+            "description": source.get("description", ""),
+            "path": source["path"],
+            "priority": priority,
+            "scope": "global",
+        }
+        _, item["sha256"] = _read_playbook_source(item, db.path)
+        playbooks.append(item)
+    return sorted(playbooks, key=lambda item: (-item["priority"], item["id"]))
+
+
 def _read_playbook_source(playbook: dict, graph_path) -> tuple[str, str]:
     path = _local_playbook_path(playbook["path"], graph_path)
     if not path.is_file():
@@ -530,6 +555,13 @@ class RunStore:
             conn.execute("ALTER TABLE runs ADD COLUMN executions TEXT NOT NULL DEFAULT '{}'")
         if "playbook_reads" not in columns:
             conn.execute("ALTER TABLE runs ADD COLUMN playbook_reads TEXT NOT NULL DEFAULT '{}'")
+        conn.execute("""CREATE TABLE IF NOT EXISTS task_contexts (
+            task_id TEXT PRIMARY KEY, owner TEXT NOT NULL, global_hashes TEXT NOT NULL,
+            candidates TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, used_at TEXT
+        )""")
+        context_columns = {column[1] for column in conn.execute("PRAGMA table_info(task_contexts)")}
+        if "candidates" not in context_columns:
+            conn.execute("ALTER TABLE task_contexts ADD COLUMN candidates TEXT NOT NULL DEFAULT '[]'")
         return conn
 
     @contextmanager
@@ -556,6 +588,58 @@ class RunStore:
                           json.dumps(plan, ensure_ascii=False), run["fingerprint"],
                           "{}", now, now, "{}", "{}", "{}"))
         return run
+
+    def prepare_task(self, owner: str, global_hashes: dict[str, str]) -> str:
+        """Persist only an owner-bound, single-use digest receipt, never prompt text."""
+        task_id = secrets.token_urlsafe(24)
+        with self.transaction() as conn:
+            cutoff = datetime.fromtimestamp(
+                datetime.now(timezone.utc).timestamp() - 86_400, timezone.utc
+            ).isoformat()
+            conn.execute("DELETE FROM task_contexts WHERE created_at < ?", (cutoff,))
+            conn.execute("""INSERT INTO task_contexts
+                (task_id, owner, global_hashes, candidates, created_at, used_at)
+                VALUES (?, ?, ?, '[]', ?, NULL)""",
+                (task_id, owner, json.dumps(global_hashes, sort_keys=True), _stamp()))
+        return task_id
+
+    def consume_task(self, task_id: str, owner: str, global_hashes: dict[str, str],
+                     *, candidate_ids: list[str] | None = None,
+                     workflow_id: str | None = None) -> None:
+        with self.transaction() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM task_contexts WHERE task_id=?", (task_id,)).fetchone()
+            if row is None or row["owner"] != owner:
+                raise ValueError("task context not found for this caller; call prepare_task first")
+            if row["used_at"] is not None:
+                raise ValueError("task context was already started; call prepare_task again")
+            expected = json.loads(row["global_hashes"])
+            if expected != global_hashes:
+                raise ValueError("global playbook definition changed; call prepare_task again")
+            created = datetime.fromisoformat(row["created_at"])
+            if (datetime.now(timezone.utc) - created).total_seconds() > 86_400:
+                raise ValueError("task context expired; call prepare_task again")
+            if candidate_ids is not None:
+                existing = set(json.loads(row["candidates"]))
+                existing.update(candidate_ids)
+                conn.execute("UPDATE task_contexts SET candidates=? WHERE task_id=?",
+                             (json.dumps(sorted(existing)), task_id))
+            if workflow_id is not None:
+                if workflow_id not in set(json.loads(row["candidates"])):
+                    raise ValueError("select or list a workflow with this task_id before start")
+                conn.execute("UPDATE task_contexts SET used_at=? WHERE task_id=?", (_stamp(), task_id))
+
+    def mark_global_playbooks_read(self, run_id: str, owner: str,
+                                   global_playbooks: list[dict]) -> dict:
+        with self.transaction() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            run = self._load(conn, run_id, owner)
+            for item in global_playbooks:
+                run["playbook_reads"][item["id"]] = {
+                    "sha256": item["sha256"], "at": _stamp(), "delivered_at": "prepare_task",
+                }
+            self._save(conn, run)
+            return run
 
     @staticmethod
     def _load(conn, run_id: str, owner: str) -> dict:
@@ -844,13 +928,53 @@ class AgentWorkflow:
                artifacts: dict | None = None, evidence: list[dict] | None = None,
                query: str | None = None, target_id: str | None = None,
                reason: str | None = None, skill_id: str | None = None,
-               inputs: dict | None = None, playbook_id: str | None = None) -> dict:
+               inputs: dict | None = None, playbook_id: str | None = None,
+               task_id: str | None = None) -> dict:
+        global_playbooks = _global_playbooks(self.db)
+        if action == "prepare_task":
+            if not isinstance(query, str) or not query.strip():
+                raise ValueError("prepare_task requires the user's task in query")
+            hashes = {item["id"]: item["sha256"] for item in global_playbooks}
+            delivered = []
+            total_bytes = 0
+            for item in global_playbooks:
+                body, digest = _read_playbook_source(item, self.db.path)
+                if digest != item["sha256"]:
+                    raise ValueError("global playbook changed during task preparation; retry prepare_task")
+                total_bytes += len(body.encode("utf-8"))
+                if total_bytes > 1_000_000:
+                    raise ValueError("combined global playbooks exceed the 1 MB task context limit")
+                delivered.append({**item, "content": body})
+            context_id = self.store.prepare_task(owner, hashes) if global_playbooks else None
+            return {
+                "task_id": context_id,
+                "global_playbooks": delivered,
+                "next": ("Read the global playbooks, then call recommend with this task_id."
+                         if global_playbooks else
+                         "No global playbooks are configured; call recommend(query) directly."),
+            }
+        if global_playbooks and action in {"list", "select", "recommend", "start"}:
+            if not task_id:
+                raise ValueError(f"call prepare_task before {action} so shared playbooks are delivered first")
         if action == "select":
-            return {"query": query, "candidates": _select_workflows(self.db, query)}
+            candidates = _select_workflows(self.db, query)
+            if global_playbooks:
+                self.store.consume_task(task_id, owner,
+                                        {item["id"]: item["sha256"] for item in global_playbooks},
+                                        candidate_ids=[item["id"] for item in candidates])
+            return {"query": query, "candidates": candidates}
         if action == "recommend":
-            return {"query": query,
-                    "candidates": _select_workflows(self.db, query, include_playbooks=True)}
+            candidates = _select_workflows(self.db, query, include_playbooks=True)
+            if global_playbooks:
+                self.store.consume_task(task_id, owner,
+                                        {item["id"]: item["sha256"] for item in global_playbooks},
+                                        candidate_ids=[item["id"] for item in candidates])
+            return {"query": query, "candidates": candidates}
         if action == "list":
+            if global_playbooks:
+                self.store.consume_task(task_id, owner,
+                                        {item["id"]: item["sha256"] for item in global_playbooks},
+                                        consume=False)
             workflows = []
             for node in self.db.nodes():
                 if self.db.node(node).get("type") == "workflow":
@@ -858,12 +982,26 @@ class AgentWorkflow:
                     workflows.append({"id": node, "label": plan["label"],
                                       "summary": plan["summary"],
                                       "step_count": len(plan["steps"])})
+            if global_playbooks:
+                self.store.consume_task(task_id, owner,
+                                        {item["id"]: item["sha256"] for item in global_playbooks},
+                                        candidate_ids=[item["id"] for item in workflows])
             return {"workflows": sorted(workflows, key=lambda w: w["id"])}
         if action == "start":
             if not workflow_id:
                 raise ValueError("start requires workflow_id")
             plan = _definition(self.db, workflow_id)
+            if global_playbooks:
+                if not task_id:
+                    raise ValueError("start requires task_id from prepare_task")
+                self.store.consume_task(task_id, owner,
+                                        {item["id"]: item["sha256"] for item in global_playbooks},
+                                        workflow_id=workflow_id)
+            if global_playbooks:
+                plan["playbooks"] = global_playbooks + plan.get("playbooks", [])
             run = self.store.create(plan, owner)
+            if global_playbooks:
+                run = self.store.mark_global_playbooks_read(run["run_id"], owner, global_playbooks)
             return _result(run, run["fingerprint"])
         if action not in {"next", "resume", "complete", "choose", "skip", "read_skill",
                           "read_playbook", "execute_step"}:
@@ -872,7 +1010,10 @@ class AgentWorkflow:
             raise ValueError(f"{action} requires run_id")
         run = self.store.get(run_id, owner)
         try:
-            current = _fingerprint(_definition(self.db, run["workflow_id"]))
+            current_plan = _definition(self.db, run["workflow_id"])
+            if global_playbooks:
+                current_plan["playbooks"] = global_playbooks + current_plan.get("playbooks", [])
+            current = _fingerprint(current_plan)
         except ValueError:
             current = "missing"
         if action == "execute_step":
