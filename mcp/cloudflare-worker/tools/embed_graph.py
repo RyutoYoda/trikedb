@@ -33,7 +33,7 @@ OUT = ROOT / "src" / "graphdata.py"
 
 
 def _playbook_paths(source: pathlib.Path, graph_path: pathlib.Path) -> set[pathlib.Path]:
-    """Return validated playbook and local-skill Markdown paths."""
+    """Return global or explicitly linked workflow Markdown paths only."""
     data = yaml.safe_load(graph_path.read_text(encoding="utf-8")) or {}
     nodes = data.get("nodes", {}) if isinstance(data, dict) else {}
     if not isinstance(nodes, dict):
@@ -41,8 +41,24 @@ def _playbook_paths(source: pathlib.Path, graph_path: pathlib.Path) -> set[pathl
 
     root = source.resolve()
     paths = set()
+    triples = data.get("triples", [])
+    if not isinstance(triples, list):
+        raise ValueError(f"{graph_path}: triples must be a list")
+    linked_playbooks = {
+        triple.get("o") for triple in triples
+        if isinstance(triple, dict) and triple.get("p") == "HAS_PLAYBOOK"
+    }
+    linked_skills = {
+        triple.get("o") for triple in triples
+        if isinstance(triple, dict) and triple.get("p") == "USES"
+    }
     for node_id, node in nodes.items():
         if not isinstance(node, dict) or node.get("type") not in {"playbook", "skill"}:
+            continue
+        if node.get("type") == "playbook":
+            if node.get("scope") != "global" and node_id not in linked_playbooks:
+                continue
+        elif node_id not in linked_skills:
             continue
         reference = node.get("path")
         if reference is None and node.get("type") == "skill" and node.get("url"):

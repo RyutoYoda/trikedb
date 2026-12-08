@@ -137,16 +137,19 @@ TOOLS = [
     {
         "name": "agent_workflow",
         "description": (
-            "Guide an agent through a declared workflow. Use recommend or list, "
-            "then select/start; read every required playbook before completing "
-            "steps. This Worker records run state in D1 but never executes "
-            "external tools."
+            "Guide an agent through a declared workflow. First call prepare_task "
+            "with the user's task and read every returned global_playbooks item. "
+            "Then call recommend, select, or list with its task_id; start the "
+            "chosen workflow with that same task_id. Read required workflow "
+            "playbooks and skills before completing steps. D1 stores only the "
+            "per-caller task/run state, not Markdown contents. This Worker never "
+            "executes external tools."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {"type": "string", "enum": [
-                    "list", "select", "recommend", "start", "next", "resume",
+                    "prepare_task", "list", "select", "recommend", "start", "next", "resume",
                     "read_skill", "read_playbook", "execute_step", "complete",
                     "choose", "skip",
                 ]},
@@ -161,6 +164,7 @@ TOOLS = [
                 "skill_id": {"type": "string"},
                 "inputs": {"type": "object"},
                 "playbook_id": {"type": "string"},
+                "task_id": {"type": "string"},
             },
             "required": ["action"],
         },
@@ -354,11 +358,14 @@ def handle(message):
                 "you know the node name; otherwise start with search to "
                 "find candidates and confirm them. If the graph does not "
                 "say something, say that it does not -- do not fill the "
-                "gap with a guess. For declared processes, use "
-                "agent_workflow(action='recommend', query=...) or list, then "
-                "select/start and read every required playbook before "
-                "completing steps. This Worker never executes external tools; "
-                "stateful workflow actions require the WORKFLOW_RUNS D1 binding."
+                "gap with a guess. For a new task, first call "
+                "agent_workflow(action='prepare_task', query=...) and read "
+                "every returned global_playbooks Markdown item. Then call "
+                "recommend, select, or list with the returned task_id, and "
+                "start the chosen workflow with that same task_id. Read every "
+                "required workflow playbook and skill before completing steps. "
+                "This Worker never executes external tools; workflow task and "
+                "run state require the WORKFLOW_RUNS D1 binding."
             ),
         })
 

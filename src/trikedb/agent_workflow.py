@@ -603,6 +603,49 @@ class RunStore:
                 (task_id, owner, json.dumps(global_hashes, sort_keys=True), _stamp()))
         return task_id
 
+    def snapshot_task_context(self, task_id: str, owner: str) -> dict:
+        """Export only the opaque task receipt needed by a durable host ledger."""
+        with self.transaction() as conn:
+            row = conn.execute(
+                "SELECT * FROM task_contexts WHERE task_id=? AND owner=?",
+                (task_id, owner),
+            ).fetchone()
+        if row is None:
+            raise ValueError("task context not found for this caller")
+        return {
+            "task_id": row["task_id"], "owner": row["owner"],
+            "global_hashes": json.loads(row["global_hashes"]),
+            "candidates": json.loads(row["candidates"]),
+            "created_at": row["created_at"], "used_at": row["used_at"],
+        }
+
+    def restore_task_context(self, context: dict) -> None:
+        """Restore one trusted context snapshot into an isolated request ledger."""
+        required = {"task_id", "owner", "global_hashes", "candidates", "created_at", "used_at"}
+        if not isinstance(context, dict) or set(context) != required:
+            raise ValueError("task context snapshot is incomplete")
+        if any(not isinstance(context[key], str) or not context[key]
+               for key in ("task_id", "owner", "created_at")):
+            raise ValueError("task context snapshot has invalid identifiers")
+        if (not isinstance(context["global_hashes"], dict)
+                or not all(isinstance(key, str) and isinstance(value, str)
+                           for key, value in context["global_hashes"].items())
+                or not isinstance(context["candidates"], list)
+                or not all(isinstance(item, str) for item in context["candidates"])
+                or (context["used_at"] is not None and not isinstance(context["used_at"], str))):
+            raise ValueError("task context snapshot has invalid state")
+        try:
+            with self.transaction() as conn:
+                conn.execute("""INSERT INTO task_contexts
+                    (task_id, owner, global_hashes, candidates, created_at, used_at)
+                    VALUES (?, ?, ?, ?, ?, ?)""",
+                    (context["task_id"], context["owner"],
+                     json.dumps(context["global_hashes"], sort_keys=True),
+                     json.dumps(context["candidates"], sort_keys=True),
+                     context["created_at"], context["used_at"]))
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("task context snapshot already exists") from exc
+
     def consume_task(self, task_id: str, owner: str, global_hashes: dict[str, str],
                      *, candidate_ids: list[str] | None = None,
                      workflow_id: str | None = None) -> None:
