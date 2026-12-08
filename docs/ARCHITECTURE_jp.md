@@ -82,6 +82,39 @@ flowchart TB
 RDFファイルは交換形式であり、別の保存層ではありません。取り込み時にSHACL shapesを指定した場合は、
 変更をメモリ上で検証し、成功した場合だけ保存します。
 
+## エージェントワークフローと共通Markdown
+
+workflow定義とMarkdownガイドはレビュー可能なファイルとして管理します。
+`scope: global` のPlaybookはworkflow選択前に配布し、workflowに接続したPlaybookは
+`start` 後に配布します。Workflow APIは同じ呼出者のタスクコンテキストで選択と開始を結び、
+実行記録には本文でなく内容ハッシュを保存します。配布は記録できますが、エージェントが
+本文を読んだことや従ったことまでは証明しません。
+
+```mermaid
+flowchart LR
+    Y["グラフYAML<br/>global Playbook + workflowトリプル"]
+    M["Markdownファイル<br/>global / workflow Playbook"]
+    B["任意のWorker bundle<br/>グラフ + 参照Markdownを同梱"]
+    T["実行環境<br/>標準MCP または Cloudflare Worker"]
+    P["prepare_task(query)<br/>共通Markdownを配布"]
+    A["エージェント<br/>workflowを明示選択"]
+    R["recommend / select / list<br/>同じtask_id"]
+    S["start(workflow_id, task_id)<br/>候補と定義を検証"]
+    L["実行記録<br/>SQLite または Worker D1<br/>ID・ハッシュ・状態。依頼文/本文なし"]
+    X["execute_step<br/>信頼済みhost executorがある場合のみ"]
+    Y --> T
+    M --> T
+    Y --> B --> T
+    M --> B
+    T --> P --> A --> R --> S --> L
+    S --> X
+    R -. "候補を選択" .-> A
+```
+
+Workerはglobal Playbook、workflowに接続したPlaybook、workflowから参照したローカルskillだけをbundleし、
+D1にタスクコンテキストと実行状態を保存します。
+リモートskillの取得や外部MCPツールの実行はしません。[Workerの構成](../mcp/cloudflare-worker/README.md)。
+
 ## データと投影
 
 `Triple`はs/p/o・edge属性・任意の`rdf_terms`を保存します。既存文書は従来どおり、名前を`urn:trikedb:`配下のIRIにし（http/https/urnは絶対値）、空白入りobjectはliteralにします。明示RDF termはIRI・blank node・literalのdatatype/languageを保持します。空白入りエンティティ名にはobjectを明示IRIにしてください。

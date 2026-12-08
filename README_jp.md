@@ -164,7 +164,7 @@ workflows:
 成果物と合格した検証の参照先が必要になる。JUnitレポートやGitHub Actionsの実行結果を
 照合するゲートも宣言できる。認証情報はYAMLに記載しない。[架空のサンプル](examples/agent_workflow_decision.yaml)
 と[ツール仕様](docs/REFERENCE.md#agent-workflow-mcp)を参照。
-ワークフロー選択より前に全タスクへ渡す共通ガイドは、`type: playbook` ノードに `scope: global` を設定します。共通ガイドを宣言した場合、MCPサーバーは `prepare_task` → `recommend` / `select` / `list` → `start` をゲートし、選択を同じタスクに結び付け、実行記録には本文でなくハッシュだけを保存します。これは本文を渡した証明であり、モデルが従った保証ではありません。[架空のサンプル](examples/agent_global_playbook.yaml)を参照。
+ワークフロー選択より前に全タスクへ渡す共通ガイドは、`type: playbook` ノードに `scope: global` とグラフ内のMarkdownパスを設定します。任意のpriority（0〜100）は配布順に使います。共通ガイドを宣言した場合、MCPサーバーは `prepare_task` → `recommend` / `select` / `list` → `start` をゲートし、選択を同じ短時間有効なタスクコンテキストに結び付けます。実行記録に本文は残さず、配布ハッシュを記録します。配布記録はモデルが本文を読んだ・従った証明ではなく、MCPだけで全てのホスト依頼をTrikeDBへ通すことも強制できません。強制したい条件はworkflow gateに置いてください。[架空のサンプル](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_global_playbook.yaml)と[アーキテクチャ図](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE_jp.md)を参照。
 
 ### ワークフローを表示する
 

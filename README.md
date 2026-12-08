@@ -203,7 +203,7 @@ JUnit reports and GitHub Actions runs can be checked when a gate declares a
 verifier; ordinary references remain agent-reported.
 See the [fictional example](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_workflow.yaml) and the
 [MCP contract](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md#agent-workflow-mcp).
-For shared guidance that applies before workflow selection, declare a `type: playbook` node with `scope: global`. When one is configured, the MCP server gates `prepare_task` → `recommend`/`select`/`list` → `start`, ties selection to the same task, and records only playbook digests in its private run ledger. This proves delivery, not that the model obeyed the playbook. See the [fictional example](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_global_playbook.yaml).
+For shared guidance that applies before workflow selection, declare a `type: playbook` node with `scope: global` and a graph-local Markdown path. Optional priorities from 0 to 100 control delivery order. When one is configured, the MCP server gates `prepare_task` → `recommend`/`select`/`list` → `start` and ties selection to the same short-lived task context. The ledger records delivery digests, not Markdown bodies; delivery does not prove the model read or followed the guidance, and MCP alone cannot force every host prompt through TrikeDB. Put enforceable requirements in workflow gates. See the [fictional example](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_global_playbook.yaml) and [architecture](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE.md).
 
 ### Open and explore a workflow
 

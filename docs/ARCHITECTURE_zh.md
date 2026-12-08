@@ -81,6 +81,37 @@ flowchart TB
 RDF文件是交换格式，而不是另一层存储。导入时如果指定SHACL shapes，
 会先在内存中验证变更，仅在验证成功后保存。
 
+## Agent 工作流与共享 Markdown 指南
+
+工作流定义和 Markdown 指南仍作为可审阅文件管理。`scope: global` playbook 在工作流选择前传递，
+关联到工作流的 playbook 则在 `start` 后传递。Workflow API 通过同一调用者的任务上下文约束选择和启动，
+运行记录保存内容摘要而非 Markdown 正文。可以审计是否传递，但不能证明 agent 阅读或遵守了文本。
+
+```mermaid
+flowchart LR
+    Y["图谱 YAML<br/>global playbook + workflow 三元组"]
+    M["本地 Markdown<br/>global / workflow playbook"]
+    B["可选 Worker bundle<br/>嵌入图谱与关联 Markdown"]
+    T["运行环境<br/>标准 MCP 或 Cloudflare Worker"]
+    P["prepare_task(query)<br/>传递共享 Markdown"]
+    A["Agent<br/>明确选择工作流"]
+    R["recommend / select / list<br/>同一 task_id"]
+    S["start(workflow_id, task_id)<br/>校验候选与定义"]
+    L["运行记录<br/>SQLite 或 Worker D1<br/>ID、摘要、状态，不含提示/正文"]
+    X["execute_step<br/>仅在可信宿主执行器可用时"]
+    Y --> T
+    M --> T
+    Y --> B --> T
+    M --> B
+    T --> P --> A --> R --> S --> L
+    S --> X
+    R -. "选择候选" .-> A
+```
+
+Worker 只打包声明的 Markdown 资源：global playbook、工作流关联的 playbook 和工作流关联的本地 skill，
+并将任务上下文和运行状态保存到 D1。
+它不会获取远程 skill，也不会执行外部 MCP 工具。参见[Worker 架构](../mcp/cloudflare-worker/README.md)。
+
 ## 数据与投影
 
 Triple保存s/p/o、边属性和可选rdf_terms。旧文档保留原映射：名称变为urn:trikedb:下的IRI（http/https/urn保持绝对值），含空白的object为literal。显式RDF term保留IRI、blank node、literal的datatype/language。含空格实体应显式声明IRI object。

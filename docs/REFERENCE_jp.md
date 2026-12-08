@@ -806,6 +806,9 @@ JS/WASMとライセンス表示を埋め込む。ファイルは大きくなる�
 `agent.skippable: true` と宣言した実行可能な工程だけに使え、理由が必須。
 定義変更後の実行は閲覧できるが続行できず、新しい実行を開始する。
 
+候補照合は軽量な字句ヒューリスティックで、意味検索や日本語形態素解析ではありません。
+日本語の文字ペアが断片的に一致する場合もあるため、一致語を確認して選択してください。
+
 工程から `type: skill` のノードへ `USES` 関係を張ると、そのスキルは必須になる。
 ノードにはグラフのディレクトリ内の `SKILL.md` 相対 `path`、またはフルコミットSHAで
 固定したGitHubの `url` を指定する。`ready` に参照が現れ、
@@ -830,21 +833,30 @@ workflow gateに置く。MarkdownはUTF-8、200 KB以下で、グラフのディ
 
 ワークフロー選択より前に全タスクへ渡す共通ガイドは、workflowへリンクせず
 `type: playbook` ノードに `scope: global` とグラフ内の相対 `.md` `path` を設定します。
+任意の `priority`（0〜100）を指定すると、値の降順（同値はID順）で配布されます。
 エージェントは最初に `prepare_task(query)` を呼び、Markdown本文と、認証済みの呼出者情報が
 ある場合はその人に紐づく短時間有効な `task_id` を受け取ります。タスク文や本文は実行記録に保存しません。
-本文を読んでから `recommend(query, task_id)` で候補を確認し、明示的に選びます。
+本文が `prepare_task` の応答に含まれた時点で配布済みとして記録されます。
+`recommend(query, task_id)` で候補を確認し、明示的に選びます。
 共通Playbookがある場合、`list` / `select` / `recommend` / `start` は未指定・期限切れ・
 再利用・古い `task_id` を拒否し、workflow選択をその `task_id` に記録します。
 `start` は同じ `task_id` で候補として返されたworkflowだけを受け付けます。
 開始した実行にはPlaybookのハッシュを記録します。
-ファイルはUTF-8で各200 KB以下、合計1 MB以下です。これはMCP経由で実行開始前に
-ガイドを渡した証明であり、モデルの理解・遵守は証明しません。またMCPの指示文だけで
+ファイルはUTF-8で各200 KB以下、合計1 MB以下です。記録が示すのはMCPがガイドを
+配布したことだけで、モデルが実際に読んだことや従ったことまでは検証しません。またMCPの指示文だけで
 ホストが全ての依頼にTrikeDBを呼ぶよう強制はできません。重要な条件は機械検証する
 workflow gateに置いてください。[架空のサンプル](../examples/agent_global_playbook.yaml)。
-Cloudflare Workerサンプルはまだ `scope: global` に対応していません。
-Worker側に準備コンテキスト保存と同等のテストを実装するまでは、標準MCPサーバーで使ってください。
 共通Playbookがなければ、`prepare_task` は空配列と `task_id: null` を返し、既存の
 `list` / `select` / `recommend` / `start` の動作は変わりません。
+
+Cloudflare Workerサンプルでも利用できます。D1のタスクコンテキスト・実行記録用migrationを
+適用し、`WORKFLOW_RUNS` bindingを有効にしてください。D1なしでは共通Playbookの準備と実行操作は
+設定エラーになります。Workerがbundleするのはグラフから参照されたMarkdownだけで、リモートskillの
+取得や外部MCPツールの実行はしません。詳細は[Worker README](../mcp/cloudflare-worker/README.md)。
+
+共通Playbookはワークフロー選択前に使うため、意図的に未接続のrootノードです。`HAS_PLAYBOOK`で
+無理に接続しないでください。2.2.2では`audit`が`orphan-node`警告を出すことがありますが、エラーではなく
+読み込みを妨げません。
 
 通常の証拠はエージェントの申告として保存する。`test` / `e2e` の gate に
 `verifier: junit` を宣言すると、`TRIKEDB_AGENT_WORKFLOW_EVIDENCE_DIR` 配下の
@@ -871,8 +883,9 @@ Worker側に準備コンテキスト保存と同等のテストを実装する�
 `TRIKEDB_AGENT_WORKFLOW_STATE_DIR` を永続ボリュームに設定する。OAuth では
 本人の実行だけ再開できる。複数ホストで使うには共有ストアが必要です。
 読み取り専用の Cloudflare Worker サンプルもこのツールを公開します。グラフYAMLと
-明示的に関連付けたローカルMarkdownのプレイブック／スキルをWorkerへ同梱し、実行記録は
-オプションのD1に保存します。D1なしでも `list` / `select` / `recommend` は使えますが、
+globalまたはworkflowに関連付けたローカルMarkdownのプレイブックと、workflowから参照した
+ローカルスキルをWorkerへ同梱し、実行記録はオプションのD1に保存します。D1なしでは、
+global Playbookを持たないグラフに限り `list` / `select` / `recommend` を使えます。
 外部MCPツールの実行とURL参照のスキルには対応しません。設定の詳細は
 [英語の仕様](REFERENCE.md#agent-workflow-mcp)を参照。
 
