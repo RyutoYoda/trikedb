@@ -18,6 +18,7 @@ import re
 import secrets
 import tempfile
 import time
+from urllib.parse import quote
 from importlib.metadata import version
 from pathlib import Path
 
@@ -45,8 +46,10 @@ KEY_FILE = os.environ.get("GITHUB_APP_PRIVATE_KEY_FILE", "")
 APP_SLUG = ""
 GITHUB_API = "https://api.github.com"
 ID = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{1,119}$")
+UUID_URN_ID = re.compile(r"^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 FILE = re.compile(r"^[A-Za-z0-9_./-]+\.ya?ml$")
+PLAYBOOK_FILE = re.compile(r"^(?!/)(?!.*(?:^|/)\.\.(?:/|$))[A-Za-z0-9_./-]+\.md$")
 yaml = YAML(typ="rt")
 yaml.preserve_quotes = True
 yaml.width = 120
@@ -170,7 +173,7 @@ def require_setup(request: Request):
         raise HTTPException(403, "Cross-origin setup refused")
 
 
-def git_request(token: str, method: str, path: str, body: dict | None = None):
+def git_request(token: str, method: str, path: str, body: dict | None = None, *, allow_not_found: bool = False):
     with httpx.Client(timeout=20) as client:
         response = client.request(
             method,
@@ -183,6 +186,8 @@ def git_request(token: str, method: str, path: str, body: dict | None = None):
             },
             json=body,
         )
+    if response.status_code == 404 and allow_not_found:
+        return None
     if response.status_code >= 400:
         raise HTTPException(502, f"GitHub request failed ({response.status_code})")
     return response.json() if response.content else None
@@ -347,7 +352,7 @@ def canonical() -> tuple[str, str, str | None]:
 
 
 def _require_id(value: object, name: str) -> str:
-    if not isinstance(value, str) or not ID.fullmatch(value):
+    if not isinstance(value, str) or not (ID.fullmatch(value) or UUID_URN_ID.fullmatch(value)):
         raise HTTPException(400, f"Invalid {name}")
     return value
 
@@ -358,7 +363,87 @@ def _text(value: object, name: str, limit: int = 200) -> str:
     return value.strip()
 
 
-def apply_operations(original: str, proposal: Proposal) -> str:
+def _playbook_paths(original: str, proposal: Proposal | None = None) -> set[str]:
+    document = yaml.load(original)
+    nodes = document.get("nodes", {}) if isinstance(document, dict) else {}
+    for operation in proposal.operations if proposal else ():
+        if operation.get("kind") != "node":
+            continue
+        node_id = operation.get("id")
+        if operation.get("action") == "remove":
+            nodes.pop(node_id, None)
+        elif operation.get("type") in {"playbook", "skill"}:
+            node = nodes.setdefault(node_id, {})
+            node["type"] = operation.get("type")
+            node["path"] = operation.get("path", node.get("path"))
+        elif operation.get("action") == "update" and nodes.get(node_id, {}).get("type") in {"playbook", "skill"}:
+            nodes[node_id]["type"] = operation.get("type")
+    paths = {node.get("path") for node in nodes.values()
+             if isinstance(node, dict) and node.get("type") in {"playbook", "skill"}}
+    for path in paths:
+        if not isinstance(path, str) or not PLAYBOOK_FILE.fullmatch(path):
+            raise HTTPException(400, "Every Markdown resource needs a graph-relative .md file path")
+    return paths
+
+
+def _load_playbook_files(
+    paths: set[str], token: str | None, *, allow_missing: set[str] | None = None,
+    ref: str = "main",
+) -> dict[str, str]:
+    result = {}
+    allow_missing = allow_missing or set()
+    root = GRAPH.parent.resolve()
+    for reference in paths:
+        if token:
+            item = git_request(
+                token,
+                "GET",
+                f"/contents/{quote(reference, safe='/')}?ref={quote(ref, safe='')}",
+                allow_not_found=reference in allow_missing,
+            )
+            if item is None:
+                result[reference] = ""
+                continue
+            if item.get("type") != "file" or item.get("encoding") != "base64":
+                raise HTTPException(400, f"Playbook Markdown file is missing: {reference}")
+            try:
+                content = base64.b64decode(item["content"]).decode("utf-8")
+            except (KeyError, UnicodeDecodeError, ValueError) as exc:
+                raise HTTPException(400, f"Playbook Markdown must be UTF-8: {reference}") from exc
+        else:
+            path = (root / reference).resolve()
+            if not path.is_relative_to(root):
+                raise HTTPException(400, f"Playbook path must stay beside the graph: {reference}")
+            if not path.is_file() and reference in allow_missing:
+                result[reference] = ""
+                continue
+            if not path.is_file():
+                raise HTTPException(400, f"Playbook Markdown file is missing: {reference}")
+            content = path.read_text(encoding="utf-8")
+        if len(content.encode("utf-8")) > 200_000:
+            raise HTTPException(400, f"Playbook Markdown is too large: {reference}")
+        result[reference] = content
+    return result
+
+
+def _playbook_content_changes(proposal: Proposal) -> dict[str, str]:
+    changes = {}
+    for operation in proposal.operations:
+        if operation.get("kind") != "node" or operation.get("type") not in {"playbook", "skill"}:
+            continue
+        if "content" not in operation:
+            continue
+        path = operation.get("path")
+        content = operation.get("content")
+        if not isinstance(path, str) or not PLAYBOOK_FILE.fullmatch(path):
+            raise HTTPException(400, "Playbook path must be a graph-relative .md file")
+        if not isinstance(content, str) or not content.strip() or len(content.encode("utf-8")) > 200_000:
+            raise HTTPException(400, "Playbook Markdown must contain text and stay under 200 KB")
+        changes[path] = content
+    return changes
+
+
+def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str, str] | None = None) -> str:
     document = yaml.load(original)
     if not isinstance(document, dict):
         raise HTTPException(409, "Graph YAML must be a mapping")
@@ -380,7 +465,9 @@ def apply_operations(original: str, proposal: Proposal) -> str:
             if action == "remove":
                 if node_id not in nodes:
                     raise HTTPException(409, "Node is missing")
-                if any(
+                if nodes[node_id].get("type") in {"playbook", "skill"}:
+                    triples[:] = [edge for edge in triples if edge.get("o") != node_id and edge.get("s") != node_id]
+                elif any(
                     edge.get("s") == node_id or edge.get("o") == node_id
                     for edge in triples
                 ):
@@ -390,9 +477,51 @@ def apply_operations(original: str, proposal: Proposal) -> str:
             if (node_id in nodes) != (action == "update"):
                 raise HTTPException(409, "Node existence changed")
             value = nodes.get(node_id, {})
+            previous_type = value.get("type")
             value["type"] = _require_id(operation.get("type"), "node type")
             value["label"] = _text(operation.get("label"), "node label")
             value["description"] = str(operation.get("description") or "")[:4000]
+            if value["type"] == "playbook":
+                path = _text(operation.get("path"), "playbook path", 240)
+                if not PLAYBOOK_FILE.fullmatch(path):
+                    raise HTTPException(400, "Playbook path must be a relative .md file without parent traversal")
+                priority = operation.get("priority")
+                if type(priority) is not int or not 0 <= priority <= 100:
+                    raise HTTPException(400, "Playbook priority must be an integer from 0 to 100")
+                scope = operation.get("scope")
+                if scope not in ("global", "workflow"):
+                    raise HTTPException(400, "Playbook scope must be global or workflow")
+                value["path"] = path
+                value["priority"] = priority
+                value.pop("content", None)
+                if scope == "global":
+                    value["scope"] = "global"
+                else:
+                    value.pop("scope", None)
+            elif value["type"] == "skill":
+                path = _text(operation.get("path"), "skill path", 240)
+                if not PLAYBOOK_FILE.fullmatch(path) or Path(path).name != "SKILL.md":
+                    raise HTTPException(400, "Skill path must be a relative SKILL.md file without parent traversal")
+                priority = operation.get("priority")
+                if type(priority) is not int or not 0 <= priority <= 100:
+                    raise HTTPException(400, "Skill priority must be an integer from 0 to 100")
+                value["path"] = path
+                value["priority"] = priority
+                value.pop("scope", None)
+            elif value["type"] == "mcp_server":
+                # The graph stores the server identity and purpose only.
+                # Its live MCP client supplies the complete tool catalog at runtime.
+                for key in ("path", "scope", "priority"):
+                    value.pop(key, None)
+                value.pop("tools", None)
+            elif previous_type == "playbook":
+                for key in ("path", "scope", "priority"):
+                    value.pop(key, None)
+            elif previous_type == "skill":
+                for key in ("path", "priority"):
+                    value.pop(key, None)
+            elif previous_type == "mcp_server":
+                value.pop("tools", None)
             value["prov"] = proposal.source.strip()
             nodes[node_id] = value
         elif kind == "edge" and action in ("add", "remove"):
@@ -422,14 +551,18 @@ def apply_operations(original: str, proposal: Proposal) -> str:
                     raise HTTPException(
                         409, "Relationship exists or an endpoint is missing"
                     )
-                triples.append(
-                    {
-                        "s": source,
-                        "p": predicate,
-                        "o": target,
-                        "prov": proposal.source.strip(),
-                    }
-                )
+                edge = {
+                    "s": source,
+                    "p": predicate,
+                    "o": target,
+                    "prov": proposal.source.strip(),
+                }
+                note = operation.get("note", "")
+                if not isinstance(note, str) or len(note) > 1000:
+                    raise HTTPException(400, "Relationship note must be at most 1000 characters")
+                if note.strip():
+                    edge["note"] = note.strip()
+                triples.append(edge)
             else:
                 if len(found) != 1:
                     raise HTTPException(409, "Relationship is missing or ambiguous")
@@ -443,6 +576,23 @@ def apply_operations(original: str, proposal: Proposal) -> str:
             value["summary"] = _text(operation.get("summary"), "workflow summary", 1000)
             value.setdefault("steps", [])
             workflows[workflow_id] = value
+            if "playbooks" in operation:
+                selected_playbooks = operation["playbooks"]
+                if not isinstance(selected_playbooks, list) or len(selected_playbooks) > 100:
+                    raise HTTPException(400, "Invalid workflow Playbooks")
+                if selected_playbooks and "HAS_PLAYBOOK" not in predicates:
+                    raise HTTPException(400, "Declare HAS_PLAYBOOK before assigning workflow Playbooks")
+                selected_playbooks = [_require_id(item, "Playbook ID") for item in selected_playbooks]
+                if len(set(selected_playbooks)) != len(selected_playbooks):
+                    raise HTTPException(400, "A Playbook can only be assigned once")
+                for playbook_id in selected_playbooks:
+                    if nodes.get(playbook_id, {}).get("type") != "playbook" or nodes[playbook_id].get("scope") == "global":
+                        raise HTTPException(400, "Workflow Playbooks must reference non-global playbook nodes")
+                triples[:] = [edge for edge in triples
+                              if not (edge.get("s") == workflow_id and edge.get("p") == "HAS_PLAYBOOK")]
+                triples.extend({"s": workflow_id, "p": "HAS_PLAYBOOK", "o": playbook_id,
+                                "prov": proposal.source.strip()}
+                               for playbook_id in selected_playbooks)
         elif kind == "step" and action in ("create", "update", "remove"):
             workflow_id = _require_id(operation.get("workflow"), "workflow ID")
             step_id = _require_id(operation.get("id"), "step ID")
@@ -498,18 +648,35 @@ def apply_operations(original: str, proposal: Proposal) -> str:
     buffer = io.StringIO()
     yaml.dump(document, buffer)
     updated = buffer.getvalue()
+    if playbook_files is None:
+        paths = _playbook_paths(updated)
+        existing_paths = _playbook_paths(original)
+        playbook_files = _load_playbook_files(paths, None, allow_missing=paths - existing_paths)
+    playbook_files.update(_playbook_content_changes(proposal))
     with tempfile.TemporaryDirectory() as directory:
         candidate = Path(directory) / "candidate.yaml"
         candidate.write_text(updated, encoding="utf-8")
+        for reference, content in playbook_files.items():
+            asset = (candidate.parent / reference).resolve()
+            if not asset.is_relative_to(candidate.parent.resolve()):
+                raise HTTPException(400, "Playbook path must stay beside the graph")
+            asset.parent.mkdir(parents=True, exist_ok=True)
+            asset.write_text(content, encoding="utf-8")
         try:
             graph = TrikeDB(candidate, validate_on_load=True)
-            from trikedb.agent_workflow import _definition
+            from trikedb.agent_workflow import _definition, _global_playbooks
 
+            _global_playbooks(graph)
+            from trikedb.agent_workflow import _read_skill_source
+            for node_id in graph.nodes():
+                skill = graph.node(node_id)
+                if skill.get("type") == "skill":
+                    _read_skill_source(skill, graph.path)
             for workflow_id in document.get("workflows") or {}:
                 _definition(graph, workflow_id)
         except (ValueError, TypeError) as exc:
             raise HTTPException(400, f"Invalid graph: {exc}") from exc
-    if updated == original:
+    if updated == original and not _playbook_content_changes(proposal):
         raise HTTPException(400, "No change")
     return updated
 
@@ -522,12 +689,27 @@ def prepare(proposal: Proposal):
     original, sha, token = canonical()
     if proposal.base_sha != sha:
         raise HTTPException(409, "Canonical YAML changed. Reload before editing.")
-    updated = apply_operations(original, proposal)
+    paths = _playbook_paths(original, proposal)
+    existing_paths = _playbook_paths(original)
+    new_paths = paths - existing_paths
+    before_files = _load_playbook_files(paths, token, allow_missing=new_paths)
+    playbook_files = {**before_files, **_playbook_content_changes(proposal)}
+    updated = apply_operations(original, proposal, playbook_files)
+    changed_files = {
+        path: content for path, content in _playbook_content_changes(proposal).items()
+        if before_files.get(path, "") != content
+    }
+    base_file_hashes = {
+        path: hashlib.sha256(before_files.get(path, "").encode("utf-8")).hexdigest()
+        for path in changed_files
+    }
     digest = hashlib.sha256(
         json.dumps(
             {
                 "sha": sha,
                 "updated": updated,
+                "files": changed_files,
+                "base_files": base_file_hashes,
                 "source": proposal.source.strip(),
                 "reason": proposal.reason.strip(),
             },
@@ -543,7 +725,14 @@ def prepare(proposal: Proposal):
             tofile=f"b/{REPO_FILE or GRAPH.name}",
         )
     )
-    return updated, digest, diff, sha, token
+    for path, content in changed_files.items():
+        diff += "".join(difflib.unified_diff(
+            before_files.get(path, "").splitlines(keepends=True),
+            content.splitlines(keepends=True),
+            fromfile=f"a/{path}" if before_files.get(path) else "/dev/null",
+            tofile=f"b/{path}",
+        ))
+    return updated, digest, diff, sha, token, changed_files, base_file_hashes
 
 
 @app.get("/")
@@ -559,6 +748,11 @@ def css():
 @app.get("/app.js")
 def javascript():
     return FileResponse(ROOT / "app.js", media_type="text/javascript")
+
+
+@app.get("/editor-domain.js")
+def editor_domain_javascript():
+    return FileResponse(ROOT / "editor_domain.js", media_type="text/javascript")
 
 
 @app.get("/logo.png")
@@ -578,13 +772,15 @@ def meta():
 def state(request: Request):
     if configured():
         require_editor(request)
-    original, sha, _ = canonical()
+    original, sha, token = canonical()
     parsed = yaml.load(original)
+    playbook_files = _load_playbook_files(_playbook_paths(original), token)
     return {
         "sha": sha,
         "graph": json.loads(json.dumps(parsed)),
         "publishing": configured(),
         "file": REPO_FILE or GRAPH.name,
+        "markdown_files": playbook_files,
     }
 
 
@@ -627,36 +823,70 @@ def graph_pull(request: Request, number: int, *, open_only: bool = False):
     require_editor(request)
     if number < 1:
         raise HTTPException(400, "Invalid PR number")
-    pull = git_request(installation_token(), "GET", f"/pulls/{number}")
+    token = installation_token()
+    pull = git_request(token, "GET", f"/pulls/{number}")
     base = pull.get("base") or {}
-    head = pull.get("head") or {}
-    if not (
-        (base.get("repo") or {}).get("full_name", "").lower() == REPOSITORY.lower()
-        and base.get("ref") == "main"
-        and pull.get("title") == f"Graph proposal: {REPO_FILE}"
-        and re.fullmatch(r"trikedb/review-[0-9a-f]{16}", head.get("ref") or "")
-    ):
+    if ((base.get("repo") or {}).get("full_name", "").lower() != REPOSITORY.lower()
+            or base.get("ref") != "main"):
         raise HTTPException(404, "PR does not belong to this graph")
     if open_only and pull.get("state") != "open":
         raise HTTPException(409, "PR is no longer open")
-    if (
-        open_only
-        and (head.get("repo") or {}).get("full_name", "").lower() != REPOSITORY.lower()
-    ):
-        raise HTTPException(403, "PR branch is not in the connected repository")
+    relevant_paths = _reviewable_graph_paths(token)
+    files = github_pages(token, f"/pulls/{number}/files")
+    if not any(file.get("filename") in relevant_paths for file in files):
+        raise HTTPException(404, "PR does not change this graph or its Markdown resources")
     return pull
 
 
 def github_pages(token: str, path: str) -> list[dict]:
     items = []
+    separator = "&" if "?" in path else "?"
     for page in range(1, 6):
-        batch = git_request(token, "GET", f"{path}?per_page=100&page={page}")
+        batch = git_request(token, "GET", f"{path}{separator}per_page=100&page={page}")
         if not isinstance(batch, list):
             raise HTTPException(502, "Unexpected GitHub response")
         items.extend(batch)
         if len(batch) < 100:
             break
     return items
+
+
+def _reviewable_graph_paths(token: str) -> set[str]:
+    source = git_request(token, "GET", f"/contents/{REPO_FILE}?ref=main")
+    if source.get("encoding") != "base64":
+        raise HTTPException(502, "Could not read the canonical graph")
+    canonical_text = base64.b64decode(source["content"]).decode("utf-8")
+    return {REPO_FILE, *_playbook_paths(canonical_text)}
+
+
+@app.get("/api/reviewable-prs")
+def reviewable_prs(request: Request):
+    if not configured():
+        raise HTTPException(503, "GitHub App is not connected")
+    require_editor(request)
+    token = installation_token()
+    relevant_paths = _reviewable_graph_paths(token)
+    pulls = github_pages(token, "/pulls?state=open&base=main")
+    candidates = []
+    for pull in pulls:
+        base = pull.get("base") or {}
+        if ((base.get("repo") or {}).get("full_name", "").lower() != REPOSITORY.lower()
+                or base.get("ref") != "main"):
+            continue
+        files = github_pages(token, f"/pulls/{pull['number']}/files")
+        if not relevant_paths.intersection(file.get("filename") for file in files):
+            continue
+        candidates.append({
+            "number": pull["number"],
+            "title": pull.get("title") or "",
+            "url": pull.get("html_url") or "",
+            "author": (pull.get("user") or {}).get("login", "Unknown"),
+            "updated_at": pull.get("updated_at") or "",
+            "draft": bool(pull.get("draft")),
+            "head_repository": ((pull.get("head") or {}).get("repo") or {}).get("full_name"),
+        })
+    candidates.sort(key=lambda item: item["updated_at"], reverse=True)
+    return {"pull_requests": candidates}
 
 
 def suggestion_lines(body: str) -> list[str] | None:
@@ -695,6 +925,8 @@ def prepared_suggestion(request: Request, number: int, comment_id: int):
     if comment_id < 1:
         raise HTTPException(400, "Invalid comment ID")
     pull = graph_pull(request, number, open_only=True)
+    if ((pull.get("head") or {}).get("repo") or {}).get("full_name", "").lower() != REPOSITORY.lower():
+        raise HTTPException(403, "Suggestions from fork PRs are read-only here")
     token = installation_token()
     comment = git_request(token, "GET", f"/pulls/comments/{comment_id}")
     if (
@@ -712,9 +944,20 @@ def prepared_suggestion(request: Request, number: int, comment_id: int):
     updated = suggested_yaml(source, comment)
     if updated == source:
         raise HTTPException(400, "Suggestion makes no change")
+    try:
+        referenced_playbooks = _playbook_paths(updated)
+    except (ValueError, TypeError, AttributeError, YAMLError) as exc:
+        raise HTTPException(400, f"Invalid suggested graph: {exc}") from exc
+    playbook_files = _load_playbook_files(referenced_playbooks, token, ref=head["sha"])
     with tempfile.TemporaryDirectory() as directory:
         candidate = Path(directory) / "candidate.yaml"
         candidate.write_text(updated, encoding="utf-8")
+        for reference, content in playbook_files.items():
+            asset = (candidate.parent / reference).resolve()
+            if not asset.is_relative_to(candidate.parent.resolve()):
+                raise HTTPException(400, "Playbook path must stay beside the graph")
+            asset.parent.mkdir(parents=True, exist_ok=True)
+            asset.write_text(content, encoding="utf-8")
         try:
             graph = TrikeDB(candidate, validate_on_load=True)
             from trikedb.agent_workflow import _definition
@@ -779,6 +1022,7 @@ def pr_feedback(request: Request, number: int):
                 "line": item.get("line") or item.get("original_line"),
                 "can_apply_suggestion": bool(
                     pull.get("state") == "open"
+                    and ((pull.get("head") or {}).get("repo") or {}).get("full_name", "").lower() == REPOSITORY.lower()
                     and item.get("path") == REPO_FILE
                     and item.get("commit_id") == (pull.get("head") or {}).get("sha")
                     and isinstance(item.get("line"), int)
@@ -851,7 +1095,7 @@ def suggestion_apply(body: SuggestionRequest, request: Request):
 def preview(proposal: Proposal, request: Request):
     if configured():
         require_editor(request)
-    _, digest, diff, sha, _ = prepare(proposal)
+    _, digest, diff, sha, _, _, _ = prepare(proposal)
     return {"base_sha": sha, "preview_hash": digest, "diff": diff}
 
 
@@ -862,7 +1106,7 @@ def publish(proposal: Proposal, request: Request):
             503, "Configure a GitHub App and editor token before publishing"
         )
     require_editor(request)
-    updated, digest, _, sha, token = prepare(proposal)
+    updated, digest, _, sha, token, files, base_file_hashes = prepare(proposal)
     if not proposal.preview_hash or not secrets.compare_digest(
         proposal.preview_hash, digest
     ):
@@ -876,6 +1120,19 @@ def publish(proposal: Proposal, request: Request):
     current = git_request(token, "GET", f"/contents/{REPO_FILE}?ref={main}")
     if current["sha"] != sha:
         raise HTTPException(409, "Canonical YAML changed after preview")
+    file_objects = {}
+    for path, expected_hash in base_file_hashes.items():
+        file_object = git_request(
+            token,
+            "GET",
+            f"/contents/{quote(path, safe='/')}?ref={main}",
+            allow_not_found=True,
+        )
+        current_content = base64.b64decode(file_object["content"]).decode("utf-8") if file_object else ""
+        actual_hash = hashlib.sha256(current_content.encode("utf-8")).hexdigest()
+        if actual_hash != expected_hash:
+            raise HTTPException(409, f"Playbook changed after preview: {path}")
+        file_objects[path] = file_object
     git_request(
         token, "POST", "/git/refs", {"ref": f"refs/heads/{branch}", "sha": main}
     )
@@ -891,6 +1148,16 @@ def publish(proposal: Proposal, request: Request):
                 "branch": branch,
             },
         )
+        for path, content in files.items():
+            file_object = file_objects[path]
+            payload = {
+                "message": f"docs(playbook): update {path}",
+                "content": base64.b64encode(content.encode()).decode(),
+                "branch": branch,
+            }
+            if file_object:
+                payload["sha"] = file_object["sha"]
+            git_request(token, "PUT", f"/contents/{quote(path, safe='/')}", payload)
         pull = git_request(
             token,
             "POST",

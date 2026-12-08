@@ -1,7 +1,7 @@
 import { createTwoFilesPatch } from "diff";
 import { stringify } from "yaml";
 
-const idPattern = /^[A-Za-z][A-Za-z0-9_.-]{1,119}$/;
+const idPattern = /^(?:[A-Za-z][A-Za-z0-9_.-]{1,119}|urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
@@ -21,6 +21,13 @@ function validText(value, label, max = 200) {
   return value.trim();
 }
 
+function validMarkdownPath(value, label) {
+  if (typeof value !== "string" || !/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_./-]+\.md$/.test(value)) {
+    throw new Error(`Invalid ${label}`);
+  }
+  return value;
+}
+
 function stepIds(graph) {
   return new Set(Object.values(graph.workflows).flatMap((workflow) => (workflow.steps || []).map((step) => step.id)));
 }
@@ -37,17 +44,47 @@ function applyOperations(original, operations, source) {
     if (kind === "node" && ["create", "update", "remove"].includes(action)) {
       const id = validId(operation.id, "node ID");
       if (action === "remove") {
-        if (!graph.nodes[id] || graph.triples.some((edge) => edge.s === id || edge.o === id)) throw new Error("Remove this node's relationships first");
+        if (!graph.nodes[id]) throw new Error("Node is missing");
+        if (["playbook", "skill"].includes(graph.nodes[id].type)) {
+          graph.triples = graph.triples.filter((edge) => edge.s !== id && edge.o !== id);
+        } else if (graph.triples.some((edge) => edge.s === id || edge.o === id)) {
+          throw new Error("Remove this node's relationships first");
+        }
         delete graph.nodes[id];
       } else {
         if (Boolean(graph.nodes[id]) !== (action === "update")) throw new Error("Node existence changed");
-        graph.nodes[id] = {
+        const previousType = graph.nodes[id]?.type;
+        const node = {
           ...(graph.nodes[id] || {}),
           type: validId(operation.type, "node type"),
           label: validText(operation.label, "node label"),
           description: String(operation.description || "").slice(0, 4000),
           prov: source,
         };
+        if (node.type === "playbook") {
+          node.path = validMarkdownPath(operation.path, "Playbook path");
+          if (!Number.isInteger(operation.priority) || operation.priority < 0 || operation.priority > 100) throw new Error("Playbook priority must be an integer from 0 to 100");
+          if (!["global", "workflow"].includes(operation.scope)) throw new Error("Playbook scope must be global or workflow");
+          node.priority = operation.priority;
+          if (operation.scope === "global") node.scope = "global";
+          else delete node.scope;
+          delete node.content;
+        } else if (node.type === "skill") {
+          node.path = validMarkdownPath(operation.path, "Skill path");
+          if (node.path.split("/").at(-1) !== "SKILL.md") throw new Error("Skill path must end in SKILL.md");
+          if (!Number.isInteger(operation.priority) || operation.priority < 0 || operation.priority > 100) throw new Error("Skill priority must be an integer from 0 to 100");
+          node.priority = operation.priority;
+          delete node.scope;
+          delete node.content;
+        } else if (node.type === "mcp_server") {
+          for (const key of ["path", "scope", "priority", "tools", "content"]) delete node[key];
+        } else {
+          if (["playbook", "skill"].includes(previousType)) {
+            for (const key of ["path", "scope", "priority"]) delete node[key];
+          }
+          if (previousType === "mcp_server") delete node.tools;
+        }
+        graph.nodes[id] = node;
       }
     } else if (kind === "edge" && ["add", "remove"].includes(action)) {
       const s = validId(operation.s, "subject");
@@ -113,7 +150,9 @@ function applyOperations(original, operations, source) {
 function validateGraph(graph) {
   const ids = stepIds(graph);
   for (const edge of graph.triples) {
-    if (!Object.hasOwn(graph.ontology.predicates, edge.p) || (!graph.nodes[edge.s] && !ids.has(edge.s)) || !graph.nodes[edge.o]) throw new Error("Invalid relationship endpoint");
+    if (!Object.hasOwn(graph.ontology.predicates, edge.p)
+        || (!graph.nodes[edge.s] && !Object.hasOwn(graph.workflows, edge.s) && !ids.has(edge.s))
+        || (!graph.nodes[edge.o] && !Object.hasOwn(graph.workflows, edge.o) && !ids.has(edge.o))) throw new Error("Invalid relationship endpoint");
   }
   for (const workflow of Object.values(graph.workflows)) {
     const local = new Set((workflow.steps || []).map((step) => step.id));
@@ -168,7 +207,7 @@ export default {
       if (request.method === "GET" && path === "/api/history") return json({ commits: [] });
       const data = await demo(env, request);
       if (request.method === "GET" && path === "/api/meta") return json({ version: data.version });
-      if (request.method === "GET" && path === "/api/state") return json({ sha: data.sha, graph: data.graph, publishing: false, demo: true, file: "demo.yaml" });
+      if (request.method === "GET" && path === "/api/state") return json({ sha: data.sha, graph: data.graph, markdown_files: data.markdown_files || {}, publishing: false, demo: true, file: "demo.yaml" });
       if (request.method === "POST" && path === "/api/pr") return fail(503, "GitHub publishing is available in the Docker example, not this public demo");
       if (request.method === "POST" && path === "/api/preview") {
         const raw = await request.text();
@@ -178,10 +217,24 @@ export default {
         const source = validText(proposal.source, "source", 1000);
         const reason = validText(proposal.reason, "reason", 2000);
         if (reason.length < 5 || !Array.isArray(proposal.operations) || proposal.operations.length < 1 || proposal.operations.length > 30) throw new Error("A source, reason, and 1-30 changes are required");
-        const updated = stringify(applyOperations(data.graph, proposal.operations, source));
-        const diff = createTwoFilesPatch("a/demo.yaml", "b/demo.yaml", data.yaml, updated);
-        if (data.yaml === updated) throw new Error("No change");
-        return json({ base_sha: data.sha, preview_hash: await digest(data.sha + updated + source + reason), diff });
+        const updatedGraph = applyOperations(data.graph, proposal.operations, source);
+        const updated = stringify(updatedGraph);
+        const files = { ...(data.markdown_files || {}) };
+        const changedFiles = {};
+        for (const operation of proposal.operations) {
+          if (operation.kind !== "node" || !["playbook", "skill"].includes(operation.type) || !Object.hasOwn(operation, "content")) continue;
+          const file = validMarkdownPath(operation.path, "Markdown path");
+          if (typeof operation.content !== "string" || !operation.content.trim() || new TextEncoder().encode(operation.content).length > 200_000) throw new Error("Markdown must contain text and stay under 200 KB");
+          const before = files[file] || "";
+          if (before === operation.content) continue;
+          changedFiles[file] = operation.content;
+          files[file] = operation.content;
+        }
+        const diffs = [];
+        if (data.yaml !== updated) diffs.push(createTwoFilesPatch("a/demo.yaml", "b/demo.yaml", data.yaml, updated));
+        for (const [file, content] of Object.entries(changedFiles)) diffs.push(createTwoFilesPatch(`a/${file}`, `b/${file}`, (data.markdown_files || {})[file] || "", content));
+        if (!diffs.length) throw new Error("No change");
+        return json({ base_sha: data.sha, preview_hash: await digest(data.sha + updated + JSON.stringify(changedFiles) + source + reason), diff: diffs.join("\n") });
       }
       return fail(404, "Not found");
     } catch (error) {

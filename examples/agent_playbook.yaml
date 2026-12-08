@@ -9,7 +9,7 @@ nodes:
     label: Sample review guide
     description: Guidance for reviewing a fictional sample package.
     path: playbooks/sample-review.md
-    priority: 5
+    priority: 50
 workflows:
   review-sample-package:
     label: Review a sample package

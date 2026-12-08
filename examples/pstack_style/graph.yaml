@@ -1,0 +1,73 @@
+# Fictional PStack-inspired example. All Markdown paths are relative to this file.
+ontology:
+  predicates:
+    HAS_PLAYBOOK: workflow to Markdown guidance applied after selection
+    HAS_STEP: workflow to ordered process step
+    NEXT_STEP: process step to its next step
+    USES: process step to a required Skill, MCP plugin, or other resource
+
+nodes:
+  shared-agent-baseline:
+    type: playbook
+    scope: global
+    label: Shared agent baseline
+    description: Rules delivered before the agent chooses a workflow.
+    path: playbooks/shared-agent-baseline.md
+    priority: 100
+  order-reviewer-profile:
+    type: playbook
+    label: Order reviewer role profile
+    description: Role instructions and a host-resolved model preference.
+    path: playbooks/agents/order-reviewer.md
+    priority: 60
+  order-review-checklist:
+    type: playbook
+    label: Order review checklist
+    description: Review criteria for the fictional order batch.
+    path: playbooks/order-review-checklist.md
+    priority: 50
+  daily-report-template:
+    type: playbook
+    label: Daily report template
+    description: Output structure for the final review.
+    path: playbooks/template/daily-report.md
+    priority: 20
+  order-quality-skill:
+    type: skill
+    label: Order quality checks
+    description: Required checks for one fictional batch.
+    path: playbooks/skill/order-quality/SKILL.md
+    priority: 60
+  "urn:uuid:4dbe0a0d-56e8-48f6-c243-b5d9e607b84d":
+    type: mcp_server
+    label: Example report MCP
+    description: The trusted reporting connection exposes tools to create, inspect, and share reports.
+
+workflows:
+  review-order-batch:
+    label: Review an order batch
+    summary: Check a fictional order batch and produce a concise review.
+    steps:
+      - id: inspect-order-batch
+        label: Inspect the order batch
+        description: Check the supplied fictional records for missing and duplicate values.
+        agent:
+          entry: [Sample order records are available]
+          outputs: [order-review]
+          gates:
+            - {id: review-complete, kind: review, description: Findings identify the affected order and field}
+        next: [format-review]
+      - id: format-review
+        label: Format the review
+        description: Present findings using the daily report template and a tool from the linked reporting MCP when needed.
+        agent:
+          outputs: [daily_report]
+          gates:
+            - {id: report-structure, kind: manual, description: Summary and findings sections are present}
+
+triples:
+  - {s: review-order-batch, p: HAS_PLAYBOOK, o: order-reviewer-profile}
+  - {s: review-order-batch, p: HAS_PLAYBOOK, o: order-review-checklist}
+  - {s: review-order-batch, p: HAS_PLAYBOOK, o: daily-report-template}
+  - {s: inspect-order-batch, p: USES, o: order-quality-skill}
+  - {s: format-review, p: USES, o: "urn:uuid:4dbe0a0d-56e8-48f6-c243-b5d9e607b84d"}

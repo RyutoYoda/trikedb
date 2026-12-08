@@ -944,11 +944,45 @@ fictional Snowflake → dbt → Tableau sequence.
 `affects` declares intended effects on existing graph concepts, using
 `create`, `update`, or `delete` and optional `fields` for create/update. It is
 documentation and validation metadata; TrikeDB cannot prove a remote side
-effect from this declaration alone. `executor` is an optional MCP tool binding.
-`parameter_map` maps downstream tool argument names to input names supplied at
-execution time. It contains no argument values or credentials. The workflow
-editor can add, update, and preview these fields in its optional action section.
-The editor publishes YAML definitions; it does not execute actions.
+effect from this declaration alone. The legacy singular `executor` binding
+fixes one MCP tool and uses `parameter_map` to map its argument names to input
+names supplied at execution time. For new workflow definitions, link a
+`mcp_server` node to the step with `USES`; the workflow response exposes the
+server identity and purpose. The trusted host supplies the live tool catalog,
+so the agent can choose any available tool from that server at run time. Pass
+the linked server node ID as `mcp_server`, its live tool name as `mcp_tool`,
+and the tool argument object as `inputs`. TrikeDB verifies the server is linked
+to the ready step and that the requested tool name is well-formed. The host
+must validate the tool against its trusted MCP connection and validate its
+input schema before execution. Linking a server does not require a tool to be
+run before completing the step. The graph node does not contain credentials
+or grant execution permission. The workflow editor publishes YAML definitions;
+it does not execute actions.
+
+An application describes the MCP plugin's purpose as an ordinary graph node
+and links it to every workflow step that may use it. Tool names and input
+schemas come from the trusted live connection rather than being copied into
+the graph:
+
+```yaml
+nodes:
+  reporting-mcp:
+    type: mcp_server
+    label: Reporting MCP
+    description: Create, inspect, archive, and share approved reports.
+triples:
+  - {s: publish-report, p: USES, o: reporting-mcp}
+```
+
+The linked server identity and purpose are included in that step's workflow
+response. The agent selects from the live tool catalog at run time. The
+embedding host must allowlist the MCP server, confirm the selected tool and
+its input schema against the trusted connection, and provide the executor.
+The graph node is a declaration and lookup aid: it does not contain a server
+URL, credentials, a copied tool catalog, or an execution grant.
+Legacy executor aliases that do not point to a `mcp_server` node remain valid,
+so graphs can adopt this metadata incrementally. See the editor's fictional
+[`demo.yaml`](../examples/review_app/demo.yaml).
 
 The standard `trikedb mcp FILE` process has no downstream MCP credentials or
 tool dispatcher and therefore refuses `execute_step`. An embedding host can

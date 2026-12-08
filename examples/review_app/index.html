@@ -21,6 +21,7 @@
         <span id="source-badge" class="badge">Loading graph…</span
         ><a id="active-pr" class="secondary pr-status-link" target="_blank" rel="noopener noreferrer" hidden></a
         ><button id="feedback-open" class="secondary" type="button" hidden data-i18n="feedback">PR feedback</button
+        ><button id="review-prs-open" class="secondary" type="button" hidden data-i18n="reviewPrs">Review graph PRs</button
         ><button id="history-open" class="secondary" type="button" data-i18n="history">History</button
         ><button
           id="setup-open"
@@ -58,6 +59,12 @@
           ><button id="section-nodes">
             <span data-i18n="nodesRelations">Nodes and relations</span>
             <span id="node-count"></span>
+          </button><button id="section-playbooks">
+            <span data-i18n="playbooks">Playbooks &amp; Skills</span>
+            <span id="playbook-count"></span>
+          </button><button id="section-mcp">
+            <span data-i18n="mcpPlugins">MCP plugins</span>
+            <span id="mcp-count"></span>
           </button>
         </nav>
         <button
@@ -136,6 +143,11 @@
           </button>
         </div>
       </form>
+    </dialog>
+    <dialog id="review-prs-dialog" class="review-dialog">
+      <div class="dialog-head"><div><small data-i18n="feedbackCaps">PULL REQUEST</small><h2 data-i18n="reviewPrsTitle">Choose a graph PR to review</h2></div>
+        <button class="icon-close" type="button" data-close="review-prs-dialog" aria-label="Close">×</button></div>
+      <div class="review-body"><p id="review-prs-status" role="status"></p><div id="review-prs-list"></div></div>
     </dialog>
     <dialog id="feedback-dialog" class="review-dialog">
       <div class="dialog-head"><div><small data-i18n="feedbackCaps">PULL REQUEST</small><h2 data-i18n="feedback">PR feedback</h2></div>
@@ -229,6 +241,9 @@
           ><span data-i18n="setupToken">Setup token</span
           ><input id="setup-token" type="password" autocomplete="off"
         /></label>
+        <p class="muted" data-i18n="setupTokenHelp">
+          This is the editor's setup access secret, not a GitHub token.
+        </p>
         <label
           ><span data-i18n="repo">Repository (owner/name)</span
           ><input id="setup-repo" placeholder="example-org/graph-repo"
