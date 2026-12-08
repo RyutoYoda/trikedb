@@ -1,10 +1,12 @@
-# Ontology editor example
+# TrikeDB ontology editor example
 
-This is a small, fictional graph editor for TrikeDB. It demonstrates workflow steps, reusable ontology nodes, relationships, YAML diff review, and optional draft pull requests through a GitHub App. It does not contain a company graph or credentials.
+This fictional browser app edits a TrikeDB graph and its linked Markdown files.
+It keeps edits as a local draft, shows a diff, and can optionally open a draft
+pull request through a GitHub App. It contains no company graph or credentials.
 
 ![TrikeDB ontology editor with a fictional branching workflow](../../docs/edit_ontology.png)
 
-## Run locally
+## Run the local example
 
 From the repository root:
 
@@ -12,48 +14,97 @@ From the repository root:
 docker compose -f examples/review_app/compose.yaml up --build -d
 ```
 
-Open <http://127.0.0.1:8765/>. The included `demo.yaml` is read only inside the container. Browser changes remain local until submitted; the local demo can preview a YAML diff but cannot publish a PR.
+Open <http://127.0.0.1:8765/>. The container reads `demo.yaml` and its
+Markdown files as sample data. Without GitHub configuration, changes remain in
+the browser; **Review changes** shows the proposed YAML and Markdown diff but
+cannot publish a pull request.
 
-Use **Undo** and **Redo** in the top bar, or `⌘Z` / `⇧⌘Z` on macOS and `Ctrl+Z` / `Ctrl+Y` on Windows and Linux. Text fields keep their normal typing history. Relationship labels stay in front of the connection lines and can be clicked to remove a relationship from the draft.
-
-Click a workflow step to edit it in a wide dialog that stays within the viewport. Its related ontology nodes appear beside the step fields, with a link action in the same dialog. The node map shows only direct relationships of the selected node; use the sidebar search or the relationship form to find any other node. When connected to GitHub, **History** shows recent commits to the selected canonical YAML file. The local demo has no canonical commit history.
-
-The optional **Agent action** section records an intended `affects` declaration and an MCP `executor` binding on a step. These fields are reviewed as YAML changes. The editor does not run the action; an embedding host must supply a trusted executor to the TrikeDB MCP server before `execute_step` can dispatch it.
-
-Stop it with:
+Stop the app when finished:
 
 ```sh
 docker compose -f examples/review_app/compose.yaml down
 ```
 
-To use your own graph, mount a reviewed YAML file read only and set `GRAPH_FILE` to its path inside the container. The sample graph is deliberately fictional. TrikeDB validates proposed YAML before a PR is created.
+## How the editor maps to YAML
+
+- **Workflows** edit the `workflows:` section. Steps are connected in the
+  canvas; `next` defines sequence and branches.
+- **Nodes and relations** edit reusable graph nodes and `triples:`. New nodes
+  get a hidden `urn:uuid:...` ID. Existing IDs remain stable. The `label` is
+  the display name; `type` identifies the node category when the YAML is read
+  again.
+- **Playbooks / Skills** manage Markdown resources. A Playbook is a
+  `type: playbook` node with a relative `.md` path and priority from 0 to 100.
+  `scope: global` applies before workflow selection; otherwise, link it to a
+  workflow with `HAS_PLAYBOOK`. A Skill is a `type: skill` node with a
+  `SKILL.md` path, linked from a step with `USES`.
+- **MCP plugins** manage `type: mcp_server` nodes. Link a server from a step
+  with `USES`. The graph stores the node's identity and purpose; the trusted
+  host supplies its live tool catalog, input schemas, connection, and
+  credentials. The agent chooses a tool at runtime. The editor does not store
+  endpoints or credentials. Copy the MCP node ID from its details when setting
+  up the host-side mapping.
+
+The TrikeDB graph viewer explores the graph and filters node types and
+relationships. The editor changes the same YAML and its linked Markdown files.
+Use the viewer for graph-wide exploration and the editor for reviewed changes.
+
+The fictional sample includes a global baseline, workflow Playbooks, a
+agent role profile, a required Skill, an output template, and an MCP
+server node. Its model preference is advisory; TrikeDB does not switch models.
+The MCP server is not connected by this sample. See
+[`../agent_resources/`](../agent_resources/) for the corresponding workflow example.
 
 ## Optional GitHub App publishing
 
-For the in-app setup wizard, deploy behind HTTPS and set `PUBLIC_BASE_URL` to its public base URL and `SETUP_TOKEN` to a random secret of at least 24 characters. The supplied Compose file binds only to local loopback so you can place a TLS reverse proxy in front. Open **Connect GitHub**, enter the setup token and an existing repository/YAML path, register the preconfigured App on GitHub, install it **only on the selected repository**, then press **Check connection**. The wizard uses GitHub's [App manifest flow](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest); it requests only `Contents: Read and write` and `Pull requests: Read and write`, with webhooks disabled. The generated private key is saved with mode 0600 in the named `/state` volume. The setup token doubles as the editor token unless `EDITOR_TOKEN` is set separately.
+For the setup wizard, deploy behind HTTPS and configure `PUBLIC_BASE_URL` and a
+random `SETUP_TOKEN` of at least 24 characters. Open **Connect GitHub**, enter
+the setup token and repository/YAML path, register the preconfigured GitHub
+App, install it only on that repository, then check the connection. The
+[manifest flow](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)
+requests repository `Contents: Read and write` and `Pull requests: Read and
+write`; webhooks are disabled. The setup token is not a PAT or GitHub
+installation token. The server stores the generated private key with mode 0600
+in the named `/state` volume and obtains short-lived installation tokens.
 
-Alternatively, register your own GitHub App and set these environment variables at runtime: `GITHUB_REPOSITORY` (`owner/repo`), `GITHUB_GRAPH_PATH` (path to a YAML graph on `main`), `GITHUB_APP_ID`, `GITHUB_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY_FILE`, and `EDITOR_TOKEN`. Mount the private key file read only at the configured path; never put the key in an image, source file, or build argument. Install the App only on the selected repository, with repository `Contents: Read and write` and `Pull requests: Read and write` permissions. The server fetches the current `main` file, rejects stale edits, and creates a **draft** PR after the user previews the exact YAML diff. The editor remembers the created PR number in the page URL. On reload it checks that PR's status; after merge or close it clears the PR number and shows current `main`. It never treats a closed PR branch as an editable graph.
+To use an App you registered yourself, set `GITHUB_REPOSITORY`,
+`GITHUB_GRAPH_PATH`, `GITHUB_APP_ID`, `GITHUB_INSTALLATION_ID`,
+`GITHUB_APP_PRIVATE_KEY_FILE`, and `EDITOR_TOKEN`. Mount the key read-only;
+never put it in an image, source file, or build argument.
 
-For an open editor-created PR, **PR feedback** shows GitHub reviews, inline comments, and conversation comments. A GitHub `suggestion` on the selected graph file can be previewed and committed to that same PR branch. The server checks the PR, target file, current head commit and YAML validity again before writing. Review submission, reviewer assignment, and merge still take place on GitHub. The shared editor token cannot establish an individual GitHub reviewer's identity, so this example does not post reviews as if they came from the current browser user.
+The editor fetches the current `main` YAML and linked Markdown, rejects stale
+drafts, and previews the complete diff before it creates a draft PR. After
+reload, it checks the PR status and returns to current `main` after merge or
+close. **Review graph PRs** lists open PRs that change the configured graph or
+its linked Markdown, regardless of whether the editor created them. A valid
+GitHub suggestion on that graph YAML can be previewed and applied to the same
+repository branch after the head and diff are rechecked. Suggestions from
+forks remain read-only. The editor does not submit reviews, assign reviewers,
+or merge pull requests.
 
-The editor token in this example is one shared secret. For a multiuser deployment, put authenticated access control and TLS in front of the service, issue user specific authorization, and record the authenticated identity in the PR. Do not expose this sample directly to the internet as an anonymous editor. Browser drafts use local storage and are scoped to the browser; they are not a collaboration system.
+This sample uses one shared editor token and browser-local drafts. For a
+multiuser deployment, add authenticated access control and TLS in front of the
+service, scope each user's authorization, and record the authenticated identity
+in the PR. Do not expose the sample as an anonymous editor.
 
-After a draft PR is created, the editor shows its number and link and explains that the canonical graph changes only after merge. This success state can be dismissed without discarding the PR.
+## Cloudflare Workers preview
 
-The example uses simple cards for graph editing. It does not replace the full TrikeDB HTML workbench.
-
-## Cloudflare Workers demo
-
-The same fictional graph editor can run as a public, stateless Workers demo. This deployment bundles only `demo.yaml`, the editor's static assets, and a small validation/preview API. Browser drafts stay in each visitor's local storage. The Worker supports graph editing and YAML diff preview, but deliberately has **no** GitHub App registration, credentials, PR publishing, or persistent server drafts. Use the Docker deployment above for the full GitHub App flow.
-
-From a checkout of this repository:
+The Worker serves the same fictional editor as a public, stateless demo. It
+bundles the graph, linked Markdown, and editor assets; it validates changes and
+shows YAML/Markdown diffs. It has no GitHub App flow, persistent server drafts,
+or PR publishing. Do not include private names, data, or secrets in a graph
+deployed as Worker assets.
 
 ```sh
 cd examples/review_app/cloudflare
 npm ci
-npx wrangler login  # once per Cloudflare account; credentials stay on your machine
-npm run dev      # local Worker at http://localhost:8787
-npm run deploy   # deploy to your Cloudflare account's workers.dev subdomain
+npx wrangler login   # once per Cloudflare account
+npm run dev          # local Worker at http://localhost:8787
+npm run deploy       # deploy to your workers.dev subdomain
 ```
 
-The Worker name in `wrangler.jsonc` is a generic example; choose an available name for your own account before deploying. No account ID, zone, API token, or deployment URL is stored in this example. The build script copies only the three editor assets, the TrikeDB logo, and the reviewed fictional `demo.yaml` into `dist/`. `dist/`, `node_modules/`, local environment files, and Wrangler state are ignored by Git. Check any replacement demo graph for private names and data before publishing it: Workers static assets are public. The Docker example remains the path for editing a private graph and proposing a GitHub PR.
+Choose an available Worker name in `wrangler.jsonc` before deploying. The
+build copies `index.html`, `app.css`, `app.js`, `editor_domain.js`, the logo,
+the fictional graph, and its linked Markdown into `dist/`. `dist/`,
+`node_modules/`, Wrangler state, and local environment files are ignored by
+Git.

@@ -37,6 +37,67 @@ class ReviewAppTests(unittest.TestCase):
             "reason": "Keep an audit copy",
         }
 
+    def test_global_playbook_metadata_and_markdown_are_preserved(self):
+        proposal = module.Proposal(
+            base_sha=self.sha,
+            operations=[
+                {
+                    "kind": "node",
+                    "action": "create",
+                    "id": "shared-policy",
+                    "type": "playbook",
+                    "label": "Shared policy",
+                    "description": "Guidance delivered before workflow selection.",
+                    "path": "playbooks/shared-policy.md",
+                    "scope": "global",
+                    "priority": 90,
+                }
+            ],
+            source="Example documentation",
+            reason="Add shared guidance",
+        )
+        updated = module.apply_operations(
+            "ontology:\n  predicates: {}\nnodes: {}\ntriples: []\nworkflows: {}\n",
+            proposal,
+            {"playbooks/shared-policy.md": "# Shared policy\n\nUse verified sources.\n"},
+        )
+        self.assertIn("type: playbook", updated)
+        self.assertIn("scope: global", updated)
+        self.assertIn("path: playbooks/shared-policy.md", updated)
+        self.assertIn("priority: 90", updated)
+
+    def test_unsafe_playbook_metadata_is_rejected(self):
+        invalid_values = [
+            ("../outside.md", 90, "global"),
+            ("/tmp/outside.md", 90, "global"),
+            ("playbooks/nope.txt", 90, "global"),
+            ("playbooks/policy.md", 101, "global"),
+            ("playbooks/policy.md", 1.5, "global"),
+            ("playbooks/policy.md", 90, "unknown"),
+        ]
+        source = "ontology:\n  predicates: {}\nnodes: {}\ntriples: []\nworkflows: {}\n"
+        for path, priority, scope in invalid_values:
+            with self.subTest(path=path, priority=priority, scope=scope):
+                proposal = module.Proposal(
+                    base_sha=self.sha,
+                    operations=[
+                        {
+                            "kind": "node",
+                            "action": "create",
+                            "id": "shared-policy",
+                            "type": "playbook",
+                            "label": "Shared policy",
+                            "path": path,
+                            "scope": scope,
+                            "priority": priority,
+                        }
+                    ],
+                    source="Example documentation",
+                    reason="Add shared guidance",
+                )
+                with self.assertRaises(module.HTTPException):
+                    module.apply_operations(source, proposal)
+
     def test_preview_validates_connected_workflow_and_does_not_write(self):
         response = self.client.post("/api/preview", json=self.proposal)
         self.assertEqual(response.status_code, 200)
@@ -111,6 +172,7 @@ class ReviewAppTests(unittest.TestCase):
         with (
             patch.object(module, "configured", return_value=True),
             patch.object(module, "EDITOR_TOKEN", "editor-secret"),
+            patch.object(module, "_load_playbook_files", return_value={}),
             patch.object(
                 module,
                 "canonical",
@@ -178,13 +240,27 @@ class ReviewAppTests(unittest.TestCase):
             "base": {"ref": "main", "repo": {"full_name": "example-org/graph-repo"}},
             "head": {"ref": "trikedb/review-0123456789abcdef", "repo": None},
         }
+        import base64
+
+        def fake_git(token, method, endpoint, body=None):
+            if endpoint == "/pulls/27":
+                return pull
+            if endpoint == "/contents/ontology/example.yaml?ref=main":
+                return {
+                    "encoding": "base64",
+                    "content": base64.b64encode(self.original.encode()).decode(),
+                }
+            if endpoint == "/pulls/27/files?per_page=100&page=1":
+                return [{"filename": "ontology/example.yaml"}]
+            raise AssertionError(endpoint)
+
         with (
             patch.object(module, "configured", return_value=True),
             patch.object(module, "EDITOR_TOKEN", "editor-secret"),
             patch.object(module, "REPOSITORY", "example-org/graph-repo"),
             patch.object(module, "REPO_FILE", "ontology/example.yaml"),
             patch.object(module, "installation_token", return_value="test-token"),
-            patch.object(module, "git_request", return_value=pull) as github,
+            patch.object(module, "git_request", side_effect=fake_git) as github,
         ):
             self.assertEqual(
                 self.client.get("/api/pr-status?number=27").status_code, 403
@@ -197,7 +273,7 @@ class ReviewAppTests(unittest.TestCase):
                 response.json()["url"],
                 "https://github.com/example-org/graph-repo/pull/27",
             )
-            github.assert_called_once_with("test-token", "GET", "/pulls/27")
+            self.assertGreater(github.call_count, 1)
             pull["merged_at"] = None
             self.assertEqual(
                 self.client.get("/api/pr-status?number=27", headers=headers).json()[
@@ -217,7 +293,7 @@ class ReviewAppTests(unittest.TestCase):
                 self.client.get(
                     "/api/pr-status?number=27", headers=headers
                 ).status_code,
-                404,
+                200,
             )
 
     def test_review_suggestion_requires_current_head_and_preview_before_commit(self):
@@ -246,12 +322,33 @@ class ReviewAppTests(unittest.TestCase):
         }
         calls = []
 
-        def fake_git(_token, method, endpoint, body=None):
+        def fake_git(_token, method, endpoint, body=None, *, allow_not_found=False):
             calls.append((method, endpoint, body))
             if endpoint == "/pulls/27":
                 return pull
             if endpoint == "/pulls/comments/31":
                 return comment
+            if endpoint == f"/contents/{path}?ref=main":
+                import base64
+
+                return {
+                    "encoding": "base64",
+                    "content": base64.b64encode(self.original.encode()).decode(),
+                }
+            if endpoint == f"/pulls/27/files?per_page=100&page=1":
+                return [{"filename": path}]
+            if endpoint.startswith("/contents/playbooks/") and endpoint.endswith("?ref=head-sha"):
+                import base64
+
+                relative = endpoint.removeprefix("/contents/").split("?", 1)[0]
+                if allow_not_found:
+                    return None
+                content = (module.ROOT / relative).read_bytes()
+                return {
+                    "type": "file",
+                    "encoding": "base64",
+                    "content": base64.b64encode(content).decode(),
+                }
             if endpoint == f"/contents/{path}?ref=head-sha":
                 import base64
 
@@ -356,10 +453,32 @@ class ReviewAppTests(unittest.TestCase):
     def test_draft_pr_requires_current_preview_and_targets_main(self):
         calls = []
 
-        def fake_git(token, method, path, body=None):
+        def fake_git(token, method, path, body=None, *, allow_not_found=False):
             calls.append((method, path, body))
+            if path == "/contents/graph.yaml?ref=main":
+                import base64
+
+                return {
+                    "sha": self.sha,
+                    "encoding": "base64",
+                    "content": base64.b64encode(self.original.encode()).decode(),
+                }
+            if path.startswith("/pulls/1/files?"):
+                return [{"filename": "graph.yaml"}]
             if path.startswith("/pulls?"):
                 return []
+            if path.startswith("/contents/playbooks/") and "?ref=main" in path:
+                import base64
+
+                relative = path.removeprefix("/contents/").split("?", 1)[0]
+                if allow_not_found:
+                    return None
+                content = (module.ROOT / relative).read_bytes()
+                return {
+                    "type": "file",
+                    "encoding": "base64",
+                    "content": base64.b64encode(content).decode(),
+                }
             if path == "/git/ref/heads/main":
                 return {"object": {"sha": "main-commit"}}
             if path.startswith("/contents/") and method == "GET":
@@ -387,7 +506,7 @@ class ReviewAppTests(unittest.TestCase):
                 "/api/pr", json={**self.proposal, "preview_hash": "0" * 64}
             )
             self.assertEqual(denied.status_code, 409)
-            self.assertFalse(calls)
+            self.assertFalse(any(method == "POST" and path == "/pulls" for method, path, _ in calls))
             preview = self.client.post("/api/preview", json=self.proposal)
             self.assertEqual(preview.status_code, 200)
             response = self.client.post(

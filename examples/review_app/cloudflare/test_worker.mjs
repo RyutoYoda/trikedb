@@ -5,6 +5,8 @@ import worker from "./worker.js";
 
 const root = "https://example.test";
 const data = JSON.parse(await readFile(new URL("./dist/demo-data.json", import.meta.url), "utf8"));
+const editorModule = await readFile(new URL("./dist/editor_domain.js", import.meta.url), "utf8");
+assert.match(editorModule, /COMMON_NODE_TYPES/);
 const env = {
   ASSETS: {
     async fetch() { return Response.json(data); },
@@ -36,6 +38,33 @@ test("the Worker previews a validated YAML change and rejects stale edits", asyn
   assert.equal(stale.status, 409);
   const invalid = await request("/api/preview", { method: "POST", body: JSON.stringify({ ...proposal, operations: [{ kind: "edge", action: "add", s: "missing-node", p: "USES", o: "order-form" }] }) });
   assert.equal(invalid.status, 400);
+});
+
+test("the Worker preserves generated node IDs and resource metadata in previews", async () => {
+  const id = "urn:uuid:123e4567-e89b-12d3-a456-426614174000";
+  const mcp = {
+    base_sha: data.sha,
+    source: "Example guide",
+    reason: "Add a fictional MCP plugin",
+    operations: [{ kind: "node", action: "create", id, type: "mcp_server", label: "Reports MCP", description: "Creates and checks reports." }],
+  };
+  const mcpPreview = await request("/api/preview", { method: "POST", body: JSON.stringify(mcp) });
+  assert.equal(mcpPreview.status, 200);
+  assert.match((await mcpPreview.json()).diff, new RegExp(id.replaceAll(":", "\\:")));
+
+  const playbook = {
+    base_sha: data.sha,
+    source: "Example guide",
+    reason: "Add a fictional workflow playbook",
+    operations: [{ kind: "node", action: "create", id: "new-playbook", type: "playbook", label: "New playbook", description: "Review guidance.", path: "playbooks/new-playbook.md", priority: 70, scope: "global", content: "# New playbook\n\nCheck the source.\n" }],
+  };
+  const playbookPreview = await request("/api/preview", { method: "POST", body: JSON.stringify(playbook) });
+  assert.equal(playbookPreview.status, 200);
+  const { diff } = await playbookPreview.json();
+  assert.match(diff, /type: playbook/);
+  assert.match(diff, /priority: 70/);
+  assert.match(diff, /playbooks\/new-playbook\.md/);
+  assert.match(diff, /Check the source/);
 });
 
 test("the Worker retains an optional step action contract", async () => {

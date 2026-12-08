@@ -410,6 +410,7 @@ dialog {
   min-width: 0;
 }
 .related-row > div { min-width: 0; overflow-wrap: anywhere; }
+.related-row .related-priority { margin-left: auto; }
 .related-row strong,.related-row small { display: block; }
 .related-row small { color: #7186a2; font-size: 11px; }
 .related-row button { flex: 0 0 auto; font-size: 12px; }
@@ -657,6 +658,16 @@ a {
   stroke: #79a6e1;
   stroke-width: 3;
 }
+.step-connection {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.step-connection:hover,
+.step-connection:focus-visible {
+  stroke: #4f87d2;
+  stroke-width: 4;
+  outline: none;
+}
 .connection-label-layer {
   position: absolute;
   inset: 0;
@@ -707,6 +718,106 @@ a {
 .sidebar-action {
   margin: 12px 18px 4px;
   text-align: left;
+}
+.card .card-badge {
+  display: inline-flex;
+  margin: 12px 0 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #eef5ff;
+  color: #315f9f;
+  font-size: 10px;
+  font-weight: 750;
+}
+.playbook-settings {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid #d8e3f1;
+  border-radius: 10px;
+}
+.playbook-settings summary {
+  color: #315f9f;
+  font-weight: 750;
+  cursor: pointer;
+}
+.playbook-detail {
+  width: min(100%, 1050px);
+  margin: 20px auto;
+  padding: 22px;
+  border: 1px solid #d5e2f1;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 34px #274c7c12;
+}
+.playbook-detail > .muted { margin-top: 0; }
+.playbook-path { color: #58708d; font-size: 13px; overflow-wrap: anywhere; }
+.playbook-markdown-preview {
+  max-height: 60vh;
+  overflow: auto;
+  margin: 16px 0;
+  padding: 18px;
+  border: 1px solid #e1e9f3;
+  border-radius: 10px;
+  background: #f8faff;
+  color: #243b57;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.resource-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+.playbook-scope-settings { margin-top: 12px; }
+.playbook-choice { display: flex; align-items: center; gap: 9px; margin: 8px 0; font-size: 12px; }
+.playbook-choice input { width: auto; margin: 0; }
+.playbook-choice-label { flex: 1; min-width: 0; }
+.playbook-choice-priority,
+.related-priority {
+  flex: 0 0 auto;
+  color: #647b97;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mcp-server-settings {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #d5e2f1;
+  border-radius: 12px;
+  background: #f8faff;
+}
+.mcp-server-settings h3,
+.action-contract h3,
+.mcp-input-mappings h3 { margin: 8px 0 12px; }
+.mcp-tool-editor-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #dbe5f2;
+  border-radius: 10px;
+  background: #fff;
+}
+.mcp-tool-parameters { grid-column: 1 / -1; display: grid; gap: 8px; }
+.mcp-plugin-detail { max-width: 980px; }
+.mcp-plugin-tool { padding: 14px 0; border-bottom: 1px solid #e1e9f3; }
+.mcp-plugin-tool strong,.mcp-plugin-tool small { display: block; }
+.mcp-plugin-tool small { margin-top: 3px; color: #7186a2; }
+.mcp-plugin-tool p { margin: 7px 0 0; }
+.mcp-tool-parameter-row { display: flex; align-items: end; gap: 8px; }
+.mcp-tool-parameter-row label { flex: 1; }
+.small-button { min-height: 34px; padding: 5px 10px; }
+.affect-rows { display: grid; gap: 8px; margin: 10px 0; }
+.affect-row { display: grid; grid-template-columns: 1.2fr .8fr 1fr auto; align-items: end; gap: 8px; }
+.mcp-input-mappings { display: grid; gap: 8px; margin-top: 14px; }
+.mcp-input-mapping { display: grid; grid-template-columns: minmax(130px, .6fr) minmax(180px, 1fr); align-items: center; gap: 12px; }
+.review-pr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid #e1e9f3; }
+.review-pr-row button { text-align: left; }
+.review-pr-row small { grid-column: 1; color: #647b97; overflow-wrap: anywhere; }
+.review-pr-link { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+@media (max-width: 720px) {
+  .affect-row { grid-template-columns: 1fr 1fr; }
+  .mcp-tool-editor-row { grid-template-columns: 1fr; }
+  .mcp-input-mapping { grid-template-columns: 1fr; gap: 4px; }
 }
 .dialog-actions #delete-item {
   margin-right: auto;

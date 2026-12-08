@@ -1,3 +1,21 @@
+import {
+  createRelatedNodeOperations,
+  isMcpServer,
+  nodeTypeChoices,
+  relationChoices,
+  relationLabel,
+  suggestedNodeType,
+} from "/editor-domain.js";
+
+const NODE_TYPE_LABELS = {
+  concept: "typeConcept", service: "typeService", system: "typeSystem",
+  application: "typeApplication", database: "typeDatabase", schema: "typeSchema",
+  table: "typeTable", view: "typeView", dataset: "typeDataset",
+  source: "typeSource", document: "typeDocument", repository: "typeRepository",
+  rule: "typeRule", workflow: "typeWorkflow", mcp_server: "typeMcpServer",
+  playbook: "typePlaybook", skill: "typeSkill",
+};
+
 const $ = (id) => document.getElementById(id);
 let state,
   graph,
@@ -5,6 +23,7 @@ let state,
   section = "workflows",
   draft = [],
   redoDraft = [],
+  pendingNodeRelation = null,
   draftBaseSha = "",
   previewHash = "",
   editorToken = "";
@@ -21,6 +40,15 @@ const messages = {
     search: "Search names or IDs",
     workflows: "Workflows",
     nodesRelations: "Nodes and relations",
+    playbooks: "Playbooks & Skills",
+    mcpPlugins: "MCP plugins",
+    mcpPluginHelp: "Describe what this MCP is for. Link it to a workflow step to make all tools from its trusted MCP connection available to the agent.",
+    mcpPluginEmpty: "No MCP plugins yet. Add a server node with a clear purpose.",
+    addMcpServer: "+ Add MCP plugin",
+    editMcpServer: "Edit MCP plugin",
+    allMcpTools: "The host provides this MCP server's tools at runtime",
+    mcpPurpose: "What this plugin is for",
+    mcpPurposeMissing: "Add a short purpose description to help the agent choose this plugin.",
     draftNote:
       "Changes stay in this browser until you review them. A draft PR does not change the canonical graph.",
     add: "+ Add",
@@ -43,7 +71,6 @@ const messages = {
     prCreatedClose: "Close",
     processMap: "Process map",
     relationMap: "Relationship map",
-    linkNode: "+ Link a node",
     editWorkflow: "Edit workflow details",
     connect: "+ Connect a relationship",
     remove: "Remove",
@@ -52,6 +79,13 @@ const messages = {
     sourceBadge: "local demo",
     githubBadge: "GitHub main",
     openPr: "PR #{number} under review ↗",
+    reviewPrs: "Review graph PRs",
+    reviewPrsTitle: "Choose a graph PR to review",
+    reviewPrsEmpty: "No open PRs change this graph or its Markdown resources.",
+    reviewPrsError: "Could not load reviewable PRs.",
+    draftPr: "Draft",
+    mcpServerNotRegistered: "server node is missing",
+    mcpToolNotRegistered: "tool is not registered",
     feedback: "PR feedback",
     feedbackCaps: "PULL REQUEST",
     feedbackEmpty: "No review feedback yet.",
@@ -68,15 +102,70 @@ const messages = {
     description: "Description",
     summary: "Summary",
     type: "Type",
-    nextSteps: "Next step IDs (comma separated)",
-    actionSettings: "Agent action (optional)",
-    actionHelp: "Declare the expected effect and a trusted MCP binding. The workflow definition does not store credentials or invoke the tool by itself.",
-    effectsJson: "Affected concepts (JSON list)",
-    executorServer: "MCP server alias",
-    executorTool: "MCP tool",
-    parameterMapJson: "Tool parameter to input name (JSON mapping)",
-    invalidActionJson: "Use valid JSON for affected concepts and parameter mapping.",
-    insertAfter: "Insert after",
+    displayName: "Display name",
+    internalId: "Internal ID",
+    idHelp: "Generated automatically and kept out of the way.",
+    copyMcpId: "Copy plugin ID",
+    copiedMcpId: "Plugin ID copied.",
+    confirmDisconnectStep: "Disconnect these two workflow steps?",
+    mcpIdLabel: "Host connection key",
+    typeConcept: "Other concept",
+    typeService: "Service / tool",
+    typeSystem: "System",
+    typeApplication: "Application",
+    typeDatabase: "Database",
+    typeSchema: "Schema",
+    typeTable: "Table",
+    typeView: "View",
+    typeDataset: "Dataset",
+    typeSource: "Data source",
+    typeDocument: "Document / procedure",
+    typeRepository: "Repository",
+    typeRule: "Rule / convention",
+    typeWorkflow: "Workflow",
+    typeMcpServer: "MCP plugin",
+    typePlaybook: "Playbook",
+    typeSkill: "Skill",
+    resourceSettings: "Markdown resource settings",
+    playbookHelp: "Write the guidance here. It is saved as Markdown beside the graph; folders are created automatically. Global Playbooks are delivered before workflow selection. Workflow Playbooks must be linked to a workflow.",
+    skillPriorityHelp: "When a step has multiple Skills, they are presented to the agent from highest priority to lowest. Priority does not change the read requirement.",
+    playbookFolder: "Folder (relative to this graph)",
+    playbookFilename: "Markdown filename",
+    playbookPath: "Saved path",
+    playbookBody: "Markdown guidance",
+    playbookBodyHelp: "One Markdown file is read. Linked files are not loaded automatically.",
+    skillHelp: "Skills use the SKILL.md format and must be linked to a workflow step with USES. The step cannot be completed until the agent reads the Skill.",
+    playbookContentRequired: "Write the Markdown content before saving.",
+    playbookSectionTitle: "Playbooks & Skills",
+    playbookSectionHelp: "Create reusable Playbooks and Skills here. Choose a folder, then write the Markdown. Playbook scope and resource paths are stored in the graph.",
+    addPlaybook: "+ New Playbook or Skill",
+    editPlaybook: "Edit this Playbook",
+    playbookScope: "Applies to",
+    playbookWorkflowScope: "Workflows connected with HAS_PLAYBOOK",
+    playbookGlobalScope: "All tasks (global)",
+    playbookPriority: "Priority (0–100)",
+    invalidPlaybook: "Enter a relative .md path, a whole-number priority from 0 to 100, and a valid filename.",
+    workflowPlaybooks: "Markdown Playbooks for this workflow",
+    workflowPlaybooksHelp: "Choose existing playbook nodes. Global Playbooks apply automatically and are not selected here.",
+    workflowPlaybooksEmpty: "No workflow-scoped Playbook nodes yet. Create one in this tab first.",
+    skillLinkHint: "Step Skill · link with USES",
+    skillUsedBy: "Required by steps",
+    skillUnlinked: "Not linked to a step yet. Open a workflow step and add a USES relationship.",
+    priorityShort: "Priority",
+    globalScopeSummary: "All tasks · before workflow selection",
+    workflowScopeSummary: "Assigned to a workflow",
+    mcpServer: "MCP server",
+    mcpTool: "Tool",
+    mcpToolMissing: "Register tools on an MCP server node first.",
+    mcpServerMissing: "No MCP server nodes are registered yet.",
+    mcpInputMapping: "Map tool inputs to workflow values",
+    inputSource: "Workflow value name",
+    noMcpInput: "This tool has no declared inputs.",
+    invalidAction: "Check that every affected item has an action and is not duplicated.",
+    addMcpTool: "+ Add tool",
+    removeMcpTool: "Remove tool",
+    addMcpInput: "+ Add input",
+    mcpServerHelp: "Describe this plugin's purpose. Its ID is the key the trusted host maps to an MCP connection; creating this node alone does not connect it. Tool names and credentials stay with the host.",
     fromNode: "From node",
     toNode: "To node",
     relationship: "Relationship",
@@ -95,6 +184,7 @@ const messages = {
     setupHelp:
       "Register a GitHub App with the minimum repository permissions, install it on one repository, then check the connection.",
     setupToken: "Setup token",
+    setupTokenHelp: "This is the editor's setup access secret, not a GitHub token. The server uses the GitHub App to obtain short-lived installation tokens after setup.",
     repo: "Repository (owner/name)",
     graphPath: "Graph YAML path on main",
     ownerType: "App owner",
@@ -112,11 +202,25 @@ const messages = {
     historyCaps: "CHANGES",
     historyUnavailable: "Connect GitHub to see the canonical file history.",
     historyEmpty: "No changes found for this file.",
-    relatedNodes: "Related ontology nodes",
-    relatedHelp: "Link reusable nodes to this step. Relationships are part of the same YAML proposal.",
+    relatedNodes: "Things related to this step",
+    relatedHelp: "Find something in the graph or catalog and add it here. This can be a service, dataset, document, Playbook, Skill, or MCP plugin. An MCP plugin makes its tools available to the agent.",
     viewNode: "Open node",
-    linkFromStep: "+ Link a node",
-    noLinkedNodes: "No related nodes yet.",
+    linkFromStep: "+ Add related item",
+    noLinkedNodes: "Nothing linked yet. Add an MCP plugin, service, data source, or reference document.",
+    relatedMcp: "MCP plugin",
+    relatedReference: "Reference",
+    relatedData: "Data",
+    relatedService: "Service",
+    relatedItem: "Related item",
+    relationSource: "Adding a link from",
+    relationTarget: "Add this item",
+    relationMeaning: "How it relates to the step",
+    relationUses: "Uses",
+    relationDocuments: "Reads as a reference",
+    relationNote: "How this step uses or reads it (optional)",
+    createAndLinkNode: "+ Create a new item and link it",
+    createRelatedItem: "Create a related item",
+    createRelatedItemHelp: "Create a service, data source, document, or other graph item. It will be linked to this step when you save.",
     workerDemoPreview: "Worker demo: this YAML diff is a preview. Use the Docker example for GitHub PR publishing.",
   },
   ja: {
@@ -128,6 +232,15 @@ const messages = {
     search: "名前・IDで検索",
     workflows: "ワークフロー",
     nodesRelations: "ノード・関係",
+    playbooks: "Playbook・Skill",
+    mcpPlugins: "MCPプラグイン",
+    mcpPluginHelp: "MCPプラグインの用途を登録します。工程に紐付けると、信頼済み接続先にある全ツールをエージェントが選べます。",
+    mcpPluginEmpty: "MCPプラグインはまだありません。用途が分かる名前と説明で追加してください。",
+    addMcpServer: "＋MCPプラグインを追加",
+    editMcpServer: "MCPプラグインを編集",
+    allMcpTools: "実際のツール一覧は信頼済みホストから実行時に取得します",
+    mcpPurpose: "このプラグインでできること",
+    mcpPurposeMissing: "エージェントが選べるように、このプラグインの用途を書いてください。",
     draftNote:
       "変更は確認するまでこのブラウザに保存されます。ドラフトPRでは正本は変わりません。",
     add: "＋追加",
@@ -150,7 +263,6 @@ const messages = {
     prCreatedClose: "閉じる",
     processMap: "工程の流れ",
     relationMap: "関係のマップ",
-    linkNode: "＋ノードを紐付け",
     editWorkflow: "ワークフローの概要を編集",
     connect: "＋関係を追加",
     remove: "解除",
@@ -159,6 +271,13 @@ const messages = {
     sourceBadge: "ローカルの例",
     githubBadge: "GitHub正本",
     openPr: "レビュー中のPR #{number} ↗",
+    reviewPrs: "グラフのPRをレビュー",
+    reviewPrsTitle: "レビューするグラフPRを選択",
+    reviewPrsEmpty: "このグラフまたは関連Markdownを変更するopen PRはありません。",
+    reviewPrsError: "レビュー対象のPRを取得できませんでした。",
+    draftPr: "ドラフト",
+    mcpServerNotRegistered: "サーバーノード未登録",
+    mcpToolNotRegistered: "未登録ツール",
     feedback: "PRの指摘",
     feedbackCaps: "プルリクエスト",
     feedbackEmpty: "レビュー指摘はまだありません。",
@@ -175,15 +294,70 @@ const messages = {
     description: "説明",
     summary: "概要",
     type: "種類",
-    nextSteps: "次の工程ID（カンマ区切り）",
-    actionSettings: "エージェントの操作（任意）",
-    actionHelp: "変更対象と信頼済みMCPの呼び出し先を定義します。認証情報は保存されず、定義だけではツールは実行されません。",
-    effectsJson: "変更対象（JSONの配列）",
-    executorServer: "MCPサーバーの別名",
-    executorTool: "MCPツール",
-    parameterMapJson: "ツール引数と入力名（JSON）",
-    invalidActionJson: "変更対象と引数対応には正しいJSONを入力してください。",
-    insertAfter: "この工程の後に追加",
+    displayName: "画面に表示する名前",
+    internalId: "内部ID",
+    idHelp: "内部IDは自動生成されます。ここで入力する必要はありません。",
+    copyMcpId: "プラグインIDをコピー",
+    copiedMcpId: "プラグインIDをコピーしました。",
+    confirmDisconnectStep: "この2つの工程の接続を解除しますか？",
+    mcpIdLabel: "ホスト接続用キー",
+    typeConcept: "その他の概念",
+    typeService: "サービス・ツール",
+    typeSystem: "システム",
+    typeApplication: "アプリケーション",
+    typeDatabase: "データベース",
+    typeSchema: "スキーマ",
+    typeTable: "テーブル",
+    typeView: "ビュー",
+    typeDataset: "データセット",
+    typeSource: "データソース",
+    typeDocument: "文書・手順書",
+    typeRepository: "リポジトリ",
+    typeRule: "規約・ルール",
+    typeWorkflow: "ワークフロー",
+    typeMcpServer: "MCPプラグイン",
+    typePlaybook: "Playbook",
+    typeSkill: "Skill",
+    resourceSettings: "Markdownリソースの設定",
+    playbookHelp: "指針の本文をここに書きます。Markdownとして保存し、フォルダも自動作成します。globalはワークフロー選択前に全タスクへ渡されます。個別の指針はワークフローに紐づけます。",
+    playbookFolder: "保存先フォルダ（グラフからの相対パス）",
+    playbookFilename: "Markdownファイル名",
+    playbookPath: "保存されるパス",
+    playbookBody: "指針の本文（Markdown）",
+    playbookBodyHelp: "読み込むのはこのMarkdownファイルです。リンク先の別ファイルは自動では読み込みません。",
+    skillHelp: "SkillはSKILL.md形式で保存し、工程からUSES関係で接続します。エージェントがSkillを読むまで、その工程は完了できません。",
+    playbookContentRequired: "Markdown本文を入力してください。",
+    playbookSectionTitle: "Playbook・Skillの管理",
+    playbookSectionHelp: "再利用するPlaybookとSkillを作成します。保存先フォルダを選び、Markdown本文を書きます。Playbookの適用範囲とファイルパスはグラフに記録します。",
+    addPlaybook: "＋Playbook・Skillを作成",
+    editPlaybook: "このPlaybookを編集",
+    playbookScope: "適用範囲",
+    playbookWorkflowScope: "HAS_PLAYBOOKで接続したワークフロー",
+    playbookGlobalScope: "すべてのタスク（共通）",
+    playbookPriority: "優先度（0〜100）",
+    skillPriorityHelp: "同じ工程に複数のSkillがある場合、高い順にエージェントへ提示します。優先度は読み取り必須条件を変えません。",
+    invalidPlaybook: "グラフからの相対.mdパス、0〜100の整数の優先度、有効なファイル名を入力してください。",
+    workflowPlaybooks: "このワークフローに適用するPlaybook",
+    workflowPlaybooksHelp: "既存のPlaybookノードを選びます。globalのPlaybookは全タスクに自動適用されるため、ここでは選びません。",
+    workflowPlaybooksEmpty: "工程別のPlaybookはまだありません。先にこのタブで作成してください。",
+    skillLinkHint: "工程用Skill · USES関係で接続",
+    skillUsedBy: "利用する工程",
+    skillUnlinked: "まだ工程に接続されていません。ワークフローの工程を開き、USES関係を追加してください。",
+    priorityShort: "優先度",
+    globalScopeSummary: "全タスク共通・ワークフロー選択前",
+    workflowScopeSummary: "ワークフローに紐づけて適用",
+    mcpServer: "MCPサーバー",
+    mcpTool: "使うツール",
+    mcpToolMissing: "先にMCPサーバーノードでツールを登録してください。",
+    mcpServerMissing: "MCPサーバーノードがまだ登録されていません。",
+    mcpInputMapping: "ツールの入力と工程の値を対応づける",
+    inputSource: "工程から渡す値の名前",
+    noMcpInput: "このツールに入力項目は登録されていません。",
+    invalidAction: "変更対象ごとに操作を選び、重複がないか確認してください。",
+    addMcpTool: "＋ツールを追加",
+    removeMcpTool: "ツールを削除",
+    addMcpInput: "＋入力項目を追加",
+    mcpServerHelp: "このプラグインの用途を書きます。このIDを信頼済みホスト側でMCP接続先に対応付けます。ノードを作るだけでは接続されません。ツール名と認証情報はホスト側で管理します。",
     fromNode: "接続元",
     toNode: "接続先",
     relationship: "関係の種類",
@@ -202,6 +376,7 @@ const messages = {
     setupHelp:
       "必要最小限の権限でGitHub Appを登録し、対象リポジトリへインストールして接続を確認します。",
     setupToken: "セットアップ用トークン",
+    setupTokenHelp: "これはセットアップ画面を開くためのサーバー側の秘密文字列で、GitHubのPATやAppトークンではありません。接続後、サーバーがGitHub Appから短時間有効なインストールトークンを取得します。",
     repo: "リポジトリ（所有者/名前）",
     graphPath: "main上のグラフYAMLのパス",
     ownerType: "Appの所有者",
@@ -219,11 +394,25 @@ const messages = {
     historyCaps: "変更履歴",
     historyUnavailable: "GitHubを接続すると正本ファイルの変更履歴を表示できます。",
     historyEmpty: "このファイルの変更履歴はありません。",
-    relatedNodes: "この工程に関係するノード",
-    relatedHelp: "再利用できるノードを工程に紐付けます。変更は同じYAMLの提案に含まれます。",
+    relatedNodes: "この工程に関係するもの",
+    relatedHelp: "知識グラフからサービス・データ・文書などを選んで追加します。MCPプラグインを追加すると、そのツールをエージェントが使えるようになります。",
     viewNode: "ノードを開く",
-    linkFromStep: "＋ノードを紐付け",
-    noLinkedNodes: "関連ノードはまだありません。",
+    linkFromStep: "＋関連するものを追加",
+    noLinkedNodes: "まだ追加されていません。MCPプラグイン・サービス・データ・参考資料を追加できます。",
+    relatedMcp: "MCPプラグイン",
+    relatedReference: "参考資料",
+    relatedData: "データ",
+    relatedService: "サービス",
+    relatedItem: "関連項目",
+    relationSource: "関連付け元の工程",
+    relationTarget: "追加するもの",
+    relationMeaning: "この工程との関係",
+    relationUses: "この工程で使う",
+    relationDocuments: "この工程の参考資料",
+    relationNote: "この工程での使い方・読む情報（任意）",
+    createAndLinkNode: "＋新しいものを作成して紐付け",
+    createRelatedItem: "関連するものを新規作成",
+    createRelatedItemHelp: "サービス・データ・文書などを登録します。保存すると、この工程に自動で紐付きます。",
     workerDemoPreview: "WorkersのデモではYAML差分を確認できます。GitHubへのPR作成はDocker版で利用できます。",
   },
 };
@@ -308,6 +497,42 @@ async function openFeedback() {
     }
   } catch (error) { $("feedback-status").textContent = error.message; }
 }
+async function openReviewablePrs() {
+  const body = $("review-prs-list");
+  body.replaceChildren();
+  $("review-prs-status").textContent = "…";
+  $("review-prs-dialog").showModal();
+  try {
+    const response = await fetch("/api/reviewable-prs", {
+      cache: "no-store",
+      headers: editorToken ? { "X-Editor-Token": editorToken } : {},
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || t("reviewPrsError"));
+    const pulls = result.pull_requests || [];
+    $("review-prs-status").textContent = pulls.length ? "" : t("reviewPrsEmpty");
+    for (const pull of pulls) {
+      const row = item("article", "review-pr-row");
+      const select = item("button", "secondary", `#${pull.number} · ${pull.title}`);
+      select.type = "button";
+      select.addEventListener("click", async () => {
+        const url = new URL(location.href);
+        url.searchParams.set("pr", String(pull.number));
+        history.replaceState(null, "", url.pathname + url.search + url.hash);
+        $("review-prs-dialog").close();
+        await refreshPrStatus();
+        await openFeedback();
+      });
+      const detail = `${pull.author} · ${pull.head_repository || "fork"}${pull.draft ? ` · ${t("draftPr")}` : ""} · ${pull.updated_at || ""}`;
+      const link = item("a", "review-pr-link", "GitHub ↗");
+      link.href = pull.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      row.append(select, item("small", "", detail), link);
+      body.append(row);
+    }
+  } catch (error) { $("review-prs-status").textContent = error.message; }
+}
 async function openSuggestion(number, commentId) {
   pendingSuggestion = null;
   $("suggestion-status").textContent = "…";
@@ -323,6 +548,7 @@ async function openSuggestion(number, commentId) {
   } catch (error) { $("suggestion-status").textContent = error.message; }
 }
 $("feedback-open").addEventListener("click", openFeedback);
+$("review-prs-open").addEventListener("click", openReviewablePrs);
 $("suggestion-apply").addEventListener("click", async () => {
   if (!pendingSuggestion) return;
   $("suggestion-apply").disabled = true;
@@ -388,13 +614,16 @@ function appendField(
   input.name = key;
   if (options)
     for (const option of options) {
-      const row = item("option", "", option);
-      row.value = option;
+      const optionValue = typeof option === "string" ? option : option.value;
+      const optionLabel = typeof option === "string" ? option : option.label;
+      const row = item("option", "", optionLabel);
+      row.value = optionValue;
       input.append(row);
     }
   input.value = value ?? "";
   wrapper.append(input);
   parent.append(wrapper);
+  return input;
 }
 function view() {
   const result = structuredClone(state.graph);
@@ -406,17 +635,39 @@ function view() {
     if (change.kind === "node") {
       if (change.action === "remove") {
         delete result.nodes[change.id];
+        result.triples = result.triples.filter(edge => edge.s !== change.id && edge.o !== change.id);
         continue;
       }
-      result.nodes[change.id] = {
+      const previousType = result.nodes[change.id]?.type;
+      const node = {
         ...(result.nodes[change.id] || {}),
         type: change.type,
         label: change.label,
         description: change.description,
       };
+      if (change.type === "playbook") {
+        node.path = change.path;
+        node.priority = change.priority;
+        if (change.scope === "global") node.scope = "global";
+        else delete node.scope;
+      } else if (change.type === "skill") {
+        node.path = change.path;
+        node.priority = change.priority ?? 0;
+        delete node.scope;
+      } else if (change.type === "mcp_server") {
+        delete node.tools;
+        delete node.path;
+        delete node.priority;
+        delete node.scope;
+      } else if (["playbook", "skill"].includes(previousType)) {
+        delete node.path;
+        delete node.priority;
+        delete node.scope;
+      }
+      result.nodes[change.id] = node;
     } else if (change.kind === "edge") {
       if (change.action === "add")
-        result.triples.push({ s: change.s, p: change.p, o: change.o });
+        result.triples.push({ s: change.s, p: change.p, o: change.o, ...(change.note ? { note: change.note } : {}) });
       else
         result.triples = result.triples.filter(
           (edge) =>
@@ -433,6 +684,11 @@ function view() {
         summary: change.summary,
         steps: result.workflows[change.id]?.steps || [],
       };
+      if (Array.isArray(change.playbooks)) {
+        result.triples = result.triples.filter(edge => !(edge.s === change.id && edge.p === "HAS_PLAYBOOK"));
+        for (const playbookId of change.playbooks)
+          result.triples.push({ s: change.id, p: "HAS_PLAYBOOK", o: playbookId });
+      }
     } else if (change.kind === "step") {
       const steps = result.workflows[change.workflow]?.steps;
       if (!steps) continue;
@@ -450,18 +706,12 @@ function view() {
           id: change.id,
           label: change.label,
           description: change.description,
-          next: change.next,
+          ...(Array.isArray(change.next) ? { next: change.next } : {}),
           ...(change.agent ? { agent: change.agent } : {}),
         };
         if (change.agent && !Object.keys(change.agent).length) delete next.agent;
         if (index < 0) {
-          const after = steps.find((step) => step.id === change.after);
-          if (after) {
-            next.next = change.next.length
-              ? change.next
-              : [...(after.next || [])];
-            after.next = [change.id];
-          }
+          if (!Array.isArray(next.next)) next.next = [];
           steps.push(next);
         } else steps[index] = next;
       }
@@ -498,16 +748,17 @@ function loadDraft() {
   $("undo").disabled = $("undo-change").disabled = !draft.length;
   $("redo").disabled = true;
 }
-function addChange(change) {
-  if (draft.length >= 30) {
+function addChanges(changes) {
+  if (draft.length + changes.length > 30) {
     status("A draft can contain at most 30 changes.");
     return false;
   }
-  draft.push(change);
+  draft.push(...changes);
   redoDraft = [];
   saveDraft();
   return true;
 }
+function addChange(change) { return addChanges([change]); }
 function undoChange() {
   if (!draft.length) return;
   redoDraft.push(draft.pop());
@@ -529,6 +780,19 @@ function card(kind, id, label, description, kicker) {
   element.dataset.kind = kind;
   element.append(item("small", "", kicker), item("strong", "", label || id));
   if (description) element.append(item("p", "", description));
+  if (kind === "step") {
+    // Step capabilities are ordinary graph relationships. Keep legacy
+    // agent.executor / agent.tools fields out of the current editor UI.
+  } else if (kind === "node" && graph.nodes[id]?.type === "playbook") {
+    const playbook = graph.nodes[id];
+    element.append(item("span", "card-badge", playbook.scope === "global"
+      ? `Global Playbook · priority ${playbook.priority ?? 0}`
+      : `Markdown Playbook · priority ${playbook.priority ?? 0}`));
+  } else if (kind === "node" && graph.nodes[id]?.type === "skill") {
+    element.append(item("span", "card-badge", "Required SKILL.md"));
+  } else if (kind === "node" && isMcpServer(graph.nodes[id])) {
+    element.append(item("span", "card-badge", t("allMcpTools")));
+  }
   for (const direction of ["in", "out"]) {
     const handle = item("span", `connector ${direction}`);
     handle.dataset.id = id;
@@ -603,21 +867,41 @@ function drawConnections(row, connections) {
     if (!from || !to) continue;
     const path = document.createElementNS(svg.namespaceURI, "path");
     const endX = edge.kind === "step" ? to.x - 13 : to.x;
-    const bend = Math.max(45, Math.abs(endX - from.x) / 2);
-    path.setAttribute(
-      "d",
-      `M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${endX - bend} ${to.y}, ${endX} ${to.y}`,
-    );
-    path.setAttribute("class", "connection-path");
-    if (edge.kind === "step")
+    const bend = Math.max(32, Math.min(110, (endX - from.x) * 0.42));
+    const route = `M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${endX - bend} ${to.y}, ${endX} ${to.y}`;
+    path.setAttribute("d", route);
+    path.setAttribute("class", edge.kind === "step" ? "connection-path step-connection" : "connection-path");
+    if (edge.kind === "step") {
       path.setAttribute("marker-end", "url(#workflow-arrowhead)");
+      path.setAttribute("tabindex", "0");
+      path.setAttribute("role", "button");
+      path.setAttribute("aria-label", t("confirmDisconnectStep"));
+      const disconnect = () => {
+        if (!window.confirm(t("confirmDisconnectStep"))) return;
+        const step = graph.workflows[selected]?.steps.find((value) => value.id === edge.s);
+        if (!step) return;
+        addChange({
+          kind: "step", action: "update", workflow: selected, id: step.id,
+          label: step.label, description: step.description || "",
+          next: (step.next || []).filter((nextId) => nextId !== edge.o),
+        });
+      };
+      path.addEventListener("click", disconnect);
+      path.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          disconnect();
+        }
+      });
+    }
     svg.append(path);
+    if (edge.kind === "step") continue;
     const label = document.createElementNS(svg.namespaceURI, "g");
     label.setAttribute("class", "connection-label");
     const text = document.createElementNS(svg.namespaceURI, "text");
     text.setAttribute("x", (from.x + to.x) / 2);
     text.setAttribute("y", (from.y + to.y) / 2 - 9);
-    text.textContent = edge.p;
+    text.textContent = relationLabel(edge.p, language, graph.ontology);
     label.append(text);
     labels.append(label);
     const bounds = text.getBBox();
@@ -629,28 +913,13 @@ function drawConnections(row, connections) {
     background.setAttribute("rx", 5);
     label.prepend(background);
     label.addEventListener("click", () => {
-      if (edge.kind === "step") {
-        const step = graph.workflows[selected]?.steps.find(
-          (value) => value.id === edge.s,
-        );
-        if (!step) return;
-        addChange({
-          kind: "step",
-          action: "update",
-          workflow: selected,
-          id: step.id,
-          label: step.label,
-          description: step.description || "",
-          next: (step.next || []).filter((id) => id !== edge.o),
-        });
-      } else
-        addChange({
-          kind: "edge",
-          action: "remove",
-          s: edge.s,
-          p: edge.p,
-          o: edge.o,
-        });
+      addChange({
+        kind: "edge",
+        action: "remove",
+        s: edge.s,
+        p: edge.p,
+        o: edge.o,
+      });
     });
   }
 }
@@ -718,12 +987,22 @@ function render() {
   if (!state) return;
   graph = view();
   const workflows = Object.entries(graph.workflows || {});
-  const nodes = Object.entries(graph.nodes || {});
+  const allNodes = Object.entries(graph.nodes || {});
+  const nodes = allNodes.filter(([, node]) => !["playbook", "skill", "mcp_server"].includes(node.type));
+  const playbooks = allNodes.filter(([, node]) => ["playbook", "skill"].includes(node.type));
+  const mcpPlugins = allNodes.filter(([, node]) => node.type === "mcp_server");
   $("workflow-count").textContent = workflows.length;
   $("node-count").textContent = nodes.length;
+  $("playbook-count").textContent = playbooks.length;
+  $("mcp-count").textContent = mcpPlugins.length;
   $("section-workflows").classList.toggle("active", section === "workflows");
   $("section-nodes").classList.toggle("active", section === "nodes");
-  const choices = section === "workflows" ? workflows : nodes;
+  $("section-playbooks").classList.toggle("active", section === "playbooks");
+  $("section-mcp").classList.toggle("active", section === "mcp");
+  $("new-workflow").hidden = section !== "workflows";
+  $("add").hidden = section === "playbooks";
+  $("add").textContent = section === "mcp" ? t("addMcpServer") : t("add");
+  const choices = section === "workflows" ? workflows : section === "playbooks" ? playbooks : section === "mcp" ? mcpPlugins : nodes;
   const query = $("search").value.toLowerCase().trim();
   const visible = choices.filter(([id, value]) =>
     (id + " " + (value.label || "") + " " + (value.description || ""))
@@ -747,21 +1026,74 @@ function render() {
     });
     list.append(button);
   }
-  $("crumb").textContent =
-    section === "workflows" ? t("workflows") : t("nodesRelations");
-  $("map-title").textContent =
-    section === "workflows" ? t("processMap") : t("relationMap");
-  const current =
-    section === "workflows" ? graph.workflows[selected] : graph.nodes[selected];
+  $("crumb").textContent = section === "workflows" ? t("workflows") : section === "playbooks" ? t("playbooks") : section === "mcp" ? t("mcpPlugins") : t("nodesRelations");
+  $("map-title").textContent = section === "workflows" ? t("processMap") : section === "playbooks" ? t("playbookSectionTitle") : section === "mcp" ? t("mcpPlugins") : t("relationMap");
+  const current = section === "workflows" ? graph.workflows[selected] : graph.nodes[selected];
   $("title").textContent = current?.label || selected || "Nothing selected";
   $("summary").textContent = current?.summary || current?.description || "";
   const canvas = $("canvas");
   canvas.replaceChildren();
   if (!current) {
-    canvas.append(item("p", "empty", "Add a workflow or node to start."));
+    if (section === "playbooks") {
+      canvas.append(item("h3", "", t("playbookSectionTitle")), item("p", "muted", t("playbookSectionHelp")));
+      const create = item("button", "primary", t("addPlaybook"));
+      create.addEventListener("click", () => openEdit("node", "create"));
+      canvas.append(create);
+    } else if (section === "mcp") {
+      canvas.append(item("h3", "", t("mcpPlugins")), item("p", "muted", t("mcpPluginHelp")), item("p", "empty", t("mcpPluginEmpty")));
+    } else canvas.append(item("p", "empty", "Add a workflow or node to start."));
     return;
   }
-  if (section === "workflows") {
+  if (section === "mcp") {
+    const details = item("section", "playbook-detail mcp-plugin-detail");
+    details.append(item("p", "muted", t("mcpPluginHelp")));
+    details.append(item("h3", "", t("mcpPurpose")), item("p", "", current.description || t("mcpPurposeMissing")));
+    const idRow = item("div", "mcp-id-row");
+    idRow.append(item("small", "", `${t("mcpIdLabel")}:`), item("code", "", selected));
+    const copyId = item("button", "secondary", t("copyMcpId"));
+    copyId.type = "button";
+    copyId.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(selected);
+        status(t("copiedMcpId"));
+      } catch {
+        window.prompt(t("mcpIdLabel"), selected);
+      }
+    });
+    idRow.append(copyId);
+    details.append(idRow);
+    details.append(item("p", "muted", t("allMcpTools")));
+    const edit = item("button", "secondary", t("editMcpServer"));
+    edit.type = "button";
+    edit.addEventListener("click", () => openEdit("node", "update", selected, "", "mcp_server"));
+    details.append(edit);
+    canvas.append(details);
+  } else if (section === "playbooks") {
+    const details = item("section", "playbook-detail");
+    details.append(item("p", "muted", t("playbookSectionHelp")));
+    const scope = current.type === "skill"
+      ? t("skillLinkHint")
+      : current.scope === "global" ? t("globalScopeSummary") : t("workflowScopeSummary");
+    const priority = `${t("playbookPriority")} ${current.priority ?? 0}`;
+    details.append(item("p", "playbook-path", `${current.type} · ${scope} · ${priority} · ${current.path || "Markdown path missing"}`));
+    if (current.type === "skill") {
+      const uses = (graph.triples || []).filter(edge => edge.o === selected && edge.p === "USES");
+      const steps = uses.map(edge => graph.nodes[edge.s]?.label || edge.s);
+      details.append(item("p", "muted", steps.length ? `${t("skillUsedBy")}: ${steps.join(", ")}` : t("skillUnlinked")));
+    }
+    const body = [...draft].reverse().find(change => change.kind === "node" && change.type === current.type && change.path === current.path && typeof change.content === "string")?.content
+      ?? state.markdown_files?.[current.path] ?? "";
+    details.append(item("pre", "playbook-markdown-preview", body || t("playbookContentRequired")));
+    const actions = item("div", "resource-actions");
+    const edit = item("button", "secondary", t("editPlaybook"));
+    edit.addEventListener("click", () => openEdit("node", "update", selected, "", current.type));
+    actions.append(edit);
+    const create = item("button", "primary", t("addPlaybook"));
+    create.addEventListener("click", () => openEdit("node", "create"));
+    actions.append(create);
+    details.append(actions);
+    canvas.append(details);
+  } else if (section === "workflows") {
     const row = item("div", "flow workflow-flow");
     const steps = current.steps || [];
     const predecessors = new Map(steps.map((step) => [step.id, []]));
@@ -801,12 +1133,9 @@ function render() {
           item(
             "small",
             "step-relation",
-            `${edge.p} → ${graph.nodes[edge.o].label || edge.o}`,
+            `${relationLabel(edge.p, language, graph.ontology)} → ${graph.nodes[edge.o].label || edge.o}${edge.note ? ` · ${edge.note}` : ""}`,
           ),
         );
-      const connect = item("button", "link-button", t("linkNode"));
-      connect.addEventListener("click", () => openEdit("edge", "add", step.id));
-      wrapper.append(connect);
       const level = depth(step.id);
       if (!columns.has(level)) columns.set(level, item("div", "flow-column"));
       columns.get(level).append(wrapper);
@@ -904,7 +1233,7 @@ function render() {
     canvas.append(addEdge);
   }
 }
-function openEdit(kind, action, id = "", target = "") {
+function openEdit(kind, action, id = "", target = "", preferredType = null) {
   const fields = $("fields");
   fields.replaceChildren();
   $("edit-dialog").classList.toggle("step-editor-dialog", kind === "step" && action === "update");
@@ -916,29 +1245,50 @@ function openEdit(kind, action, id = "", target = "") {
         : kind === "step"
           ? graph.workflows[selected]?.steps.find((step) => step.id === id)
           : null;
-  $("edit-title").textContent =
-    `${action === "create" ? t("addVerb") : t("editVerb")} ${kind}`;
+  $("edit-title").textContent = pendingNodeRelation && kind === "node"
+    ? t("createRelatedItem")
+    : `${action === "create" ? t("addVerb") : t("editVerb")} ${kind}`;
   $("edit-form").dataset.kind = kind;
   $("edit-form").dataset.action = action;
   $("edit-form").dataset.id = id;
   $("delete-item").hidden =
     action === "create" || !["node", "step"].includes(kind);
-  if (kind !== "edge") appendField(fields, t("id"), "id", id);
+  let idField = null;
+  if (kind === "node") {
+    idField = item("input");
+    idField.type = "hidden";
+    idField.name = "id";
+    idField.value = id || `urn:uuid:${crypto.randomUUID()}`;
+    fields.append(idField);
+  } else if (kind !== "edge") {
+    idField = appendField(fields, t("id"), "id", id);
+  }
   if (kind === "workflow") {
     appendField(fields, t("name"), "label", value?.label);
     appendField(fields, t("summary"), "summary", value?.summary, null, true);
-  } else if (kind === "step") {
-    if (action === "create" && value === undefined) {
-      const steps = graph.workflows[selected]?.steps || [];
-      if (steps.length)
-        appendField(
-          fields,
-          t("insertAfter"),
-          "after",
-          steps.at(-1).id,
-          steps.map((step) => step.id),
+    const playbooks = Object.entries(graph.nodes || {}).filter(([, node]) => node.type === "playbook" && node.scope !== "global");
+    if (graph.ontology?.predicates?.HAS_PLAYBOOK) {
+      const section = item("details", "playbook-settings");
+      section.append(item("summary", "", t("workflowPlaybooks")), item("p", "muted", t("workflowPlaybooksHelp")));
+      const selectedPlaybooks = new Set((graph.triples || []).filter(edge => edge.s === id && edge.p === "HAS_PLAYBOOK").map(edge => edge.o));
+      if (!playbooks.length) section.append(item("p", "muted", t("workflowPlaybooksEmpty")));
+      for (const [playbookId, node] of playbooks) {
+        const label = item("label", "playbook-choice");
+        const checkbox = item("input");
+        checkbox.type = "checkbox";
+        checkbox.name = "playbooks";
+        checkbox.value = playbookId;
+        checkbox.checked = selectedPlaybooks.has(playbookId);
+        label.append(
+          checkbox,
+          item("span", "playbook-choice-label", node.label || playbookId),
+          item("span", "playbook-choice-priority", `${t("priorityShort")} ${node.priority ?? 0}`),
         );
+        section.append(label);
+      }
+      fields.append(section);
     }
+  } else if (kind === "step") {
     appendField(fields, t("name"), "label", value?.label);
     appendField(
       fields,
@@ -947,26 +1297,6 @@ function openEdit(kind, action, id = "", target = "") {
       value?.description,
       null,
       true,
-    );
-    appendField(fields, t("nextSteps"), "next", (value?.next || []).join(", "));
-    const actionSettings = item("details", "action-contract");
-    actionSettings.append(item("summary", "", t("actionSettings")),
-      item("p", "muted", t("actionHelp")));
-    appendField(actionSettings, t("effectsJson"), "affects",
-      JSON.stringify(value?.agent?.affects || [], null, 2), null, true);
-    appendField(actionSettings, t("executorServer"), "executor_server",
-      value?.agent?.executor?.server || "");
-    appendField(actionSettings, t("executorTool"), "executor_tool",
-      value?.agent?.executor?.tool || "");
-    appendField(actionSettings, t("parameterMapJson"), "parameter_map",
-      JSON.stringify(value?.agent?.executor?.parameter_map || {}, null, 2), null, true);
-    fields.append(actionSettings);
-    fields.append(
-      item(
-        "p",
-        "muted",
-        "Step connections are checked against the canonical workflow before a PR is created.",
-      ),
     );
     if (action === "update") {
       const related = item("section", "step-related");
@@ -976,17 +1306,34 @@ function openEdit(kind, action, id = "", target = "") {
       for (const edge of linked) {
         const row = item("div", "related-row");
         const detail = item("div");
-        detail.append(item("strong", "", graph.nodes[edge.o].label || edge.o), item("small", "", `${edge.p} · ${edge.o}`));
+        const relatedNode = graph.nodes[edge.o];
+        const kindLabel = isMcpServer(relatedNode)
+          ? t("relatedMcp")
+          : ["playbook", "skill"].includes(relatedNode.type)
+            ? relatedNode.type === "skill" ? "Skill" : "Playbook"
+            : ["document", "reference"].includes(relatedNode.type)
+              ? t("relatedReference")
+              : ["table", "dataset", "data_source"].includes(relatedNode.type)
+                ? t("relatedData")
+                : relatedNode.type === "service" ? t("relatedService") : t("relatedItem");
+        detail.append(item("strong", "", relatedNode.label || edge.o), item("small", "", kindLabel));
+        if (["playbook", "skill"].includes(relatedNode.type)) {
+          row.append(detail, item("span", "related-priority", `${t("priorityShort")} ${relatedNode.priority ?? 0}`));
+        } else {
+          row.append(detail);
+        }
         const open = item("button", "secondary", t("viewNode"));
         open.type = "button";
         open.addEventListener("click", () => {
           $("edit-dialog").close();
-          section = "nodes";
+          const type = graph.nodes[edge.o]?.type;
+          section = ["playbook", "skill"].includes(type) ? "playbooks" : type === "mcp_server" ? "mcp" : "nodes";
           selected = edge.o;
           render();
-          openEdit("node", "update", edge.o);
+          if (["playbooks", "mcp"].includes(section)) openEdit("node", "update", edge.o, "", graph.nodes[edge.o].type);
+          else openEdit("node", "update", edge.o);
         });
-        row.append(detail, open);
+        row.append(open);
         related.append(row);
       }
       const link = item("button", "secondary", t("linkFromStep"));
@@ -996,11 +1343,29 @@ function openEdit(kind, action, id = "", target = "") {
         openEdit("edge", "add", id);
       });
       related.append(link);
+
       fields.append(related);
     }
   } else if (kind === "node") {
-    appendField(fields, t("type"), "type", value?.type || "concept");
-    appendField(fields, t("name"), "label", value?.label);
+    if (pendingNodeRelation) {
+      fields.append(item("p", "muted", t("createRelatedItemHelp")));
+      appendField(fields, t("relationMeaning"), "related_predicate", pendingNodeRelation.predicate,
+        relationChoices(graph, language));
+      appendField(fields, t("relationNote"), "related_note", pendingNodeRelation.note, null, true);
+    }
+    const resourceChoices = !value && !preferredType && section === "playbooks"
+      ? [{ value: "playbook", label: "Playbook" }, { value: "skill", label: "Skill" }]
+      : null;
+    const relationType = pendingNodeRelation
+      ? suggestedNodeType(pendingNodeRelation.predicate)
+      : null;
+    const initialNodeType = value?.type || preferredType || (resourceChoices ? "playbook" : relationType || "concept");
+    const typeOptions = resourceChoices || nodeTypeChoices(graph).map((type) => ({
+      value: type,
+      label: NODE_TYPE_LABELS[type] ? t(NODE_TYPE_LABELS[type]) : type,
+    }));
+    const typeField = appendField(fields, t("type"), "type", initialNodeType, typeOptions);
+    const nameField = appendField(fields, t("displayName"), "label", value?.label);
     appendField(
       fields,
       t("description"),
@@ -1009,25 +1374,138 @@ function openEdit(kind, action, id = "", target = "") {
       null,
       true,
     );
+    const mcpServerSettings = item("p", "muted mcp-server-help", t("mcpServerHelp"));
+    mcpServerSettings.hidden = (value?.type || preferredType) !== "mcp_server";
+    typeField.addEventListener("input", () => {
+      mcpServerSettings.hidden = typeField.value.trim() !== "mcp_server";
+    });
+    fields.append(mcpServerSettings);
+    const initialType = value?.type || preferredType || typeField.value.trim() || "concept";
+    const playbook = item("section", "playbook-settings");
+    playbook.open = value?.type === "playbook" || preferredType === "playbook";
+    const resourceHelp = item("p", "muted", initialType === "skill" ? t("skillHelp") : t("playbookHelp"));
+    playbook.append(
+      item("h3", "", t("resourceSettings")),
+      resourceHelp,
+    );
+    const defaultPath = initialType === "skill" ? "playbooks/skill/new-skill/SKILL.md" : "playbooks/agents/new-playbook.md";
+    const pathParts = (value?.path || defaultPath).split("/");
+    const filename = pathParts.pop();
+    const folder = appendField(playbook, t("playbookFolder"), "folder", `${pathParts.join("/")}/`);
+    const initialFolder = `${pathParts.join("/")}/`;
+    let folderEdited = false;
+    folder.addEventListener("input", () => { folderEdited = true; });
+    const folderList = item("datalist");
+    folderList.id = "playbook-folders";
+    for (const option of ["playbooks/", "playbooks/skill/", "playbooks/template/"]) {
+      const row = item("option");
+      row.value = option;
+      folderList.append(row);
+    }
+    folder.setAttribute("list", folderList.id);
+    folder.placeholder = "playbooks/skill/";
+    playbook.append(folderList);
+    const filenameField = appendField(playbook, t("playbookFilename"), "filename", filename);
+    filenameField.placeholder = initialType === "skill" ? "SKILL.md" : "my-guidance.md";
+    const pathField = appendField(playbook, t("playbookPath"), "path", value?.path || "");
+    pathField.readOnly = true;
+    const updatePath = () => {
+      const folderValue = folder.value.trim().replace(/^\/+/, "");
+      const filenameValue = filenameField.value.trim().replace(/^\/+/, "");
+      pathField.value = `${folderValue.replace(/\/*$/, "/")}${filenameValue}`;
+    };
+    folder.addEventListener("input", updatePath);
+    filenameField.addEventListener("input", updatePath);
+    filenameField.addEventListener("input", () => { filenameField.dataset.userEdited = "true"; });
+    nameField.addEventListener("input", () => {
+      if (filenameField.dataset.userEdited === "true" || typeField.value === "skill") return;
+      const slug = nameField.value.normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^A-Za-z0-9_.-]+/g, "-")
+        .replace(/^[^A-Za-z]+/, "")
+        .replace(/[-_.]+$/, "");
+      filenameField.value = `${slug || "guidance"}.md`;
+      updatePath();
+    });
+    appendField(playbook, t("playbookBody"), "content", state.markdown_files?.[value?.path] || "", null, true);
+    playbook.lastElementChild.querySelector("textarea").rows = 12;
+    playbook.append(item("p", "muted", t("playbookBodyHelp")));
+    const scopeSettings = item("div", "playbook-scope-settings");
+    appendField(scopeSettings, t("playbookScope"), "scope", value?.scope === "global" ? "global" : "workflow",
+      [{ value: "workflow", label: t("playbookWorkflowScope") }, { value: "global", label: t("playbookGlobalScope") }]);
+    const priorityField = appendField(playbook, t("playbookPriority"), "priority", value?.priority ?? 0);
+    priorityField.type = "number";
+    priorityField.min = "0";
+    priorityField.max = "100";
+    priorityField.step = "1";
+    playbook.append(scopeSettings);
+    const skillPriorityHelp = item("p", "muted", t("skillPriorityHelp"));
+    playbook.append(skillPriorityHelp);
+    const updateResourceType = () => {
+      const resourceType = typeField.value.trim();
+      const isResource = ["playbook", "skill"].includes(resourceType);
+      playbook.hidden = !isResource;
+      scopeSettings.hidden = resourceType !== "playbook";
+      skillPriorityHelp.hidden = resourceType !== "skill";
+      resourceHelp.textContent = t(resourceType === "skill" ? "skillHelp" : "playbookHelp");
+      filenameField.readOnly = resourceType === "skill";
+      if (resourceType === "skill") {
+        if (!value && !folderEdited && folder.value === initialFolder) folder.value = "playbooks/skill/new-skill/";
+        folder.value = folder.value.replace(/\/*$/, "/");
+        filenameField.value = "SKILL.md";
+      } else if (filenameField.value === "SKILL.md") {
+        if (!value && !folderEdited && folder.value === "playbooks/skill/new-skill/") folder.value = "playbooks/agents/";
+        filenameField.value = "guidance.md";
+      }
+      updatePath();
+    };
+    typeField.addEventListener("input", updateResourceType);
+    if (preferredType) {
+      typeField.value = preferredType;
+      typeField.closest("label").hidden = true;
+      updateResourceType();
+    }
+    updateResourceType();
+    fields.append(playbook);
   } else {
-    appendField(fields, t("fromNode"), "s", id);
-    const relationTypes = Object.keys(graph.ontology?.predicates || {}).filter(
-      (predicate) => !["HAS_STEP", "NEXT_STEP"].includes(predicate),
-    );
+    const sourceStep = graph.workflows[selected]?.steps?.find((step) => step.id === id);
+    const sourceLabel = sourceStep?.label || id;
+    fields.append(item("p", "muted", `${t("relationSource")}: ${sourceLabel}`));
+    if (sourceStep) {
+      const source = item("input");
+      source.type = "hidden";
+      source.name = "s";
+      source.value = id;
+      fields.append(source);
+    } else appendField(fields, t("fromNode"), "s", id);
+    const relationOptions = relationChoices(graph, language);
     appendField(
       fields,
-      t("relationship"),
+      sourceStep ? t("relationMeaning") : t("relationship"),
       "p",
-      relationTypes[0],
-      relationTypes,
+      relationOptions.some((choice) => choice.value === "USES") ? "USES" : relationOptions[0]?.value,
+      relationOptions,
     );
-    appendField(
-      fields,
-      t("toNode"),
-      "o",
-      target,
-      Object.keys(graph.nodes || {}),
-    );
+    const targets = Object.entries(graph.nodes || {})
+      .filter(([nodeId, node]) => nodeId !== id && !["agent_workflow", "process_step"].includes(node.type))
+      .map(([nodeId, node]) => ({ value: nodeId, label: `${node.label || nodeId} (${node.type || "node"})` }));
+    appendField(fields, sourceStep ? t("relationTarget") : t("toNode"), "o", target, targets);
+    if (sourceStep) {
+      appendField(fields, t("relationNote"), "note", "", null, true);
+      const createNode = item("button", "secondary", t("createAndLinkNode"));
+      createNode.type = "button";
+      createNode.addEventListener("click", () => {
+        pendingNodeRelation = {
+          source: id,
+          predicate: fields.querySelector('[name="p"]').value,
+          note: fields.querySelector('[name="note"]')?.value || "",
+          workflow: selected,
+        };
+        $("edit-dialog").close();
+        openEdit("node", "create");
+      });
+      fields.append(createNode);
+    }
   }
   $("edit-dialog").showModal();
 }
@@ -1064,35 +1542,52 @@ $("edit-form").addEventListener("submit", (event) => {
   const values = Object.fromEntries(new FormData(form));
   const kind = form.dataset.kind;
   const change = { kind, action: form.dataset.action, ...values };
-  if (kind === "step") {
-    change.workflow = selected;
-    change.next = values.next
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean);
-    try {
-      const previous = graph.workflows[selected]?.steps.find((step) => step.id === change.id)?.agent || {};
-      const agent = structuredClone(previous);
-      const affects = JSON.parse(values.affects || "[]");
-      const parameterMap = JSON.parse(values.parameter_map || "{}");
-      if (!Array.isArray(affects) || !parameterMap || Array.isArray(parameterMap)
-          || typeof parameterMap !== "object") throw Error();
-      if (affects.length) agent.affects = affects;
-      else delete agent.affects;
-      if (values.executor_server || values.executor_tool) agent.executor = {
-        kind: "mcp", server: values.executor_server, tool: values.executor_tool,
-        parameter_map: parameterMap,
-      };
-      else delete agent.executor;
-      change.agent = agent;
-    } catch {
-      status(t("invalidActionJson"));
+  if (kind === "workflow" && graph.ontology?.predicates?.HAS_PLAYBOOK) {
+    change.playbooks = [...form.querySelectorAll('input[name="playbooks"]:checked')].map(input => input.value);
+  }
+  if (kind === "node" && ["playbook", "skill"].includes(values.type)) {
+    const priority = Number(values.priority);
+    const path = values.path.trim();
+    if (!values.content.trim()) {
+      status(t("playbookContentRequired"));
       return;
     }
+    if (!/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_./-]+\.md$/.test(path) ||
+        (!Number.isInteger(priority) || priority < 0 || priority > 100) ||
+        !/^[A-Za-z0-9_.-]+\.md$/.test(values.filename.trim()) ||
+        (values.type === "skill" && values.filename.trim() !== "SKILL.md") ||
+        !/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_./-]+\/$/.test(values.folder.trim())) {
+      status(t("invalidPlaybook"));
+      return;
+    }
+    change.path = path;
+    change.priority = priority;
+    if (values.type === "playbook") {
+      change.scope = values.scope;
+    }
+    change.content = values.content;
+    delete change.folder;
+    delete change.filename;
   }
-  if (!addChange(change)) return;
+  if (kind === "edge" && values.note?.trim()) change.note = values.note.trim();
+  if (kind === "step") {
+    change.workflow = selected;
+  }
+  const linkedNewNodeToStep = kind === "node" && form.dataset.action === "create" && Boolean(pendingNodeRelation);
+  if (linkedNewNodeToStep) {
+    const relation = {
+      source: pendingNodeRelation.source,
+      predicate: values.related_predicate || pendingNodeRelation.predicate,
+      note: values.related_note || pendingNodeRelation.note,
+      workflow: pendingNodeRelation.workflow,
+    };
+    if (!addChanges(createRelatedNodeOperations(change, relation))) return;
+    pendingNodeRelation = null;
+    section = "workflows";
+    selected = relation.workflow;
+  } else if (!addChange(change)) return;
   $("edit-dialog").close();
-  if (kind === "workflow" || kind === "node") selected = change.id;
+  if (kind === "workflow" || (kind === "node" && !linkedNewNodeToStep)) selected = change.id;
   render();
   status(t("saved"));
 });
@@ -1125,6 +1620,7 @@ async function load() {
     if (!response.ok)
       throw new Error(`Graph could not be loaded (${response.status})`);
     state = await response.json();
+    $("review-prs-open").hidden = !state.publishing;
     $("source-badge").textContent =
       `${state.file} · ${state.publishing ? t("githubBadge") : t("sourceBadge")}`;
     draft = [];
@@ -1253,7 +1749,7 @@ window.addEventListener("keydown", (event) => {
     redoChange();
   }
 });
-for (const name of ["workflows", "nodes"])
+for (const name of ["workflows", "nodes", "playbooks", "mcp"])
   $("section-" + name).addEventListener("click", () => {
     section = name;
     selected = null;
@@ -1262,6 +1758,8 @@ for (const name of ["workflows", "nodes"])
 $("search").addEventListener("input", render);
 $("add").addEventListener("click", () => {
   if (section === "nodes") openEdit("node", "create");
+  else if (section === "playbooks") openEdit("node", "create", "", "", "playbook");
+  else if (section === "mcp") openEdit("node", "create", "", "", "mcp_server");
   else if (selected) openEdit("step", "create");
   else openEdit("workflow", "create");
 });
@@ -1346,7 +1844,10 @@ $("language").addEventListener("click", () => {
   translatePage();
 });
 for (const button of document.querySelectorAll("[data-close]"))
-  button.addEventListener("click", () => $(button.dataset.close).close());
+  button.addEventListener("click", () => {
+    if (button.dataset.close === "edit-dialog" && pendingNodeRelation) pendingNodeRelation = null;
+    $(button.dataset.close).close();
+  });
 translatePage();
 load();
 setupStatus();

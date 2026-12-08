@@ -230,7 +230,8 @@ def build_server(
         query: Optional[str] = None, target_id: Optional[str] = None,
         reason: Optional[str] = None, skill_id: Optional[str] = None,
         inputs: Optional[dict] = None, playbook_id: Optional[str] = None,
-        task_id: Optional[str] = None,
+        task_id: Optional[str] = None, mcp_server: Optional[str] = None,
+        mcp_tool: Optional[str] = None,
     ) -> dict:
         """Run the serialized graph and ledger operation in a worker thread."""
         if is_remote(db.path):
@@ -238,7 +239,7 @@ def build_server(
         return workflow_service.handle(
             action, _identity(actor_claim) or "", workflow_id, run_id,
             step_id, artifacts, evidence, query, target_id, reason, skill_id, inputs,
-            playbook_id, task_id,
+            playbook_id, task_id, mcp_server, mcp_tool,
         )
 
     @server.tool()
@@ -250,13 +251,14 @@ def build_server(
         query: Optional[str] = None, target_id: Optional[str] = None,
         reason: Optional[str] = None, skill_id: Optional[str] = None,
         inputs: Optional[dict] = None, playbook_id: Optional[str] = None,
-        task_id: Optional[str] = None,
+        task_id: Optional[str] = None, mcp_server: Optional[str] = None,
+        mcp_tool: Optional[str] = None,
     ) -> dict:
         """Guide an agent through a declared workflow with optional trusted dispatch.
 
         Actions: prepare_task(query); list; select(query, task_id); recommend(query, task_id);
         start(workflow_id, task_id); next(run_id);
-        execute_step(run_id, step_id, inputs) through a trusted configured executor;
+        execute_step(run_id, step_id, mcp_server, mcp_tool, inputs) through a trusted configured executor;
         complete(run_id, step_id, artifacts, evidence);
         choose(run_id, step_id, target_id, reason); skip(run_id, step_id, reason);
         read_skill(run_id, step_id, skill_id); read_playbook(run_id, playbook_id);
@@ -271,7 +273,7 @@ def build_server(
         return await asyncio.to_thread(
             _agent_workflow_sync, action, workflow_id, run_id, step_id,
             artifacts, evidence, query, target_id, reason, skill_id, inputs,
-            playbook_id, task_id,
+            playbook_id, task_id, mcp_server, mcp_tool,
         )
 
     @server.tool()

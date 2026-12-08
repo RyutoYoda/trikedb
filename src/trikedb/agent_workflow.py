@@ -54,6 +54,34 @@ def _definition(db, workflow_id: str) -> dict:
     for membership in sorted(members, key=lambda t: (t.attrs.get("order", 0), t.o)):
         meta = db.node(membership.o)
         spec = validate_agent_spec(meta.get("agent", {}), f"node {membership.o}")
+        executors = [spec["executor"]] if spec.get("executor") else []
+        for executor in executors:
+            if db.node(executor["server"]).get("type") != "mcp_server":
+                continue
+            server = db.node(executor["server"])
+            # Older graphs may still carry a hand-maintained tool catalog.
+            # New linked-server definitions get their live tool list from the
+            # trusted MCP host, so a missing catalog is deliberately allowed.
+            if "tools" in server:
+                declared_tools = server.get("tools")
+                matches = [
+                    tool for tool in declared_tools
+                    if isinstance(tool, dict) and tool.get("name") == executor["tool"]
+                ] if isinstance(declared_tools, list) else []
+                if len(matches) != 1:
+                    raise ValueError(
+                        f"step {membership.o!r}: MCP tool {executor['tool']!r} "
+                        f"is not registered on server node {executor['server']!r}"
+                    )
+                if "parameter_map" in executor:
+                    parameters = matches[0].get("parameters", [])
+                    if (not isinstance(parameters, list)
+                        or any(not isinstance(name, str) or not name for name in parameters)
+                        or len(set(parameters)) != len(parameters)
+                        or set(parameters) != set(executor["parameter_map"])):
+                        raise ValueError(
+                            f"step {membership.o!r}: MCP tool inputs must match the declared parameter mapping"
+                        )
         for effect in spec.get("affects", []):
             if effect["concept"] not in node_ids:
                 raise ValueError(f"step {membership.o!r}: unknown affects concept {effect['concept']!r}")
@@ -64,11 +92,15 @@ def _definition(db, workflow_id: str) -> dict:
                 continue
             if (bool(source.get("url")) == bool(source.get("path"))):
                 raise ValueError(f"skill {edge.o!r}: declare exactly one url or path")
+            priority = source.get("priority", 0)
+            if type(priority) is not int or not 0 <= priority <= 100:
+                raise ValueError(f"skill {edge.o!r}: priority must be an integer from 0 to 100")
             if source.get("url"):
                 _github_skill_source(source["url"])
             else:
                 _local_skill_path(source["path"], db.path)
             skills.append({"id": edge.o, "label": source.get("label", edge.o),
+                           "priority": priority,
                            **({"url": source["url"]} if source.get("url") else
                               {"path": source["path"]})})
         step = {
@@ -81,13 +113,22 @@ def _definition(db, workflow_id: str) -> dict:
             "agent": spec,
         }
         if skills:
-            step["skills"] = sorted(skills, key=lambda item: item["id"])
+            step["skills"] = sorted(skills, key=lambda item: (-item["priority"], item["id"]))
         if meta.get("next_mode") == "choose_one":
             if len(outgoing[membership.o]) < 2:
                 raise ValueError(f"step {membership.o!r}: choose_one needs two successors")
             step["next_mode"] = "choose_one"
         elif meta.get("next_mode") is not None:
             raise ValueError(f"step {membership.o!r}: invalid next_mode")
+        mcp_servers = []
+        for edge in db.triples(s=membership.o, p="USES"):
+            server = db.node(edge.o)
+            if server.get("type") != "mcp_server":
+                continue
+            mcp_servers.append({"id": edge.o, "label": server.get("label", edge.o),
+                                "description": server.get("description", "")})
+        if mcp_servers:
+            step["mcp_servers"] = sorted(mcp_servers, key=lambda item: item["id"])
         steps.append(step)
     meta = db.node(workflow_id)
     plan = {"id": workflow_id, "label": meta.get("label", workflow_id),
@@ -782,7 +823,9 @@ class RunStore:
             return run
 
     def reserve_execution(self, run_id: str, owner: str, step_id: str,
-                          inputs: dict, current_fingerprint: str) -> tuple[dict, dict]:
+                          inputs: dict, current_fingerprint: str,
+                          server: str | None = None, tool: str | None = None
+                          ) -> tuple[dict, dict, str | None]:
         """Durably reserve one side effect before calling an external tool.
 
         An interrupted call remains uncertain and cannot be retried blindly.
@@ -794,35 +837,72 @@ class RunStore:
             step = next((s for s in _ready_steps(run) if s["id"] == step_id), None)
             if step is None:
                 raise ValueError("step is not ready")
-            executor = step["agent"].get("executor")
-            if executor is None:
-                raise ValueError("step has no declared executor")
+            legacy_executor = step["agent"].get("executor")
+            execution_key = None
+            if server is not None or tool is not None:
+                if not server or not tool:
+                    raise ValueError("mcp_server and mcp_tool must be supplied together")
+                server_binding = next((item for item in step.get("mcp_servers", [])
+                                       if item["id"] == server), None)
+                if server_binding is None:
+                    raise ValueError("MCP server is not linked to this workflow step")
+                if (not isinstance(tool, str) or not tool.strip() or len(tool) > 200
+                    or any(ord(char) < 32 for char in tool)):
+                    raise ValueError("mcp_tool must be a non-empty tool name")
+                if not isinstance(inputs, dict):
+                    raise ValueError("inputs must be an object containing the selected tool's arguments")
+                executor = {"server": server, "tool": tool}
+                arguments = inputs
+                execution_key = f"{server}::{tool}"
+            elif legacy_executor is not None:
+                executor = legacy_executor
+                if server is not None and server != executor["server"]:
+                    raise ValueError("server does not match the step's declared MCP binding")
+                if tool is not None and tool != executor["tool"]:
+                    raise ValueError("tool does not match the step's declared MCP binding")
+                mapping = executor["parameter_map"]
+                if not isinstance(inputs, dict) or set(inputs) != set(mapping.values()):
+                    raise ValueError(f"inputs must match declared names: {sorted(mapping.values())}")
+                arguments = {parameter: inputs[name] for parameter, name in mapping.items()}
+            else:
+                raise ValueError("step has no declared MCP tool")
             missing_playbooks = {item["id"] for item in run["plan"].get("playbooks", [])} - set(
                 run["playbook_reads"])
             if missing_playbooks:
                 raise ValueError(f"read required playbook(s) before executing: {sorted(missing_playbooks)}")
-            if step_id in run["executions"]:
-                raise ValueError("step execution is already recorded; reconcile an uncertain result before retrying")
+            step_executions = run["executions"].get(step_id)
+            if execution_key is None:
+                if step_executions is not None:
+                    raise ValueError("step execution is already recorded; reconcile an uncertain result before retrying")
+            else:
+                if isinstance(step_executions, dict) and "status" in step_executions:
+                    raise ValueError("a legacy execution is already recorded for this step")
+                step_executions = step_executions or {}
+                if execution_key in step_executions:
+                    raise ValueError("this tool execution is already recorded; reconcile an uncertain result before retrying")
             missing_skills = {skill["id"] for skill in step.get("skills", [])} - set(
                 run["skill_reads"].get(step_id, {}))
             if missing_skills:
                 raise ValueError(f"read required skill(s) before executing: {sorted(missing_skills)}")
-            mapping = executor["parameter_map"]
-            if not isinstance(inputs, dict) or set(inputs) != set(mapping.values()):
-                raise ValueError(f"inputs must match declared names: {sorted(mapping.values())}")
-            arguments = {parameter: inputs[name] for parameter, name in mapping.items()}
             receipt = {"status": "in_progress", "at": _stamp(),
                        "server": executor["server"], "tool": executor["tool"]}
-            run["executions"][step_id] = receipt
+            if execution_key is None:
+                run["executions"][step_id] = receipt
+            else:
+                step_executions[execution_key] = receipt
+                run["executions"][step_id] = step_executions
             self._save(conn, run)
-            return executor, arguments
+            return executor, arguments, execution_key
 
     def finish_execution(self, run_id: str, owner: str, step_id: str,
-                         status: str) -> dict:
+                         status: str, execution_key: str | None = None) -> dict:
         with self.transaction() as conn:
             conn.execute("BEGIN IMMEDIATE")
             run = self._load(conn, run_id, owner)
-            receipt = run["executions"].get(step_id)
+            step_executions = run["executions"].get(step_id)
+            receipt = (step_executions.get(execution_key)
+                       if execution_key and isinstance(step_executions, dict)
+                       else step_executions)
             if receipt is None or receipt["status"] != "in_progress":
                 raise ValueError("step has no pending execution")
             receipt.update(status=status, ended_at=_stamp())
@@ -972,7 +1052,8 @@ class AgentWorkflow:
                query: str | None = None, target_id: str | None = None,
                reason: str | None = None, skill_id: str | None = None,
                inputs: dict | None = None, playbook_id: str | None = None,
-               task_id: str | None = None) -> dict:
+               task_id: str | None = None, mcp_server: str | None = None,
+               mcp_tool: str | None = None) -> dict:
         global_playbooks = _global_playbooks(self.db)
         if action == "prepare_task":
             if not isinstance(query, str) or not query.strip():
@@ -1064,8 +1145,9 @@ class AgentWorkflow:
                 raise ValueError("execute_step requires step_id")
             if self.executor is None:
                 raise ValueError("no trusted action executor is configured")
-            binding, arguments = self.store.reserve_execution(
-                run_id, owner, step_id, inputs if inputs is not None else {}, current)
+            binding, arguments, execution_key = self.store.reserve_execution(
+                run_id, owner, step_id, inputs if inputs is not None else {}, current,
+                server=mcp_server, tool=mcp_tool)
             try:
                 response = self.executor(binding["server"], binding["tool"], arguments, owner)
                 if response is None or response is False or getattr(response, "isError", False) or (
@@ -1073,9 +1155,9 @@ class AgentWorkflow:
                 ):
                     raise ValueError("declared MCP tool reported an error")
             except Exception:
-                self.store.finish_execution(run_id, owner, step_id, "uncertain")
+                self.store.finish_execution(run_id, owner, step_id, "uncertain", execution_key)
                 raise
-            run = self.store.finish_execution(run_id, owner, step_id, "succeeded")
+            run = self.store.finish_execution(run_id, owner, step_id, "succeeded", execution_key)
             return _result(run, current)
         if action == "read_skill":
             if not step_id or not skill_id:
