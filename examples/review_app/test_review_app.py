@@ -37,6 +37,67 @@ class ReviewAppTests(unittest.TestCase):
             "reason": "Keep an audit copy",
         }
 
+    def test_global_playbook_metadata_and_markdown_are_preserved(self):
+        proposal = module.Proposal(
+            base_sha=self.sha,
+            operations=[
+                {
+                    "kind": "node",
+                    "action": "create",
+                    "id": "shared-policy",
+                    "type": "playbook",
+                    "label": "Shared policy",
+                    "description": "Guidance delivered before workflow selection.",
+                    "path": "playbooks/shared-policy.md",
+                    "scope": "global",
+                    "priority": 90,
+                }
+            ],
+            source="Example documentation",
+            reason="Add shared guidance",
+        )
+        updated = module.apply_operations(
+            "ontology:\n  predicates: {}\nnodes: {}\ntriples: []\nworkflows: {}\n",
+            proposal,
+            {"playbooks/shared-policy.md": "# Shared policy\n\nUse verified sources.\n"},
+        )
+        self.assertIn("type: playbook", updated)
+        self.assertIn("scope: global", updated)
+        self.assertIn("path: playbooks/shared-policy.md", updated)
+        self.assertIn("priority: 90", updated)
+
+    def test_unsafe_playbook_metadata_is_rejected(self):
+        invalid_values = [
+            ("../outside.md", 90, "global"),
+            ("/tmp/outside.md", 90, "global"),
+            ("playbooks/nope.txt", 90, "global"),
+            ("playbooks/policy.md", 101, "global"),
+            ("playbooks/policy.md", 1.5, "global"),
+            ("playbooks/policy.md", 90, "unknown"),
+        ]
+        source = "ontology:\n  predicates: {}\nnodes: {}\ntriples: []\nworkflows: {}\n"
+        for path, priority, scope in invalid_values:
+            with self.subTest(path=path, priority=priority, scope=scope):
+                proposal = module.Proposal(
+                    base_sha=self.sha,
+                    operations=[
+                        {
+                            "kind": "node",
+                            "action": "create",
+                            "id": "shared-policy",
+                            "type": "playbook",
+                            "label": "Shared policy",
+                            "path": path,
+                            "scope": scope,
+                            "priority": priority,
+                        }
+                    ],
+                    source="Example documentation",
+                    reason="Add shared guidance",
+                )
+                with self.assertRaises(module.HTTPException):
+                    module.apply_operations(source, proposal)
+
     def test_preview_validates_connected_workflow_and_does_not_write(self):
         response = self.client.post("/api/preview", json=self.proposal)
         self.assertEqual(response.status_code, 200)
