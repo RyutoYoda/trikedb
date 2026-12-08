@@ -95,6 +95,42 @@ triples and node metadata. RDF files are interchange formats, not another
 storage layer. Import with optional SHACL shapes stages the changes in memory
 and saves only after validation succeeds.
 
+## Agent workflow and shared Markdown policy
+
+Workflow definitions and Markdown guidance remain reviewable source files.
+`scope: global` playbooks are delivered before workflow selection; ordinary
+workflow-linked playbooks are delivered after `start`. The workflow API gates
+selection and start on a caller-scoped task context, and records content digests
+rather than Markdown bodies in its run ledger. Delivery is auditable, but does
+not prove that an agent read or obeyed the text.
+
+```mermaid
+flowchart LR
+    Y["Graph YAML<br/>global playbook + workflow triples"]
+    M["Local Markdown<br/>global and workflow playbooks"]
+    B["Optional Worker bundle<br/>embedded graph + linked Markdown"]
+    T["Runtime<br/>standard MCP or Cloudflare Worker"]
+    P["prepare_task(query)<br/>deliver global Markdown"]
+    A["Agent<br/>choose a workflow explicitly"]
+    R["recommend / select / list<br/>same task_id"]
+    S["start(workflow_id, task_id)<br/>validate candidate + definition"]
+    L["Run ledger<br/>SQLite or optional Worker D1<br/>IDs, hashes, state — no prompt/body"]
+    X["execute_step<br/>only with a trusted host executor"]
+    Y --> T
+    M --> T
+    Y --> B --> T
+    M --> B
+    T --> P --> A --> R --> S --> L
+    S --> X
+    R -. "candidate selection" .-> A
+```
+
+The Worker bundles declared Markdown assets: global playbooks,
+workflow-linked playbooks, and workflow-linked local skills. It uses D1 for
+task contexts and run state. It does not fetch remote skills or execute
+external MCP tools.
+See the [Worker deployment guide](../mcp/cloudflare-worker/README.md).
+
 ## Data and projections
 
 `Triple` stores `s`, `p`, `o`, edge attributes and optional `rdf_terms`. Existing documents retain the legacy mapping: names become IRIs under `urn:trikedb:` (http/https/urn stay absolute); whitespace-containing objects become literals. Explicit RDF terms preserve IRIs, blank nodes, literal datatypes and language tags. Use an explicit IRI object for entity names with spaces.

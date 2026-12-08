@@ -1,7 +1,7 @@
 # Remote MCP on Cloudflare Workers
 
 A trikedb graph served as a remote MCP endpoint from a Cloudflare Worker.
-The graph and its linked Markdown playbooks ship inside the immutable
+The graph and its global or workflow-linked Markdown playbooks ship inside the immutable
 bundle. An optional D1 database stores workflow run state; read-only graph
 queries still need no database.
 
@@ -12,9 +12,9 @@ enough to embed, and in front of whatever model you point at it.
 
 ```
 src/entry.py          the server: unpack assets, build the graph, answer JSON-RPC
-src/graphdata.py      graph YAML and linked Markdown, embedded as strings (generated)
+src/graphdata.py      graph YAML and declared Markdown, embedded as strings (generated)
 src/workflow_runtime.py shared workflow rules with D1-backed task/run ledgers
-tools/embed_graph.py  bundles YAML and only explicitly linked playbooks
+tools/embed_graph.py  bundles YAML, global/workflow playbooks and linked local skills
 migrations/           optional D1 schema for task contexts and workflow runs
 pyproject.toml        dependencies, minus the one that cannot load here
 wrangler.toml         Worker name and entry point
@@ -47,13 +47,13 @@ npx wrangler secret put DEV_OPEN       # the value "1"
 
 ### Workflow runs and Markdown playbooks
 
-The graph YAML and Markdown playbooks or local skills linked from the graph
+The graph YAML and Markdown playbooks or local skills declared in the graph
 are a single deployable snapshot, but stay separate reviewable files in
 Git. The embed script refuses missing, absolute, traversal, or non-Markdown
-document paths and excludes unlinked Markdown files. Remote URL skills are
+document paths and excludes unreferenced Markdown files. Remote URL skills are
 not delivered by this Worker; a run stops with an explicit error when one is
 required. Re-run the embed script after either
-the graph or a linked playbook changes. Deploy only playbooks that are
+the graph or a declared playbook changes. Deploy only playbooks that are
 appropriate to expose to every authorized caller of this Worker.
 
 The Worker exposes the shared `agent_workflow` API. When the graph declares
@@ -162,9 +162,11 @@ decorated functions.
 **The graph is a Python module, not a file.** Workers ships code, not
 files. Pyodide does provide an in-memory filesystem, so `entry.py` writes
 the embedded strings out at import time and opens them normally. Every
-top-level YAML is embedded together, plus only Markdown explicitly linked
-by playbook and local-skill nodes; relative paths are preserved for the
-workflow reader. Remote URL skills are not supported in this Worker.
+top-level YAML is embedded together. Markdown is included when its
+`type: playbook` node is global (`scope: global`) or linked by `HAS_PLAYBOOK`,
+or when its local `type: skill` node is linked by `USES`; unrelated documents
+are excluded. Relative paths are preserved for the workflow reader. Remote URL
+skills are not supported in this Worker.
 
 **`search` is not semantic here.** trikedb's real `search` tokenizes
 through model2vec, another Rust extension. This one is substring

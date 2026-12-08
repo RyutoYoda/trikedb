@@ -13,9 +13,10 @@ commit it. Re-run this whenever the graph changes, then deploy:
     python3 tools/embed_graph.py path/to/graphs   # your own
     uv run pywrangler deploy
 
-Every top-level *.yaml is embedded, which is what a workspace needs. Only
-Markdown files linked from a node with ``type: playbook`` or a local-path
-``type: skill`` are included; unrelated documents are not silently shipped.
+Every top-level *.yaml is embedded, which is what a workspace needs. Markdown
+files are included for global playbooks (``scope: global``), workflow-linked
+playbooks (``HAS_PLAYBOOK``), and locally linked skills (``USES``); unrelated
+documents are not silently shipped.
 """
 
 import pathlib

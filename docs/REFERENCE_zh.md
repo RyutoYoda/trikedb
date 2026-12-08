@@ -740,6 +740,9 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
 `agent.skippable: true` 的可执行步骤，而且必须说明理由。定义变更后旧执行仍可读取，
 但不能继续，须开始新的执行。
 
+候选匹配使用轻量词面启发式，不是语义搜索或日语形态分析。日语字符对可能只是片段，
+请检查匹配词后再明确选择。
+
 工作流级 Markdown playbook 使用 `type: playbook` 节点，声明图文件目录内的相对 `.md`
 `path` 和可选整数 `priority`（0–100），再用普通 `HAS_PLAYBOOK` 三元组连接工作流。
 `recommend(query)` 会检索步骤与关联 playbook 的名称、说明和 Markdown 正文，返回匹配词、理由和优先级；
@@ -752,17 +755,26 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
 
 若要在选择工作流前向所有任务提供共享指南，请不要将其连接到某个工作流，而是声明
 `type: playbook` 节点并设置 `scope: global` 和图目录内的相对 `.md` `path`。
+可选 `priority` 为 0–100；全局 playbook 按优先级降序传递，优先级相同则按 ID 排序。
 Agent 首先调用 `prepare_task(query)`，获得 Markdown 正文和短期 `task_id`；若传输提供经过验证的调用者身份，task ID 会绑定到该身份。
-任务文本与 Markdown 正文不会存入执行记录。读取后再调用 `recommend(query, task_id)`
+任务文本与 Markdown 正文不会存入执行记录。正文随 `prepare_task` 返回时即记录为已传递；随后调用 `recommend(query, task_id)`
 查看候选并明确选择。配置了全局 playbook 时，`list`、`select`、`recommend` 和 `start` 会拒绝
 缺失、过期、重放或过时的 task ID，并将工作流选择记录到该 task ID。
 `start` 仅接受使用同一 task ID 返回的候选工作流，并在执行记录中保存已传递文件的哈希。每个文件需为
 UTF-8 且不超过 200 KB，合计不超过 1 MB。这只能证明 MCP 在开始执行前传递了指南，
-不能证明模型理解或遵从；单凭 MCP 指令也无法强制主机对每个输入都调用 TrikeDB。
+不能证明模型实际阅读、理解或遵从；单凭 MCP 指令也无法强制主机对每个输入都调用 TrikeDB。
 关键要求应放入机器校验的 workflow gate。参见[虚构示例](../examples/agent_global_playbook.yaml)。
-Cloudflare Worker 示例目前尚未实现 `scope: global`；在 Worker 适配器具备准备上下文存储和对应测试之前，请使用标准 MCP 服务器。
 未配置全局 playbook 时，`prepare_task` 返回空列表和 `task_id: null`，现有
 `list` / `select` / `recommend` / `start` 调用保持原样。
+
+Cloudflare Worker 示例也支持此流程。请应用 D1 任务上下文和工作流运行记录的迁移，并启用
+`WORKFLOW_RUNS` binding。没有该 binding 时，全局任务准备和运行操作会返回配置错误。Worker 只会打包
+图中关联的 Markdown，不会获取远程 skill，也不会执行外部 MCP 工具。详见
+[Worker README](../mcp/cloudflare-worker/README.md)。
+
+全局 playbook 是工作流选择前使用的独立根节点，因此有意不连接到工作流。不要为了消除
+`orphan-node` 警告而添加 `HAS_PLAYBOOK`。在 2.2.2 中，`audit` 可能将其报告为警告；这不是错误，
+不会阻止图加载。
 
 普通引用仍由 agent 报告。对 `test` / `e2e` 门槛，`verifier: junit` 会读取
 `TRIKEDB_AGENT_WORKFLOW_EVIDENCE_DIR` 中相对路径指向的 JUnit XML，确认有测试且
@@ -774,8 +786,8 @@ Cloudflare Worker 示例目前尚未实现 `scope: global`；在 Worker 适配�
 本地 SQLite 中，不写入本体 YAML。在容器中应将
 `TRIKEDB_AGENT_WORKFLOW_STATE_DIR` 指向持久卷。OAuth 调用方只能恢复自己的
 执行。多个主机共享执行需要另行实现共享存储。只读 Cloudflare Worker 示例也提供此工具：
-它将图谱 YAML 和明确关联的本地 Markdown playbook/skill 一起打包，运行记录保存到可选的
-D1 数据库。未配置 D1 时仍可使用 `list`、`select` 和 `recommend`；该 Worker 不会执行外部
+它将图谱 YAML、global 或工作流关联的本地 Markdown playbook，以及工作流关联的本地 skill 一起打包，运行记录保存到可选的
+D1 数据库。未配置 D1 时，仅对没有 global playbook 的图谱可使用 `list`、`select` 和 `recommend`；该 Worker 不会执行外部
 MCP 工具，也不支持 URL skill。详情请参阅[英文契约](REFERENCE.md#agent-workflow-mcp)。
 
 ## 图存在哪里

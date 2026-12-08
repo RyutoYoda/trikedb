@@ -1016,7 +1016,8 @@ referenced scripts are not fetched or executed. See
 
 For guidance that applies before workflow selection, declare an unlinked
 `type: playbook` node with `scope: global`, a graph-local `.md` `path`, and an
-optional `priority`. The agent calls `prepare_task(query)` first; it returns the
+optional `priority` from 0 to 100. Global playbooks are returned in descending
+priority order (ID breaks ties). The agent calls `prepare_task(query)` first; it returns the
 Markdown and a short-lived `task_id` bound to the authenticated caller when the
 transport provides an identity, but does not store the task
 text or Markdown in the run ledger. The agent reads that response, then calls
@@ -1026,16 +1027,24 @@ expired, replayed, or stale task IDs; selection is recorded against that task ID
 `start` accepts only a workflow previously returned by `list`, `select`, or
 `recommend` with that task ID. It includes the delivered
 playbook digest in the run. Global files are UTF-8, up to 200 KB each and 1 MB combined. This
-gate proves that MCP delivered the declared guidance before a run; it cannot
-prove the model understood or followed it, and MCP instructions cannot force a
-host client to call TrikeDB for every incoming prompt. Keep critical requirements
-in machine-checked workflow gates. See
+gate records global playbooks as delivered when `prepare_task` returns their
+contents. It does not verify that the model actually read or followed them.
+MCP instructions cannot force a host client to call TrikeDB for every incoming
+prompt. Keep critical requirements in machine-checked workflow gates. See
 [`examples/agent_global_playbook.yaml`](../examples/agent_global_playbook.yaml).
 Without a global playbook, `prepare_task` returns an empty list and no task ID;
 existing `list` / `select` / `recommend` / `start` calls keep working unchanged.
-The Cloudflare Worker example does not yet implement `scope: global`; use the
-standard MCP server for this bootstrap flow until the Worker adapter has its own
-preparation-context storage and parity tests.
+The Cloudflare Worker example supports this flow when its D1 task-context and
+workflow-run migrations are applied and the `WORKFLOW_RUNS` binding is enabled.
+It stores task context and run state in D1; without that binding, global task
+preparation and run actions fail with a setup error. The Worker bundles only
+Markdown declared by global/workflow playbook or local-skill nodes, does not fetch remote skills, and does not execute
+external MCP tools. See [`mcp/cloudflare-worker/README.md`](../mcp/cloudflare-worker/README.md).
+
+Global playbooks are deliberately unlinked roots: `scope: global` makes them
+available before a workflow is selected, so do not add `HAS_PLAYBOOK` just to
+silence an `orphan-node` warning. In 2.2.2, `audit` may report such a node as a
+warning; it is not an error and does not prevent loading.
 
 Call the **one** `agent_workflow` tool with these actions:
 
@@ -1104,7 +1113,9 @@ step labels in Python, with Japanese character pairs for partial matches. It is 
 search and never starts a run automatically; choose a candidate explicitly.
 `recommend` also searches linked playbook labels, descriptions and Markdown, and reports
 its lexical evidence. Priority breaks ties after relevance; it cannot override
-declared workflow gates.
+declared workflow gates. Matching is a lightweight lexical heuristic, not
+semantic search or Japanese morphological analysis; Japanese character-pair
+matches can be fragments, so inspect the returned terms and choose explicitly.
 Do not put credentials or raw sensitive results in references. Runs are kept
 outside the ontology YAML in a private local SQLite file, one per graph,
 under `$XDG_STATE_HOME/trikedb/agent-workflow` (or
@@ -1114,9 +1125,10 @@ running in a container. OAuth callers can only resume their own runs; stdio
 has one local caller. This local ledger is for a single server host; separate
 replicas need a shared run-store adapter before using this tool together.
 The read-only `mcp/cloudflare-worker` example also exposes `agent_workflow`.
-It bundles graph YAML and explicitly linked local Markdown playbooks/skills;
-its run ledger is an optional D1 binding, while `list`, `select` and
-`recommend` work without D1. It refuses to execute external MCP tools, and
+It bundles graph YAML, global or workflow-linked local Markdown playbooks, and
+locally linked skills. Its run ledger is an optional D1 binding; without D1,
+`list`, `select` and `recommend` work for graphs without global playbooks.
+It refuses to execute external MCP tools, and
 remote URL skills are not supported in that Worker. See its README for the
 binding and publication details.
 
