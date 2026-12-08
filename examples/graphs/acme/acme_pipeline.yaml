@@ -9,6 +9,8 @@
 # まとめています。
 # 述語には説明だけを書くことも、domain / rangeで接続できるノード種別を
 # 制約することもできます。制約に合わない関係は追加時に拒否されます。
+# ontologyはスキーマの欄です。この例では、使える述語と接続できるノード種別を宣言します。
+# ノードの種別や属性はnodes、工程の流れはworkflowsに書きます。
 ontology:
   predicates:
     PROVIDES: {description: "SaaS vendor -> ingestion job", domain: saas, range: job}
@@ -176,57 +178,143 @@ triples:
   # グラフ上のノードになります。以下でstep IDとジョブ・テーブルを結ぶと、
   # 工程の順序を変えずに、関連する技術情報をワークフロー画面に表示できます。
   #
-  # 短い関係は1行形式、属性が多い関係は複数行形式にしています。
-  # どちらも同じYAMLの書き方で、項目の並び順も意味に影響しません。
+  # sは関係の結び元、pは関係名、oは結び先です。
+  # YAMLでは {s: ..., p: ..., o: ...} と1行にも書けますが、この例は
+  # 手で読み書きしやすいよう、関係をすべて複数行形式に統一しています。
   # 顧客データ日次更新：工程とジョブ・テーブルの関係
-  - {s: extract-customer-records, p: USES_JOB, o: crm-sync-job}
-  - {s: extract-customer-records, p: WRITES_TABLE, o: RAW_CRM_CONTACTS}
-  - {s: land-customer-bronze-table, p: USES_PLATFORM, o: cloud-data-warehouse}
-  - {s: land-customer-bronze-table, p: WRITES_TABLE, o: bronze-customer-table}
-  - {s: build-customer-model, p: USES_PLATFORM, o: elt-transformation-tool}
-  - {s: build-customer-model, p: IMPLEMENTS_MODEL, o: customer-elt-model}
-  - {s: run-customer-job, p: USES_PLATFORM, o: elt-transformation-tool}
-  - {s: run-customer-job, p: USES_JOB, o: customer-elt-job}
-  - {s: validate-customer-records, p: REVIEWS_TABLE, o: RAW_CRM_CONTACTS}
-  - {s: publish-customer-table, p: WRITES_TABLE, o: RAW_CRM_CONTACTS}
+  - s: extract-customer-records
+    p: USES_JOB
+    o: crm-sync-job
+  - s: extract-customer-records
+    p: WRITES_TABLE
+    o: RAW_CRM_CONTACTS
+  - s: land-customer-bronze-table
+    p: USES_PLATFORM
+    o: cloud-data-warehouse
+  - s: land-customer-bronze-table
+    p: WRITES_TABLE
+    o: bronze-customer-table
+  - s: build-customer-model
+    p: USES_PLATFORM
+    o: elt-transformation-tool
+  - s: build-customer-model
+    p: IMPLEMENTS_MODEL
+    o: customer-elt-model
+  - s: run-customer-job
+    p: USES_PLATFORM
+    o: elt-transformation-tool
+  - s: run-customer-job
+    p: USES_JOB
+    o: customer-elt-job
+  - s: validate-customer-records
+    p: REVIEWS_TABLE
+    o: RAW_CRM_CONTACTS
+  - s: publish-customer-table
+    p: WRITES_TABLE
+    o: RAW_CRM_CONTACTS
   # 広告費日次照合：工程とジョブ・テーブルの関係
-  - {s: collect-ad-spend, p: USES_JOB, o: ads-spend-collector}
-  - {s: collect-ad-spend, p: WRITES_TABLE, o: RAW_AD_SPEND_DAILY}
-  - {s: reconcile-ad-spend, p: REVIEWS_TABLE, o: RAW_AD_SPEND_DAILY}
-  - {s: review-ad-spend, p: REVIEWS_TABLE, o: RAW_AD_SPEND_MANUAL}
-  - {s: publish-ad-spend, p: WRITES_TABLE, o: RAW_AD_SPEND_DAILY}
+  - s: collect-ad-spend
+    p: USES_JOB
+    o: ads-spend-collector
+  - s: collect-ad-spend
+    p: WRITES_TABLE
+    o: RAW_AD_SPEND_DAILY
+  - s: reconcile-ad-spend
+    p: REVIEWS_TABLE
+    o: RAW_AD_SPEND_DAILY
+  - s: review-ad-spend
+    p: REVIEWS_TABLE
+    o: RAW_AD_SPEND_MANUAL
+  - s: publish-ad-spend
+    p: WRITES_TABLE
+    o: RAW_AD_SPEND_DAILY
   # 取込障害対応：工程とジョブ・テーブルの関係
-  - {s: triage-ingestion-failure, p: USES_JOB, o: crm-sync-job}
-  - {s: triage-ingestion-failure, p: REVIEWS_TABLE, o: RAW_CRM_CONTACTS}
-  - {s: restart-ingestion-job, p: USES_JOB, o: crm-sync-job}
+  - s: triage-ingestion-failure
+    p: USES_JOB
+    o: crm-sync-job
+  - s: triage-ingestion-failure
+    p: REVIEWS_TABLE
+    o: RAW_CRM_CONTACTS
+  - s: restart-ingestion-job
+    p: USES_JOB
+    o: crm-sync-job
   # ワークフローが使う基盤・層・ポリシーとの関係です。
   # これらは工程の順序に追加されるステップではなく、工程の背景情報です。
-  - {s: extract-customer-records, p: USES_PLATFORM, o: cloud-data-warehouse}
-  - {s: extract-customer-records, p: SERVES_LAYER, o: bronze-layer}
-  - {s: validate-customer-records, p: USES_PLATFORM, o: elt-transformation-tool}
-  - {s: validate-customer-records, p: ENFORCES_POLICY, o: pii-policy}
-  - {s: validate-customer-records, p: SERVES_LAYER, o: silver-layer}
-  - {s: publish-customer-table, p: IMPLEMENTS_MODEL, o: customer-dimension}
-  - {s: publish-customer-table, p: SERVES_LAYER, o: gold-layer}
-  - {s: collect-ad-spend, p: USES_PLATFORM, o: cloud-data-warehouse}
-  - {s: collect-ad-spend, p: SERVES_LAYER, o: bronze-layer}
-  - {s: reconcile-ad-spend, p: USES_PLATFORM, o: elt-transformation-tool}
-  - {s: reconcile-ad-spend, p: ENFORCES_POLICY, o: quality-policy}
-  - {s: publish-ad-spend, p: IMPLEMENTS_MODEL, o: daily-spend-fact}
-  - {s: publish-ad-spend, p: SERVES_LAYER, o: gold-layer}
-  - {s: select-gold-data, p: READS_LAYER, o: gold-layer}
-  - {s: select-gold-data, p: IMPLEMENTS_MODEL, o: customer-dimension}
-  - {s: define-bi-metrics, p: SERVES_LAYER, o: customer-semantic-layer}
-  - {s: publish-bi-metrics, p: USES_PLATFORM, o: bi-tool}
-  - {s: publish-bi-metrics, p: SERVES_LAYER, o: customer-semantic-layer}
-  - {s: triage-ingestion-failure, p: USES_PLATFORM, o: cloud-data-warehouse}
-  - {s: triage-ingestion-failure, p: ENFORCES_POLICY, o: quality-policy}
+  - s: extract-customer-records
+    p: USES_PLATFORM
+    o: cloud-data-warehouse
+  - s: extract-customer-records
+    p: SERVES_LAYER
+    o: bronze-layer
+  - s: validate-customer-records
+    p: USES_PLATFORM
+    o: elt-transformation-tool
+  - s: validate-customer-records
+    p: ENFORCES_POLICY
+    o: pii-policy
+  - s: validate-customer-records
+    p: SERVES_LAYER
+    o: silver-layer
+  - s: publish-customer-table
+    p: IMPLEMENTS_MODEL
+    o: customer-dimension
+  - s: publish-customer-table
+    p: SERVES_LAYER
+    o: gold-layer
+  - s: collect-ad-spend
+    p: USES_PLATFORM
+    o: cloud-data-warehouse
+  - s: collect-ad-spend
+    p: SERVES_LAYER
+    o: bronze-layer
+  - s: reconcile-ad-spend
+    p: USES_PLATFORM
+    o: elt-transformation-tool
+  - s: reconcile-ad-spend
+    p: ENFORCES_POLICY
+    o: quality-policy
+  - s: publish-ad-spend
+    p: IMPLEMENTS_MODEL
+    o: daily-spend-fact
+  - s: publish-ad-spend
+    p: SERVES_LAYER
+    o: gold-layer
+  - s: select-gold-data
+    p: READS_LAYER
+    o: gold-layer
+  - s: select-gold-data
+    p: IMPLEMENTS_MODEL
+    o: customer-dimension
+  - s: define-bi-metrics
+    p: SERVES_LAYER
+    o: customer-semantic-layer
+  - s: publish-bi-metrics
+    p: USES_PLATFORM
+    o: bi-tool
+  - s: publish-bi-metrics
+    p: SERVES_LAYER
+    o: customer-semantic-layer
+  - s: triage-ingestion-failure
+    p: USES_PLATFORM
+    o: cloud-data-warehouse
+  - s: triage-ingestion-failure
+    p: ENFORCES_POLICY
+    o: quality-policy
 
   # SaaSベンダー -> 取込ジョブ
-  - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}
-  - {s: adastra-ads, p: PROVIDES, o: ads-spend-collector}
-  - {s: pingtrack-web, p: PROVIDES, o: web-events-stream}
-  - {s: salesflow-crm, p: PROVIDES, o: crm-nightly-dump, deprecated: true}
+  - s: salesflow-crm
+    p: PROVIDES
+    o: crm-sync-job
+  - s: adastra-ads
+    p: PROVIDES
+    o: ads-spend-collector
+  - s: pingtrack-web
+    p: PROVIDES
+    o: web-events-stream
+  - s: salesflow-crm
+    p: PROVIDES
+    o: crm-nightly-dump
+    deprecated: true
 
   # 取込ジョブ -> DWHテーブル
   - s: crm-sync-job
@@ -239,8 +327,14 @@ triples:
     o: RAW_AD_SPEND_DAILY
     schedule: "daily 06:00 UTC"
     via: https://api.adastra.example/v3/spend
-  - {s: web-events-stream, p: INGESTS_TO, o: RAW_WEB_EVENTS, schedule: streaming}
-  - {s: crm-nightly-dump, p: INGESTS_TO, o: LEGACY_CONTACTS_DUMP, deprecated: true}
+  - s: web-events-stream
+    p: INGESTS_TO
+    o: RAW_WEB_EVENTS
+    schedule: streaming
+  - s: crm-nightly-dump
+    p: INGESTS_TO
+    o: LEGACY_CONTACTS_DUMP
+    deprecated: true
 
   # 変更履歴です。変更されたノードにつなぎ、いつ、誰が、何をしたかと
   # 変更後の状態を記録します。たとえばRAW_AD_SPEND_MANUALの現在の状態を
