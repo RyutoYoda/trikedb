@@ -5,6 +5,16 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.2.2
+
+- Add global Markdown playbooks to agent workflow task preparation. The MCP
+  delivers shared guidance before workflow selection and binds selection and
+  start to an owner-scoped task ID. The ledger stores hashes and candidate IDs,
+  not prompt or Markdown contents.
+- Bring the Cloudflare Worker example into parity with the task bootstrap using
+  D1-backed task contexts, and bundle only global or explicitly linked
+  workflow documents.
+
 ## 2.2.1
 
 - Put the Worker's bundle back on the in-memory filesystem before each
