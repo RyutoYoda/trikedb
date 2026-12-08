@@ -18,8 +18,8 @@ from __future__ import annotations
 import shlex
 from typing import Any, Optional
 
-from .model import (RULE_KEYS, OntologyError, Triple, _is_pattern, _term,
-                    _time_key, _unify)
+from .model import (RULE_KEYS, OntologyError, Triple, _IRI_SCHEME, _is_pattern,
+                    _term, _time_key, _unify)
 
 
 #: The node property that ties an actor in the graph to an authenticated
@@ -486,7 +486,7 @@ def check_predicate(db, p: str) -> None:
     if (
         db.ontology
         and p not in db.ontology
-        and not p.startswith(("http://", "https://"))
+        and not _IRI_SCHEME.match(p)
     ):
         raise OntologyError(
             f"predicate {p!r} is not in the ontology "
