@@ -13,9 +13,9 @@ enough to embed, and in front of whatever model you point at it.
 ```
 src/entry.py          the server: unpack assets, build the graph, answer JSON-RPC
 src/graphdata.py      graph YAML and linked Markdown, embedded as strings (generated)
-src/workflow_runtime.py shared workflow rules with a D1-backed run ledger
+src/workflow_runtime.py shared workflow rules with D1-backed task/run ledgers
 tools/embed_graph.py  bundles YAML and only explicitly linked playbooks
-migrations/           optional D1 schema for workflow runs
+migrations/           optional D1 schema for task contexts and workflow runs
 pyproject.toml        dependencies, minus the one that cannot load here
 wrangler.toml         Worker name and entry point
 ```
@@ -56,16 +56,26 @@ required. Re-run the embed script after either
 the graph or a linked playbook changes. Deploy only playbooks that are
 appropriate to expose to every authorized caller of this Worker.
 
-The Worker exposes the shared `agent_workflow` API. It supports listing,
-recommendation, selection, starting/resuming runs, reading required playbooks,
+The Worker exposes the shared `agent_workflow` API. When the graph declares
+global playbooks, call `prepare_task` first and read the returned Markdown,
+then pass its `task_id` to `recommend`, `select`, or `list`, and finally to
+`start`. This ties workflow selection and start to the same task context and
+checks that global playbook definitions have not changed. Task contexts are
+caller-scoped, one-time, and expire under the same rules as the standard
+TrikeDB runtime. D1 stores only opaque IDs, playbook digests, candidate
+workflow IDs, and timestamps; prompt text and Markdown are not persisted.
+
+The Worker also supports starting/resuming runs, reading required playbooks,
 and guarded completion. It does not execute external MCP tools: `execute_step`
 returns an explicit error because this read-only Worker has no trusted tool
-dispatcher. Workflow runs require a D1 binding; without it, `list`, `select`,
-and `recommend` remain available while stateful actions return a clear setup
-error. To enable runs:
+dispatcher. Workflow task contexts and runs require a D1 binding; without it,
+ordinary graph queries and workflows without global playbooks remain usable,
+while global task preparation and run actions return a clear setup error. To
+enable them:
 
 1. Create a D1 database in your own Cloudflare account.
-2. Apply `migrations/0001_agent_workflow_runs.sql` with Wrangler.
+2. Apply the migrations in `migrations/` with Wrangler, including
+   `0002_agent_task_contexts.sql`.
 3. Uncomment the `WORKFLOW_RUNS` binding in `wrangler.toml`, substituting your
    database name and ID. Keep account IDs and secrets out of source control.
 4. Deploy the Worker again.

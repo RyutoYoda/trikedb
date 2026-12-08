@@ -159,6 +159,7 @@ dbt、Tableau 等外部工具。每个步骤可在 `agent:` 中声明工具、�
 结果可由声明的验证器核对；不要在 YAML 中写入凭据。参见
 [虚构示例](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_workflow_decision.yaml)
 和[工具契约](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md#agent-workflow-mcp)。
+要在选择工作流前向所有任务提供共享指南，请将 `type: playbook` 节点设为 `scope: global`。配置了共享指南时，MCP 服务器会按 `prepare_task` → `recommend` / `select` / `list` → `start` 设置门槛，将选择绑定到同一任务，并且只在私有执行记录中保存内容哈希。这只能证明指南已传递，不能证明模型遵从。参见[虚构示例](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_global_playbook.yaml)。
 
 ### 打开并浏览工作流
 

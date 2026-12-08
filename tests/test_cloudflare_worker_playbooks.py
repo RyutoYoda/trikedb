@@ -58,9 +58,16 @@ triples:
 
 def test_worker_bundle_includes_only_graph_yaml_and_linked_nested_playbooks(tmp_path):
     _graph(tmp_path)
+    app = tmp_path / "app.yaml"
+    text = app.read_text(encoding="utf-8")
+    text = text.replace("nodes:\n", "nodes:\n  shared-policy:\n    type: playbook\n    scope: global\n    path: playbooks/shared.md\n  orphan-policy:\n    type: playbook\n    path: private/orphan.md\n")
+    app.write_text(text, encoding="utf-8")
     guide = tmp_path / "playbooks" / "review" / "guide.md"
     guide.parent.mkdir(parents=True)
     guide.write_text("Synthetic guide text.", encoding="utf-8")
+    (tmp_path / "playbooks" / "shared.md").write_text("Shared policy.", encoding="utf-8")
+    (tmp_path / "private").mkdir()
+    (tmp_path / "private" / "orphan.md").write_text("Do not bundle.", encoding="utf-8")
     (tmp_path / "unrelated.md").write_text("Must not ship.", encoding="utf-8")
 
     files = embed_graph.collect_files(tmp_path)
@@ -69,6 +76,7 @@ def test_worker_bundle_includes_only_graph_yaml_and_linked_nested_playbooks(tmp_
         "app.yaml": (tmp_path / "app.yaml").read_text(encoding="utf-8"),
         "workspace.yaml": (tmp_path / "workspace.yaml").read_text(encoding="utf-8"),
         "playbooks/review/guide.md": "Synthetic guide text.",
+        "playbooks/shared.md": "Shared policy.",
     }
 
 
@@ -108,7 +116,8 @@ def test_worker_bundle_includes_only_a_skill_with_a_local_markdown_path(tmp_path
     guide.parent.mkdir(parents=True)
     guide.write_text("Synthetic guide.", encoding="utf-8")
     (tmp_path / "skills.yaml").write_text(
-        "nodes:\n  local-skill:\n    type: skill\n    path: skills/review/SKILL.md\n",
+        "nodes:\n  local-skill:\n    type: skill\n    path: skills/review/SKILL.md\n"
+        "triples:\n  - {s: inspect, p: USES, o: local-skill}\n",
         encoding="utf-8",
     )
     skill = tmp_path / "skills" / "review" / "SKILL.md"
@@ -166,6 +175,7 @@ class FakeD1:
 
     def __init__(self):
         self.rows = {}
+        self.task_rows = {}
 
     def prepare(self, sql):
         return FakeD1Statement(self, sql)
@@ -182,13 +192,30 @@ class FakeD1Statement:
         return self
 
     async def first(self):
-        run_id, owner = self.parameters
-        row = self.database.rows.get(run_id)
+        is_task = self.sql.startswith("SELECT record, version FROM workflow_task_contexts")
+        key, owner = self.parameters
+        row = (self.database.task_rows if is_task else self.database.rows).get(key)
         if row is None or row["owner"] != owner:
             return None
         return {"record": row["record"], "version": row["version"]}
 
     async def run(self):
+        if self.sql.startswith("INSERT INTO workflow_task_contexts"):
+            task_id, owner, record, updated_at = self.parameters
+            if task_id in self.database.task_rows:
+                return {"meta": {"changes": 0}}
+            self.database.task_rows[task_id] = {
+                "owner": owner, "record": record, "version": 1,
+                "updated_at": updated_at,
+            }
+            return {"meta": {"changes": 1}}
+        if self.sql.startswith("UPDATE workflow_task_contexts"):
+            record, updated_at, task_id, owner, expected_version = self.parameters
+            row = self.database.task_rows.get(task_id)
+            if row is None or row["owner"] != owner or row["version"] != expected_version:
+                return {"meta": {"changes": 0}}
+            row.update(record=record, updated_at=updated_at, version=expected_version + 1)
+            return {"meta": {"changes": 1}}
         if self.sql.startswith("INSERT INTO workflow_runs"):
             run_id, owner, record, updated_at = self.parameters
             if run_id in self.database.rows:
@@ -238,6 +265,87 @@ triples:
     from trikedb import TrikeDB
 
     return TrikeDB(source, read_only=True), playbook
+
+
+def _global_workflow_graph(tmp_path):
+    graph, _ = _workflow_graph(tmp_path)
+    source = tmp_path / "graph.yaml"
+    text = source.read_text(encoding="utf-8")
+    text = text.replace(
+        "  guide:\n    type: playbook\n",
+        "  global-guide:\n    type: playbook\n    scope: global\n    priority: 100\n    path: playbooks/global.md\n  guide:\n    type: playbook\n",
+    )
+    source.write_text(text, encoding="utf-8")
+    (tmp_path / "playbooks" / "global.md").write_text(
+        "Synthetic global rule: inspect the sample first.", encoding="utf-8"
+    )
+    from trikedb import TrikeDB
+
+    return TrikeDB(source, read_only=True)
+
+
+def test_worker_global_playbook_is_delivered_and_gates_workflow_selection_and_start(tmp_path):
+    graph = _global_workflow_graph(tmp_path)
+    binding = FakeD1()
+    ledger = D1RunLedger(binding)
+    owner = "synthetic-owner-hash"
+    request_root = tmp_path / "request-state"
+
+    prepared = asyncio.run(handle_agent_workflow(
+        graph, ledger,
+        {"action": "prepare_task", "query": "Review the fictional package"},
+        owner, state_root=request_root,
+    ))
+    task_id = prepared["task_id"]
+    assert task_id
+    assert prepared["global_playbooks"][0]["content"] == (
+        "Synthetic global rule: inspect the sample first."
+    )
+    persisted = json.dumps(binding.task_rows)
+    assert "Synthetic global rule" not in persisted
+    assert "Review the fictional package" not in persisted
+
+    with pytest.raises(ValueError, match="prepare_task before recommend"):
+        asyncio.run(handle_agent_workflow(
+            graph, ledger, {"action": "recommend", "query": "Review"}, owner,
+            state_root=request_root,
+        ))
+
+    candidates = asyncio.run(handle_agent_workflow(
+        graph, ledger,
+        {"action": "recommend", "query": "Review", "task_id": task_id},
+        owner, state_root=request_root,
+    ))["candidates"]
+    assert [candidate["id"] for candidate in candidates] == ["review"]
+
+    started = asyncio.run(handle_agent_workflow(
+        graph, ledger,
+        {"action": "start", "workflow_id": "review", "task_id": task_id},
+        owner, state_root=request_root,
+    ))
+    assert started["playbooks"][0]["id"] == "global-guide"
+    assert started["playbooks"][0]["read"] is True
+    with pytest.raises(ValueError, match="already started"):
+        asyncio.run(handle_agent_workflow(
+            graph, ledger,
+            {"action": "start", "workflow_id": "review", "task_id": task_id},
+            owner, state_root=request_root,
+        ))
+    with pytest.raises(ValueError, match="not found for this caller"):
+        asyncio.run(handle_agent_workflow(
+            graph, ledger,
+            {"action": "recommend", "query": "Review", "task_id": task_id},
+            "other-owner", state_root=request_root,
+        ))
+
+
+def test_worker_global_playbook_requires_d1_for_prepare_task(tmp_path):
+    graph = _global_workflow_graph(tmp_path)
+    with pytest.raises(ValueError, match="global playbook.*D1 binding"):
+        asyncio.run(handle_agent_workflow(
+            graph, None, {"action": "prepare_task", "query": "Review"},
+            "synthetic-owner", state_root=tmp_path / "request-state",
+        ))
 
 
 def test_worker_workflow_keeps_read_gate_across_d1_backed_requests(tmp_path):
@@ -391,6 +499,17 @@ def test_d1_migration_creates_the_run_ledger_schema(tmp_path):
     assert columns == {"run_id", "owner", "version", "record", "updated_at"}
     assert "workflow_runs_owner_updated" in indexes
 
+    task_migration = WORKER_ROOT / "migrations" / "0002_agent_task_contexts.sql"
+    database.executescript(task_migration.read_text(encoding="utf-8"))
+    task_columns = {
+        row[1] for row in database.execute("PRAGMA table_info(workflow_task_contexts)")
+    }
+    task_indexes = {
+        row[1] for row in database.execute("PRAGMA index_list(workflow_task_contexts)")
+    }
+    assert task_columns == {"task_id", "owner", "version", "record", "updated_at"}
+    assert "workflow_task_contexts_owner_updated" in task_indexes
+
 
 def _bundle_files(playbook_body: str = "Synthetic guide: CYPRESS-4831.") -> dict:
     """The embedded strings a deployed Worker carries, graph plus playbook."""
@@ -535,3 +654,20 @@ def test_worker_entry_refuses_a_graph_file_that_is_not_in_the_bundle(tmp_path):
     files["some-other-name.yaml"] = files.pop("app.yaml")
     with pytest.raises(RuntimeError, match="not in the bundle"):
         _load_entry_module(tmp_path, files)
+
+
+def test_worker_mcp_schema_and_instructions_expose_global_task_bootstrap(tmp_path):
+    files = _bundle_files()
+    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    entry, _ = _load_entry_module(tmp_path, files)
+    tool = next(tool for tool in entry.TOOLS if tool["name"] == "agent_workflow")
+
+    assert "prepare_task" in tool["inputSchema"]["properties"]["action"]["enum"]
+    assert "task_id" in tool["inputSchema"]["properties"]
+    initialize = entry.handle({
+        "jsonrpc": "2.0", "id": 99, "method": "initialize",
+        "params": {"protocolVersion": "2025-06-18"},
+    })
+    instructions = initialize["result"]["instructions"]
+    assert "prepare_task" in instructions
+    assert "same task_id" in instructions

@@ -732,7 +732,7 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
 `tools`、开始条件 `entry`、成果物 `outputs` 和完成门槛 `gates`。
 门槛种类包括 `test`、`e2e`、`review`、`manual`。
 
-操作包括 `list`、`select(query)`、`recommend(query)`、`start`、`next`、`complete`、`choose`、
+操作包括 `prepare_task(query)`、`list(task_id)`、`select(query, task_id)`、`recommend(query, task_id)`、`start(workflow_id, task_id)`、`next`、`complete`、`choose`、
 `skip`、`read_skill`、`read_playbook` 和 `resume`。`select` 按 ID、名称、摘要和步骤名称进行词面匹配，返回候选
 及匹配词，不会自动开始执行。完成步骤须提交所有成果物与门槛证据。普通分支仍表示
 并行的必需工作；声明 `next_mode: choose_one` 后，完成该步骤即可用 `choose`
@@ -749,6 +749,20 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
 强制条件应放入机器验证的 workflow gate。文件需为 UTF-8 且不超过 200 KB；拒绝目录
 外路径和越界符号链接。不从 URL 获取文件，也不运行 Markdown 中引用的脚本。参见
 [虚构的定义](../examples/agent_playbook.yaml)和[Markdown 示例](../examples/playbooks/sample-review.md)。
+
+若要在选择工作流前向所有任务提供共享指南，请不要将其连接到某个工作流，而是声明
+`type: playbook` 节点并设置 `scope: global` 和图目录内的相对 `.md` `path`。
+Agent 首先调用 `prepare_task(query)`，获得 Markdown 正文和短期 `task_id`；若传输提供经过验证的调用者身份，task ID 会绑定到该身份。
+任务文本与 Markdown 正文不会存入执行记录。读取后再调用 `recommend(query, task_id)`
+查看候选并明确选择。配置了全局 playbook 时，`list`、`select`、`recommend` 和 `start` 会拒绝
+缺失、过期、重放或过时的 task ID，并将工作流选择记录到该 task ID。
+`start` 仅接受使用同一 task ID 返回的候选工作流，并在执行记录中保存已传递文件的哈希。每个文件需为
+UTF-8 且不超过 200 KB，合计不超过 1 MB。这只能证明 MCP 在开始执行前传递了指南，
+不能证明模型理解或遵从；单凭 MCP 指令也无法强制主机对每个输入都调用 TrikeDB。
+关键要求应放入机器校验的 workflow gate。参见[虚构示例](../examples/agent_global_playbook.yaml)。
+Cloudflare Worker 示例目前尚未实现 `scope: global`；在 Worker 适配器具备准备上下文存储和对应测试之前，请使用标准 MCP 服务器。
+未配置全局 playbook 时，`prepare_task` 返回空列表和 `task_id: null`，现有
+`list` / `select` / `recommend` / `start` 调用保持原样。
 
 普通引用仍由 agent 报告。对 `test` / `e2e` 门槛，`verifier: junit` 会读取
 `TRIKEDB_AGENT_WORKFLOW_EVIDENCE_DIR` 中相对路径指向的 JUnit XML，确认有测试且

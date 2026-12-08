@@ -205,8 +205,11 @@ def build_server(
             f"Knowledge graph stored in {path}. Read with sparql/match/get_node, "
             "write with add_triple/set_node/import_source. Call ontology() before "
             "adding facts: predicates outside the declared ontology are rejected. "
-            "For a declared process, call agent_workflow(action='recommend', query=...) "
-            "to match linked Markdown playbooks, select(query), or list; explicitly start "
+            "For a new task, first call agent_workflow(action='prepare_task', query=...). "
+            "Read every returned global_playbooks Markdown item, then call recommend with the task_id to inspect candidates and choose one. "
+            "When global playbooks are declared, list/select/recommend/start require the task_id returned by prepare_task. "
+            "Call agent_workflow(action='recommend', query=..., task_id=...) "
+            "to match workflow-linked Markdown playbooks, select(query, task_id=...), or list(task_id=...); explicitly start "
             "a chosen workflow, then use next/complete/choose/skip/resume with its run_id. "
             "For a ready step with linked skill nodes, call read_skill for each before complete. "
             "For a workflow with linked playbooks, call read_playbook for each before executing or completing steps. "
@@ -227,6 +230,7 @@ def build_server(
         query: Optional[str] = None, target_id: Optional[str] = None,
         reason: Optional[str] = None, skill_id: Optional[str] = None,
         inputs: Optional[dict] = None, playbook_id: Optional[str] = None,
+        task_id: Optional[str] = None,
     ) -> dict:
         """Run the serialized graph and ledger operation in a worker thread."""
         if is_remote(db.path):
@@ -234,7 +238,7 @@ def build_server(
         return workflow_service.handle(
             action, _identity(actor_claim) or "", workflow_id, run_id,
             step_id, artifacts, evidence, query, target_id, reason, skill_id, inputs,
-            playbook_id,
+            playbook_id, task_id,
         )
 
     @server.tool()
@@ -246,10 +250,12 @@ def build_server(
         query: Optional[str] = None, target_id: Optional[str] = None,
         reason: Optional[str] = None, skill_id: Optional[str] = None,
         inputs: Optional[dict] = None, playbook_id: Optional[str] = None,
+        task_id: Optional[str] = None,
     ) -> dict:
         """Guide an agent through a declared workflow with optional trusted dispatch.
 
-        Actions: list; select(query); recommend(query); start(workflow_id); next(run_id);
+        Actions: prepare_task(query); list; select(query, task_id); recommend(query, task_id);
+        start(workflow_id, task_id); next(run_id);
         execute_step(run_id, step_id, inputs) through a trusted configured executor;
         complete(run_id, step_id, artifacts, evidence);
         choose(run_id, step_id, target_id, reason); skip(run_id, step_id, reason);
@@ -265,7 +271,7 @@ def build_server(
         return await asyncio.to_thread(
             _agent_workflow_sync, action, workflow_id, run_id, step_id,
             artifacts, evidence, query, target_id, reason, skill_id, inputs,
-            playbook_id,
+            playbook_id, task_id,
         )
 
     @server.tool()

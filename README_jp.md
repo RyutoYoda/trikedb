@@ -164,6 +164,7 @@ workflows:
 成果物と合格した検証の参照先が必要になる。JUnitレポートやGitHub Actionsの実行結果を
 照合するゲートも宣言できる。認証情報はYAMLに記載しない。[架空のサンプル](examples/agent_workflow_decision.yaml)
 と[ツール仕様](docs/REFERENCE.md#agent-workflow-mcp)を参照。
+ワークフロー選択より前に全タスクへ渡す共通ガイドは、`type: playbook` ノードに `scope: global` を設定します。共通ガイドを宣言した場合、MCPサーバーは `prepare_task` → `recommend` / `select` / `list` → `start` をゲートし、選択を同じタスクに結び付け、実行記録には本文でなくハッシュだけを保存します。これは本文を渡した証明であり、モデルが従った保証ではありません。[架空のサンプル](examples/agent_global_playbook.yaml)を参照。
 
 ### ワークフローを表示する
 

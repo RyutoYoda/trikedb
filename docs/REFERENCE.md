@@ -1014,14 +1014,38 @@ referenced scripts are not fetched or executed. See
 [`examples/agent_playbook.yaml`](../examples/agent_playbook.yaml) and its linked
 [`sample-review.md`](../examples/playbooks/sample-review.md).
 
+For guidance that applies before workflow selection, declare an unlinked
+`type: playbook` node with `scope: global`, a graph-local `.md` `path`, and an
+optional `priority`. The agent calls `prepare_task(query)` first; it returns the
+Markdown and a short-lived `task_id` bound to the authenticated caller when the
+transport provides an identity, but does not store the task
+text or Markdown in the run ledger. The agent reads that response, then calls
+`recommend(query, task_id)` and explicitly chooses a candidate. When global
+playbooks exist, `list`, `select`, `recommend`, and `start` reject missing,
+expired, replayed, or stale task IDs; selection is recorded against that task ID.
+`start` accepts only a workflow previously returned by `list`, `select`, or
+`recommend` with that task ID. It includes the delivered
+playbook digest in the run. Global files are UTF-8, up to 200 KB each and 1 MB combined. This
+gate proves that MCP delivered the declared guidance before a run; it cannot
+prove the model understood or followed it, and MCP instructions cannot force a
+host client to call TrikeDB for every incoming prompt. Keep critical requirements
+in machine-checked workflow gates. See
+[`examples/agent_global_playbook.yaml`](../examples/agent_global_playbook.yaml).
+Without a global playbook, `prepare_task` returns an empty list and no task ID;
+existing `list` / `select` / `recommend` / `start` calls keep working unchanged.
+The Cloudflare Worker example does not yet implement `scope: global`; use the
+standard MCP server for this bootstrap flow until the Worker adapter has its own
+preparation-context storage and parity tests.
+
 Call the **one** `agent_workflow` tool with these actions:
 
 | Action | Arguments | Result |
 |---|---|---|
-| `list` | none | Workflow IDs, labels and step counts |
-| `select` | `query` | Ranked lexical matches, matched terms and a reason; no run is started |
-| `recommend` | `query` | Ranked matches including linked playbooks, priorities and matched terms; no run is started |
-| `start` | `workflow_id` | New `run_id` and root `ready` steps |
+| `prepare_task` | `query` | Delivers shared global playbooks and returns a short-lived `task_id` when configured |
+| `list` | `task_id` when required | Workflow IDs, labels and step counts |
+| `select` | `query`, `task_id` when required | Ranked lexical matches, matched terms and a reason; no run is started |
+| `recommend` | `query`, `task_id` when required | Ranked matches including linked playbooks, priorities and matched terms; no run is started |
+| `start` | `workflow_id`, `task_id` when required | New `run_id` and root `ready` steps |
 | `next` | `run_id` | Current ready steps and recorded completions |
 | `execute_step` | `run_id`, `step_id`, `inputs` | Dispatches a ready step through the host's trusted MCP adapter and records its receipt |
 | `complete` | `run_id`, `step_id`, `artifacts`, `evidence` | Records a ready step and returns newly ready steps |
