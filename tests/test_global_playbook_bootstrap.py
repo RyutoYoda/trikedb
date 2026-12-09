@@ -146,3 +146,15 @@ def test_global_playbooks_require_bootstrap_before_recommendation(tmp_path):
     recommended = _call(server, "recommend", query="Prepare a sample report",
                         task_id=prepared["task_id"])
     assert recommended["candidates"][0]["id"] == "prepare-report"
+
+
+def test_list_after_prepare_task_returns_workflows_and_allows_start(tmp_path):
+    server, _ = _server(tmp_path)
+    prepared = _call(server, "prepare_task", query="Prepare a sample report")
+
+    listed = _call(server, "list", task_id=prepared["task_id"])
+
+    assert [item["id"] for item in listed["workflows"]] == ["prepare-report"]
+    started = _call(server, "start", workflow_id="prepare-report",
+                    task_id=prepared["task_id"])
+    assert started["run_id"]
