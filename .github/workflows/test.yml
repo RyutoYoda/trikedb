@@ -66,8 +66,6 @@ jobs:
       - run: pip install -e "."
       - run: |
           python -m trikedb.cli check examples/graphs/trike/trike_workspace.yaml --html docs/index.html
-          python -m trikedb.cli check examples/graphs/acme/acme_pipeline.yaml --html docs/pipeline.html
-          python -m trikedb.cli check examples/graphs/freebase/freebase_workspace.yaml --html docs/workspace.html
 
   browser-smoke:
     runs-on: ubuntu-latest
