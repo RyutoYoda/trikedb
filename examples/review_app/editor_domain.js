@@ -7,6 +7,7 @@ const COMMON_NODE_TYPES = [
 
 const RELATION_LABELS = {
   USES: { en: "Uses", ja: "使う" },
+  READ: { en: "Reads", ja: "読む" },
   READS: { en: "Reads", ja: "読む" },
   READS_FROM: { en: "Reads from", ja: "読む" },
   WRITES_TO: { en: "Writes to", ja: "書き込む" },
@@ -19,7 +20,7 @@ const RELATION_LABELS = {
 // Other ontology predicates (events, ownership, pipeline flow, etc.) remain
 // available in the general graph editor, not in this focused picker.
 const STEP_RELATION_PREDICATES = [
-  "USES", "READS_FROM", "WRITES_TO", "DOCUMENTED_IN", "HAS_CONVENTION",
+  "USES", "READ", "READS_FROM", "WRITES_TO", "DOCUMENTED_IN", "HAS_CONVENTION",
 ];
 
 export function nodeTypeChoices(graph) {
@@ -33,6 +34,7 @@ export function suggestedNodeType(predicate) {
   return ({
     USES: "service",
     READS_FROM: "dataset",
+    READ: "dataset",
     WRITES_TO: "dataset",
     DOCUMENTED_IN: "document",
     HAS_CONVENTION: "rule",
