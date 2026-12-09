@@ -1,127 +1,176 @@
-nodes:
-  Mysophobia: {type: medicine}
-  Soviet occupation of the Baltic states: {type: location}
-  Tesla turbine: {type: symbols}
-  Noma pony: {type: biology}
-  Electricity: {type: education}
-  Wardenclyffe Tower: {type: symbols}
-  Typhoon Mireille: {type: meteorology}
-  Typhoon Vera: {type: meteorology}
-  MTV2: {type: broadcast}
-  Dyslexia: {type: medicine}
-  KZON: {type: broadcast}
-  Suntory: {type: distilled_spirits}
-  Túpac Amaru: {type: symbols}
-  Belgrade Nikola Tesla Airport: {type: symbols}
-  Japanese Ministry of Finance: {type: government}
-  Big R Radio - 108.1 JAMZ: {type: broadcast}
-  National Institute of Radiological Sciences: {type: government}
-  Tesla coil: {type: law}
-  Tesla Motors: {type: symbols}
-  Japanese bantam: {type: biology}
-  JellyRadio.com: {type: broadcast}
-  Shimbun Akahata: {type: periodicals}
-  Russian Civil War: {type: location}
-  Tesla Boy: {type: symbols}
-  Tesla Roadster: {type: symbols}
-  Caitlyn Jenner: {type: people}
-  Tupac Shakur: {type: music}
-  MTV: {type: broadcast}
-  Neon lamp: {type: law}
-  '1Club.FM: Tha Flava (Uncensored)': {type: broadcast}
-  Baltic Offensive: {type: location}
-  Operation Bagration: {type: location}
-  Stars and Stripes: {type: periodicals}
-  Wireless telegraphy: {type: law}
-  Nikola Tesla: {type: book}
-  Eidetic memory: {type: medicine}
-  Alternating current: {type: law}
-  IEEE Nikola Tesla Award: {type: symbols}
-  Japan: {type: location}
-  Baltic states: {type: location}
-  Typhoon Oliwa: {type: meteorology}
-  Agatha Award: {type: symbols}
-  Graceland University: {type: education}
-  Newtown High School: {type: education}
-  Agatha Christie: {type: film}
-  Tesla: {type: symbols}
-  Three-phase electric power: {type: law}
-  Tropical Storm Linfa: {type: meteorology}
-  Asahi Super Dry: {type: food}
-  Typhoon Phanfone: {type: meteorology}
-  Attention deficit hyperactivity disorder: {type: medicine}
-  American Institute of Electrical Engineers: {type: organization}
-  Northern Crusades: {type: location}
-  Occupation of the Baltic states: {type: location}
-  Túpac Amaru II: {type: symbols}
-triples:
-- {s: Operation Bagration, p: time.event.locations, o: Baltic states}
-- {s: Baltic Offensive, p: time.event.locations, o: Baltic states}
-- {s: Russian Civil War, p: time.event.locations, o: Baltic states}
-- {s: Soviet occupation of the Baltic states, p: time.event.locations, o: Baltic states}
-- {s: Northern Crusades, p: time.event.locations, o: Baltic states}
-- {s: Occupation of the Baltic states, p: time.event.locations, o: Baltic states}
-- {s: Nikola Tesla, p: symbols.name_source.namesakes, o: IEEE Nikola Tesla Award}
-- {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Belgrade Nikola Tesla Airport}
-- {s: Nikola Tesla, p: organization.organization_founder.organizations_founded, o: American Institute of Electrical Engineers}
-- {s: Nikola Tesla, p: royalty.chivalric_order_member.belongs_to_order, o: m.0zbg51c}
-- {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Tesla Motors}
-- {s: Nikola Tesla, p: law.inventor.inventions, o: Tesla coil}
-- {s: Nikola Tesla, p: medicine.notable_person_with_medical_condition.condition, o: Mysophobia}
-- {s: Nikola Tesla, p: law.inventor.inventions, o: Three-phase electric power}
-- {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Tesla turbine}
-- {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Tesla}
-- {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Tesla Boy}
-- {s: Nikola Tesla, p: royalty.chivalric_order_member.belongs_to_order, o: m.0zbg4_p}
-- {s: Nikola Tesla, p: medicine.notable_person_with_medical_condition.condition, o: Eidetic memory}
-- {s: Nikola Tesla, p: law.inventor.inventions, o: Neon lamp}
-- {s: Nikola Tesla, p: law.inventor.inventions, o: Alternating current}
-- {s: Nikola Tesla, p: education.academic.research_areas, o: Electricity}
-- {s: Nikola Tesla, p: law.inventor.inventions, o: Wireless telegraphy}
-- {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Wardenclyffe Tower}
-- {s: Nikola Tesla, p: opera.opera_character.operas_appears_in, o: m.0hzjtlk}
-- {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Tesla Roadster}
-- {s: Nikola Tesla, p: royalty.chivalric_order_member.belongs_to_order, o: m.08ssbfd}
-- {s: Japan, p: military.military_combatant.military_conflicts, o: m.09j37lx}
-- {s: Japan, p: meteorology.cyclone_affected_area.cyclones, o: Tropical Storm Linfa}
-- {s: Japan, p: organization.organization_member.member_of, o: m.04ddtry}
-- {s: Japan, p: organization.organization_member.member_of, o: m.05kyq97}
-- {s: Japan, p: periodicals.newspaper_circulation_area.newspapers, o: Shimbun Akahata}
-- {s: Japan, p: military.military_combatant.military_conflicts, o: m.04yyxwj}
-- {s: Japan, p: government.governmental_jurisdiction.agencies, o: Japanese Ministry of Finance}
-- {s: Japan, p: meteorology.cyclone_affected_area.cyclones, o: Typhoon Vera}
-- {s: Japan, p: meteorology.cyclone_affected_area.cyclones, o: Typhoon Mireille}
-- {s: Japan, p: biology.breed_origin.breeds_originating_here, o: Noma pony}
-- {s: Japan, p: military.military_combatant.military_conflicts, o: m.04yys71}
-- {s: Japan, p: food.beer_country_region.beers_from_here, o: Asahi Super Dry}
-- {s: Japan, p: meteorology.cyclone_affected_area.cyclones, o: Typhoon Oliwa}
-- {s: Japan, p: military.military_combatant.military_conflicts, o: m.0h_h0_4}
-- {s: Japan, p: periodicals.newspaper_circulation_area.newspapers, o: Stars and Stripes}
-- {s: Japan, p: distilled_spirits.spirit_producing_region.distilleries, o: Suntory}
-- {s: Japan, p: government.governmental_jurisdiction.governing_officials, o: m.0rypt2m}
-- {s: Japan, p: government.governmental_jurisdiction.governing_officials, o: m.0hc8n1r}
-- {s: Japan, p: biology.breed_origin.breeds_originating_here, o: Japanese bantam}
-- {s: Japan, p: military.military_combatant.military_conflicts, o: m.047_3yr}
-- {s: Japan, p: government.governmental_jurisdiction.agencies, o: National Institute of Radiological Sciences}
-- {s: Japan, p: meteorology.cyclone_affected_area.cyclones, o: Typhoon Phanfone}
-- {s: Japan, p: government.governmental_jurisdiction.governing_officials, o: m.0nf_wp2}
-- {s: Agatha Christie, p: royalty.chivalric_order_member.belongs_to_order, o: m.07j9c3r}
-- {s: Agatha Christie, p: symbols.name_source.namesakes, o: Agatha Award}
-- {s: Tupac Shakur, p: broadcast.artist.content, o: Big R Radio - 108.1 JAMZ}
-- {s: Tupac Shakur, p: broadcast.artist.content, o: MTV2}
-- {s: Tupac Shakur, p: broadcast.artist.content, o: MTV}
-- {s: Tupac Shakur, p: broadcast.artist.content, o: KZON}
-- {s: Tupac Shakur, p: broadcast.artist.content, o: '1Club.FM: Tha Flava (Uncensored)'}
-- {s: Tupac Shakur, p: symbols.namesake.named_after, o: Túpac Amaru}
-- {s: Tupac Shakur, p: broadcast.artist.content, o: JellyRadio.com}
-- {s: Tupac Shakur, p: symbols.namesake.named_after, o: Túpac Amaru II}
-- {s: Caitlyn Jenner, p: medicine.notable_person_with_medical_condition.condition, o: Attention deficit hyperactivity disorder}
-- {s: Caitlyn Jenner, p: medicine.notable_person_with_medical_condition.condition, o: Dyslexia}
-- {s: Caitlyn Jenner, p: olympics.olympic_athlete.medals_won, o: m.07ygz5n}
-- {s: m.0n0m72r, p: education.education.student, o: Caitlyn Jenner}
-- {s: Attention deficit hyperactivity disorder, p: medicine.disease.notable_people_with_this_condition, o: Caitlyn Jenner}
-- {s: m.07ygz5n, p: olympics.olympic_medal_honor.medalist, o: Caitlyn Jenner}
-- {s: Dyslexia, p: medicine.disease.notable_people_with_this_condition, o: Caitlyn Jenner}
-- {s: m.0n11mw9, p: education.education.student, o: Caitlyn Jenner}
-- {s: m.0n11mw9, p: education.education.institution, o: Graceland University}
-- {s: m.0n0m72r, p: education.education.institution, o: Newtown High School}
+ontology:
+  predicates: {}
+  nodes:
+    Mysophobia: {type: medicine}
+    Soviet occupation of the Baltic states: {type: location}
+    Tesla turbine: {type: symbols}
+    Noma pony: {type: biology}
+    Electricity: {type: education}
+    Wardenclyffe Tower: {type: symbols}
+    Typhoon Mireille: {type: meteorology}
+    Typhoon Vera: {type: meteorology}
+    MTV2: {type: broadcast}
+    Dyslexia: {type: medicine}
+    KZON: {type: broadcast}
+    Suntory: {type: distilled_spirits}
+    Túpac Amaru: {type: symbols}
+    Belgrade Nikola Tesla Airport: {type: symbols}
+    Japanese Ministry of Finance: {type: government}
+    Big R Radio - 108.1 JAMZ: {type: broadcast}
+    National Institute of Radiological Sciences: {type: government}
+    Tesla coil: {type: law}
+    Tesla Motors: {type: symbols}
+    Japanese bantam: {type: biology}
+    JellyRadio.com: {type: broadcast}
+    Shimbun Akahata: {type: periodicals}
+    Russian Civil War: {type: location}
+    Tesla Boy: {type: symbols}
+    Tesla Roadster: {type: symbols}
+    Caitlyn Jenner: {type: people}
+    Tupac Shakur: {type: music}
+    MTV: {type: broadcast}
+    Neon lamp: {type: law}
+    '1Club.FM: Tha Flava (Uncensored)': {type: broadcast}
+    Baltic Offensive: {type: location}
+    Operation Bagration: {type: location}
+    Stars and Stripes: {type: periodicals}
+    Wireless telegraphy: {type: law}
+    Nikola Tesla: {type: book}
+    Eidetic memory: {type: medicine}
+    Alternating current: {type: law}
+    IEEE Nikola Tesla Award: {type: symbols}
+    Japan: {type: location}
+    Baltic states: {type: location}
+    Typhoon Oliwa: {type: meteorology}
+    Agatha Award: {type: symbols}
+    Graceland University: {type: education}
+    Newtown High School: {type: education}
+    Agatha Christie: {type: film}
+    Tesla: {type: symbols}
+    Three-phase electric power: {type: law}
+    Tropical Storm Linfa: {type: meteorology}
+    Asahi Super Dry: {type: food}
+    Typhoon Phanfone: {type: meteorology}
+    Attention deficit hyperactivity disorder: {type: medicine}
+    American Institute of Electrical Engineers: {type: organization}
+    Northern Crusades: {type: location}
+    Occupation of the Baltic states: {type: location}
+    Túpac Amaru II: {type: symbols}
+  triples:
+    - {s: Operation Bagration, p: time.event.locations, o: Baltic states}
+    - {s: Baltic Offensive, p: time.event.locations, o: Baltic states}
+    - {s: Russian Civil War, p: time.event.locations, o: Baltic states}
+    - s: Soviet occupation of the Baltic states
+      p: time.event.locations
+      o: Baltic states
+    - {s: Northern Crusades, p: time.event.locations, o: Baltic states}
+    - {s: Occupation of the Baltic states, p: time.event.locations, o: Baltic states}
+    - {s: Nikola Tesla, p: symbols.name_source.namesakes, o: IEEE Nikola Tesla Award}
+    - s: Nikola Tesla
+      p: symbols.name_source.namesakes
+      o: Belgrade Nikola Tesla Airport
+    - s: Nikola Tesla
+      p: organization.organization_founder.organizations_founded
+      o: American Institute of Electrical Engineers
+    - s: Nikola Tesla
+      p: royalty.chivalric_order_member.belongs_to_order
+      o: m.0zbg51c
+    - {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Tesla Motors}
+    - {s: Nikola Tesla, p: law.inventor.inventions, o: Tesla coil}
+    - s: Nikola Tesla
+      p: medicine.notable_person_with_medical_condition.condition
+      o: Mysophobia
+    - {s: Nikola Tesla, p: law.inventor.inventions, o: Three-phase electric power}
+    - {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Tesla turbine}
+    - {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Tesla}
+    - {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Tesla Boy}
+    - s: Nikola Tesla
+      p: royalty.chivalric_order_member.belongs_to_order
+      o: m.0zbg4_p
+    - s: Nikola Tesla
+      p: medicine.notable_person_with_medical_condition.condition
+      o: Eidetic memory
+    - {s: Nikola Tesla, p: law.inventor.inventions, o: Neon lamp}
+    - {s: Nikola Tesla, p: law.inventor.inventions, o: Alternating current}
+    - {s: Nikola Tesla, p: education.academic.research_areas, o: Electricity}
+    - {s: Nikola Tesla, p: law.inventor.inventions, o: Wireless telegraphy}
+    - {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Wardenclyffe Tower}
+    - {s: Nikola Tesla, p: opera.opera_character.operas_appears_in, o: m.0hzjtlk}
+    - {s: Nikola Tesla, p: symbols.name_source.namesakes, o: Tesla Roadster}
+    - s: Nikola Tesla
+      p: royalty.chivalric_order_member.belongs_to_order
+      o: m.08ssbfd
+    - {s: Japan, p: military.military_combatant.military_conflicts, o: m.09j37lx}
+    - s: Japan
+      p: meteorology.cyclone_affected_area.cyclones
+      o: Tropical Storm Linfa
+    - {s: Japan, p: organization.organization_member.member_of, o: m.04ddtry}
+    - {s: Japan, p: organization.organization_member.member_of, o: m.05kyq97}
+    - s: Japan
+      p: periodicals.newspaper_circulation_area.newspapers
+      o: Shimbun Akahata
+    - {s: Japan, p: military.military_combatant.military_conflicts, o: m.04yyxwj}
+    - s: Japan
+      p: government.governmental_jurisdiction.agencies
+      o: Japanese Ministry of Finance
+    - {s: Japan, p: meteorology.cyclone_affected_area.cyclones, o: Typhoon Vera}
+    - {s: Japan, p: meteorology.cyclone_affected_area.cyclones, o: Typhoon Mireille}
+    - {s: Japan, p: biology.breed_origin.breeds_originating_here, o: Noma pony}
+    - {s: Japan, p: military.military_combatant.military_conflicts, o: m.04yys71}
+    - {s: Japan, p: food.beer_country_region.beers_from_here, o: Asahi Super Dry}
+    - {s: Japan, p: meteorology.cyclone_affected_area.cyclones, o: Typhoon Oliwa}
+    - {s: Japan, p: military.military_combatant.military_conflicts, o: m.0h_h0_4}
+    - s: Japan
+      p: periodicals.newspaper_circulation_area.newspapers
+      o: Stars and Stripes
+    - s: Japan
+      p: distilled_spirits.spirit_producing_region.distilleries
+      o: Suntory
+    - s: Japan
+      p: government.governmental_jurisdiction.governing_officials
+      o: m.0rypt2m
+    - s: Japan
+      p: government.governmental_jurisdiction.governing_officials
+      o: m.0hc8n1r
+    - {s: Japan, p: biology.breed_origin.breeds_originating_here, o: Japanese bantam}
+    - {s: Japan, p: military.military_combatant.military_conflicts, o: m.047_3yr}
+    - s: Japan
+      p: government.governmental_jurisdiction.agencies
+      o: National Institute of Radiological Sciences
+    - {s: Japan, p: meteorology.cyclone_affected_area.cyclones, o: Typhoon Phanfone}
+    - s: Japan
+      p: government.governmental_jurisdiction.governing_officials
+      o: m.0nf_wp2
+    - s: Agatha Christie
+      p: royalty.chivalric_order_member.belongs_to_order
+      o: m.07j9c3r
+    - {s: Agatha Christie, p: symbols.name_source.namesakes, o: Agatha Award}
+    - {s: Tupac Shakur, p: broadcast.artist.content, o: Big R Radio - 108.1 JAMZ}
+    - {s: Tupac Shakur, p: broadcast.artist.content, o: MTV2}
+    - {s: Tupac Shakur, p: broadcast.artist.content, o: MTV}
+    - {s: Tupac Shakur, p: broadcast.artist.content, o: KZON}
+    - s: Tupac Shakur
+      p: broadcast.artist.content
+      o: '1Club.FM: Tha Flava (Uncensored)'
+    - {s: Tupac Shakur, p: symbols.namesake.named_after, o: Túpac Amaru}
+    - {s: Tupac Shakur, p: broadcast.artist.content, o: JellyRadio.com}
+    - {s: Tupac Shakur, p: symbols.namesake.named_after, o: Túpac Amaru II}
+    - s: Caitlyn Jenner
+      p: medicine.notable_person_with_medical_condition.condition
+      o: Attention deficit hyperactivity disorder
+    - s: Caitlyn Jenner
+      p: medicine.notable_person_with_medical_condition.condition
+      o: Dyslexia
+    - {s: Caitlyn Jenner, p: olympics.olympic_athlete.medals_won, o: m.07ygz5n}
+    - {s: m.0n0m72r, p: education.education.student, o: Caitlyn Jenner}
+    - s: Attention deficit hyperactivity disorder
+      p: medicine.disease.notable_people_with_this_condition
+      o: Caitlyn Jenner
+    - {s: m.07ygz5n, p: olympics.olympic_medal_honor.medalist, o: Caitlyn Jenner}
+    - s: Dyslexia
+      p: medicine.disease.notable_people_with_this_condition
+      o: Caitlyn Jenner
+    - {s: m.0n11mw9, p: education.education.student, o: Caitlyn Jenner}
+    - {s: m.0n11mw9, p: education.education.institution, o: Graceland University}
+    - {s: m.0n0m72r, p: education.education.institution, o: Newtown High School}
+  workflows: {}

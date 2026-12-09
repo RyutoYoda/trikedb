@@ -1,428 +1,431 @@
-nodes:
-  Murder on the Orient Express: {type: film}
-  A Caribbean Mystery: {type: film}
-  The Secret of Nikola Tesla: {type: film}
-  They Do It with Mirrors: {type: film}
-  I'm a Celebrity...Get Me Out of Here!: {type: tv}
-  Puyo Puyo 7: {type: cvg}
-  Nikola Tesla: {type: book}
-  Mojipittan: {type: cvg}
-  Dead Man's Folly: {type: film}
-  The Mirror Crack'd: {type: film}
-  Evil under the Sun: {type: film}
-  Crooked House: {type: film}
-  Love from a Stranger: {type: film}
-  Caitlyn Jenner: {type: people}
-  And Then There Were None: {type: film}
-  Why Didn't They Ask Evans?: {type: film}
-  Def Jam's How to Be a Player: {type: film}
-  Tarka: {type: film}
-  Murder, She Said: {type: film}
-  Appointment with Death: {type: film}
-  Murder Most Foul: {type: film}
-  Gumnaam: {type: film}
-  Desyat Negrityat: {type: film}
-  Ten Little Indians: {type: film}
-  Can't Stop the Music: {type: film}
-  The Man in the Brown Suit: {type: film}
-  'Assassin''s Creed: Revelations (360 JP)': {type: cvg}
-  Tales of a Third Grade Nothing: {type: tv}
-  Murder with Mirrors: {type: film}
-  Angelique Trois: {type: cvg}
-  The Passing of Mr. Quin: {type: film}
-  Towards Zero: {type: film}
-  Evil Under the Sun: {type: film}
-  Alibi: {type: film}
-  Him/Herself: {type: tv}
-  Ayakashi no Shiro: {type: cvg}
-  Dirty Tennis: {type: film}
-  The Alphabet Murders: {type: film}
-  Sabotage: {type: film}
-  Agatha Christie: {type: film}
-  Agatha Christie's Seven Dials Mystery: {type: film}
-  Mario & Sonic at the Olympic Winter Games: {type: cvg}
-  The Pale Horse: {type: film}
-  Le Grand Alibi: {type: film}
-  'Marple: A Murder Is Announced': {type: film}
-  Witness for the Prosecution: {type: film}
-  Ordeal By Innocence: {type: film}
-  Murder At The Gallop: {type: film}
-  Death on the Nile: {type: film}
-  Season 1, Episode 5: {type: tv}
-  Minna de Puyo Puyo: {type: cvg}
-  The Mirror Crack'd From Side To Side: {type: film}
-  Dhund: {type: film}
-  Shubho Mahurat: {type: film}
-  Adhey Kangal: {type: film}
-  Cosmic Walker: {type: cvg}
-  Bruce Jenner: {type: tv}
-  Ordeal by Innocence: {type: film}
-  'Tupac: Resurrection': {type: film}
-  'Agatha Christie: The Pale Horse': {type: film}
-  Sonic Adventure: {type: cvg}
-  Chupi Chupi Aashey: {type: film}
-  Japan: {type: location}
-  Grambling's White Tiger: {type: film}
-  Tupac Shakur: {type: music}
-  'Tupac: Hip Hop Genius': {type: film}
-  Zak Farrell: {type: tv}
-  Crime Is Our Business: {type: film}
-  Sonic Kart 3DX: {type: cvg}
-  Power Smash 4: {type: cvg}
-  Endless Night: {type: film}
-  'Agatha Christie''s Miss Marple: 4:50 from Paddington': {type: film}
-triples:
-- s: Nikola Tesla
-  p: film.film_character.portrayed_in_films
-  o: m.0220wkr
-- s: Nikola Tesla
-  p: film.film_subject.films
-  o: The Secret of Nikola Tesla
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: Puyo Puyo 7
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: Angelique Trois
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: 'Assassin''s Creed: Revelations (360 JP)'
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: Mario & Sonic at the Olympic Winter Games
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: Ayakashi no Shiro
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: Sonic Adventure
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: Cosmic Walker
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: Power Smash 4
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: Minna de Puyo Puyo
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: Sonic Kart 3DX
-- s: Japan
-  p: cvg.computer_game_region.versions_released_in_this_region
-  o: Mojipittan
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Sabotage
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Desyat Negrityat
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Crime Is Our Business
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: The Mirror Crack'd
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: The Man in the Brown Suit
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: And Then There Were None
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Dead Man's Folly
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Murder on the Orient Express
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Adhey Kangal
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Chupi Chupi Aashey
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Agatha Christie's Seven Dials Mystery
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: The Passing of Mr. Quin
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Death on the Nile
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Dhund
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: 'Agatha Christie''s Miss Marple: 4:50 from Paddington'
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: A Caribbean Mystery
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Endless Night
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Shubho Mahurat
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Ordeal By Innocence
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Witness for the Prosecution
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Evil under the Sun
-- s: Agatha Christie
-  p: film.writer.film
-  o: The Mirror Crack'd
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Gumnaam
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: 'Agatha Christie: The Pale Horse'
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: The Pale Horse
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Ten Little Indians
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Why Didn't They Ask Evans?
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: They Do It with Mirrors
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Le Grand Alibi
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: 'Marple: A Murder Is Announced'
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Murder At The Gallop
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Appointment with Death
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Murder, She Said
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Crooked House
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Ordeal by Innocence
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: The Alphabet Murders
-- s: Agatha Christie
-  p: tv.tv_writer.tv_programs
-  o: m.0t_5y45
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Alibi
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Murder Most Foul
-- s: Agatha Christie
-  p: tv.tv_character.appeared_in_tv_episodes
-  o: m.04hxkym
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Tarka
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Evil Under the Sun
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Murder with Mirrors
-- s: Agatha Christie
-  p: film.film_character.portrayed_in_films
-  o: m.02vbg_8
-- s: Agatha Christie
-  p: film.film_character.portrayed_in_films
-  o: m.0cg0qdd
-- s: Agatha Christie
-  p: film.film_character.portrayed_in_films
-  o: m.04j1d2v
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Towards Zero
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: The Mirror Crack'd From Side To Side
-- s: Agatha Christie
-  p: film.film_story_contributor.film_story_credits
-  o: Love from a Stranger
-- s: Tupac Shakur
-  p: tv.tv_actor.guest_roles
-  o: m.09p1r83
-- s: Tupac Shakur
-  p: film.music_contributor.film
-  o: Def Jam's How to Be a Player
-- s: Tupac Shakur
-  p: film.person_or_entity_appearing_in_film.films
-  o: m.0jmyz9j
-- s: Tupac Shakur
-  p: tv.tv_actor.guest_roles
-  o: m.0wk8n31
-- s: Tupac Shakur
-  p: film.actor.film
-  o: m.0jyn86
-- s: Tupac Shakur
-  p: film.person_or_entity_appearing_in_film.films
-  o: m.0jmyz7m
-- s: Tupac Shakur
-  p: film.actor.film
-  o: m.02vcpnk
-- s: Tupac Shakur
-  p: film.actor.film
-  o: m.02vcykh
-- s: Tupac Shakur
-  p: film.film_character.portrayed_in_films
-  o: m.0cgcc55
-- s: Tupac Shakur
-  p: film.person_or_entity_appearing_in_film.films
-  o: m.0cscmvw
-- s: Tupac Shakur
-  p: film.film_subject.films
-  o: 'Tupac: Hip Hop Genius'
-- s: Tupac Shakur
-  p: film.person_or_entity_appearing_in_film.films
-  o: m.0jmyz8n
-- s: Tupac Shakur
-  p: film.person_or_entity_appearing_in_film.films
-  o: m.0jmyz7_
-- s: Tupac Shakur
-  p: film.music_contributor.film
-  o: 'Tupac: Resurrection'
-- s: Caitlyn Jenner
-  p: film.actor.film
-  o: m.0cs8grc
-- s: Caitlyn Jenner
-  p: tv.tv_actor.guest_roles
-  o: m.08ndrqp
-- s: Caitlyn Jenner
-  p: tv.tv_actor.guest_roles
-  o: m.052d3y6
-- s: Caitlyn Jenner
-  p: tv.tv_program_guest.appeared_on
-  o: m.0j8b4b7
-- s: Caitlyn Jenner
-  p: film.actor.film
-  o: m.01z02gc
-- s: Caitlyn Jenner
-  p: tv.tv_actor.starring_roles
-  o: m.0lhskb3
-- s: Caitlyn Jenner
-  p: film.actor.film
-  o: m.0gfsvdh
-- s: Caitlyn Jenner
-  p: tv.tv_actor.guest_roles
-  o: m.08ndrqz
-- s: Caitlyn Jenner
-  p: tv.tv_actor.guest_roles
-  o: m.0kcptrc
-- s: Caitlyn Jenner
-  p: tv.tv_personality.tv_regular_appearances
-  o: m.071g2d8
-- s: Caitlyn Jenner
-  p: tv.tv_actor.starring_roles
-  o: m.0bmlgdp
-- s: Caitlyn Jenner
-  p: film.actor.film
-  o: m.0cgnzpc
-- s: Caitlyn Jenner
-  p: tv.tv_actor.guest_roles
-  o: m.08ndrq9
-- s: Caitlyn Jenner
-  p: film.actor.film
-  o: m.0z5n9s0
-- s: Caitlyn Jenner
-  p: tv.tv_actor.starring_roles
-  o: m.040ryd3
-- s: Caitlyn Jenner
-  p: film.actor.film
-  o: m.0_vcp39
-- s: m.0gfsvdh
-  p: film.performance.actor
-  o: Caitlyn Jenner
-- s: m.0lhskb3
-  p: tv.regular_tv_appearance.actor
-  o: Caitlyn Jenner
-- s: m.0j8b4b7
-  p: tv.tv_guest_personal_appearance.person
-  o: Caitlyn Jenner
-- s: m.052d3y6
-  p: tv.tv_guest_role.actor
-  o: Caitlyn Jenner
-- s: m.01z02gc
-  p: film.performance.actor
-  o: Caitlyn Jenner
-- s: m.0kcptrc
-  p: tv.tv_guest_role.actor
-  o: Caitlyn Jenner
-- s: m.0z5n9s0
-  p: film.performance.actor
-  o: Caitlyn Jenner
-- s: m.0cgnzpc
-  p: film.performance.actor
-  o: Caitlyn Jenner
-- s: m.08ndrq9
-  p: tv.tv_guest_role.actor
-  o: Caitlyn Jenner
-- s: m.071g2d8
-  p: tv.tv_regular_personal_appearance.person
-  o: Caitlyn Jenner
-- s: m.0cs8grc
-  p: film.performance.actor
-  o: Caitlyn Jenner
-- s: m.0bmlgdp
-  p: tv.regular_tv_appearance.actor
-  o: Caitlyn Jenner
-- s: m.08ndrqp
-  p: tv.tv_guest_role.actor
-  o: Caitlyn Jenner
-- s: m.08ndrqz
-  p: tv.tv_guest_role.actor
-  o: Caitlyn Jenner
-- s: m.0_vcp39
-  p: film.performance.actor
-  o: Caitlyn Jenner
-- s: m.040ryd3
-  p: tv.regular_tv_appearance.actor
-  o: Caitlyn Jenner
-- s: m.0cs8grc
-  p: film.performance.film
-  o: Grambling's White Tiger
-- s: m.08ndrqp
-  p: tv.tv_guest_role.character
-  o: Zak Farrell
-- s: m.052d3y6
-  p: tv.tv_guest_role.episodes_appeared_in
-  o: Tales of a Third Grade Nothing
-- s: m.0j8b4b7
-  p: tv.tv_guest_personal_appearance.appearance_type
-  o: Him/Herself
-- s: m.0j8b4b7
-  p: tv.tv_guest_personal_appearance.episode
-  o: Bruce Jenner
-- s: m.01z02gc
-  p: film.performance.film
-  o: Can't Stop the Music
-- s: m.0lhskb3
-  p: tv.regular_tv_appearance.series
-  o: I'm a Celebrity...Get Me Out of Here!
-- s: m.0gfsvdh
-  p: film.performance.film
-  o: Dirty Tennis
-- s: m.0gfsvdh
-  p: film.performance.special_performance_type
-  o: Him/Herself
-- s: m.08ndrqz
-  p: tv.tv_guest_role.episodes_appeared_in
-  o: Season 1, Episode 5
+ontology:
+  predicates: {}
+  nodes:
+    Murder on the Orient Express: {type: film}
+    A Caribbean Mystery: {type: film}
+    The Secret of Nikola Tesla: {type: film}
+    They Do It with Mirrors: {type: film}
+    I'm a Celebrity...Get Me Out of Here!: {type: tv}
+    Puyo Puyo 7: {type: cvg}
+    Nikola Tesla: {type: book}
+    Mojipittan: {type: cvg}
+    Dead Man's Folly: {type: film}
+    The Mirror Crack'd: {type: film}
+    Evil under the Sun: {type: film}
+    Crooked House: {type: film}
+    Love from a Stranger: {type: film}
+    Caitlyn Jenner: {type: people}
+    And Then There Were None: {type: film}
+    Why Didn't They Ask Evans?: {type: film}
+    Def Jam's How to Be a Player: {type: film}
+    Tarka: {type: film}
+    Murder, She Said: {type: film}
+    Appointment with Death: {type: film}
+    Murder Most Foul: {type: film}
+    Gumnaam: {type: film}
+    Desyat Negrityat: {type: film}
+    Ten Little Indians: {type: film}
+    Can't Stop the Music: {type: film}
+    The Man in the Brown Suit: {type: film}
+    'Assassin''s Creed: Revelations (360 JP)': {type: cvg}
+    Tales of a Third Grade Nothing: {type: tv}
+    Murder with Mirrors: {type: film}
+    Angelique Trois: {type: cvg}
+    The Passing of Mr. Quin: {type: film}
+    Towards Zero: {type: film}
+    Evil Under the Sun: {type: film}
+    Alibi: {type: film}
+    Him/Herself: {type: tv}
+    Ayakashi no Shiro: {type: cvg}
+    Dirty Tennis: {type: film}
+    The Alphabet Murders: {type: film}
+    Sabotage: {type: film}
+    Agatha Christie: {type: film}
+    Agatha Christie's Seven Dials Mystery: {type: film}
+    Mario & Sonic at the Olympic Winter Games: {type: cvg}
+    The Pale Horse: {type: film}
+    Le Grand Alibi: {type: film}
+    'Marple: A Murder Is Announced': {type: film}
+    Witness for the Prosecution: {type: film}
+    Ordeal By Innocence: {type: film}
+    Murder At The Gallop: {type: film}
+    Death on the Nile: {type: film}
+    Season 1, Episode 5: {type: tv}
+    Minna de Puyo Puyo: {type: cvg}
+    The Mirror Crack'd From Side To Side: {type: film}
+    Dhund: {type: film}
+    Shubho Mahurat: {type: film}
+    Adhey Kangal: {type: film}
+    Cosmic Walker: {type: cvg}
+    Bruce Jenner: {type: tv}
+    Ordeal by Innocence: {type: film}
+    'Tupac: Resurrection': {type: film}
+    'Agatha Christie: The Pale Horse': {type: film}
+    Sonic Adventure: {type: cvg}
+    Chupi Chupi Aashey: {type: film}
+    Japan: {type: location}
+    Grambling's White Tiger: {type: film}
+    Tupac Shakur: {type: music}
+    'Tupac: Hip Hop Genius': {type: film}
+    Zak Farrell: {type: tv}
+    Crime Is Our Business: {type: film}
+    Sonic Kart 3DX: {type: cvg}
+    Power Smash 4: {type: cvg}
+    Endless Night: {type: film}
+    'Agatha Christie''s Miss Marple: 4:50 from Paddington': {type: film}
+  triples:
+    - s: Nikola Tesla
+      p: film.film_character.portrayed_in_films
+      o: m.0220wkr
+    - s: Nikola Tesla
+      p: film.film_subject.films
+      o: The Secret of Nikola Tesla
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: Puyo Puyo 7
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: Angelique Trois
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: 'Assassin''s Creed: Revelations (360 JP)'
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: Mario & Sonic at the Olympic Winter Games
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: Ayakashi no Shiro
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: Sonic Adventure
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: Cosmic Walker
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: Power Smash 4
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: Minna de Puyo Puyo
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: Sonic Kart 3DX
+    - s: Japan
+      p: cvg.computer_game_region.versions_released_in_this_region
+      o: Mojipittan
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Sabotage
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Desyat Negrityat
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Crime Is Our Business
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: The Mirror Crack'd
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: The Man in the Brown Suit
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: And Then There Were None
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Dead Man's Folly
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Murder on the Orient Express
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Adhey Kangal
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Chupi Chupi Aashey
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Agatha Christie's Seven Dials Mystery
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: The Passing of Mr. Quin
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Death on the Nile
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Dhund
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: 'Agatha Christie''s Miss Marple: 4:50 from Paddington'
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: A Caribbean Mystery
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Endless Night
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Shubho Mahurat
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Ordeal By Innocence
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Witness for the Prosecution
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Evil under the Sun
+    - s: Agatha Christie
+      p: film.writer.film
+      o: The Mirror Crack'd
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Gumnaam
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: 'Agatha Christie: The Pale Horse'
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: The Pale Horse
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Ten Little Indians
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Why Didn't They Ask Evans?
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: They Do It with Mirrors
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Le Grand Alibi
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: 'Marple: A Murder Is Announced'
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Murder At The Gallop
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Appointment with Death
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Murder, She Said
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Crooked House
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Ordeal by Innocence
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: The Alphabet Murders
+    - s: Agatha Christie
+      p: tv.tv_writer.tv_programs
+      o: m.0t_5y45
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Alibi
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Murder Most Foul
+    - s: Agatha Christie
+      p: tv.tv_character.appeared_in_tv_episodes
+      o: m.04hxkym
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Tarka
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Evil Under the Sun
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Murder with Mirrors
+    - s: Agatha Christie
+      p: film.film_character.portrayed_in_films
+      o: m.02vbg_8
+    - s: Agatha Christie
+      p: film.film_character.portrayed_in_films
+      o: m.0cg0qdd
+    - s: Agatha Christie
+      p: film.film_character.portrayed_in_films
+      o: m.04j1d2v
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Towards Zero
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: The Mirror Crack'd From Side To Side
+    - s: Agatha Christie
+      p: film.film_story_contributor.film_story_credits
+      o: Love from a Stranger
+    - s: Tupac Shakur
+      p: tv.tv_actor.guest_roles
+      o: m.09p1r83
+    - s: Tupac Shakur
+      p: film.music_contributor.film
+      o: Def Jam's How to Be a Player
+    - s: Tupac Shakur
+      p: film.person_or_entity_appearing_in_film.films
+      o: m.0jmyz9j
+    - s: Tupac Shakur
+      p: tv.tv_actor.guest_roles
+      o: m.0wk8n31
+    - s: Tupac Shakur
+      p: film.actor.film
+      o: m.0jyn86
+    - s: Tupac Shakur
+      p: film.person_or_entity_appearing_in_film.films
+      o: m.0jmyz7m
+    - s: Tupac Shakur
+      p: film.actor.film
+      o: m.02vcpnk
+    - s: Tupac Shakur
+      p: film.actor.film
+      o: m.02vcykh
+    - s: Tupac Shakur
+      p: film.film_character.portrayed_in_films
+      o: m.0cgcc55
+    - s: Tupac Shakur
+      p: film.person_or_entity_appearing_in_film.films
+      o: m.0cscmvw
+    - s: Tupac Shakur
+      p: film.film_subject.films
+      o: 'Tupac: Hip Hop Genius'
+    - s: Tupac Shakur
+      p: film.person_or_entity_appearing_in_film.films
+      o: m.0jmyz8n
+    - s: Tupac Shakur
+      p: film.person_or_entity_appearing_in_film.films
+      o: m.0jmyz7_
+    - s: Tupac Shakur
+      p: film.music_contributor.film
+      o: 'Tupac: Resurrection'
+    - s: Caitlyn Jenner
+      p: film.actor.film
+      o: m.0cs8grc
+    - s: Caitlyn Jenner
+      p: tv.tv_actor.guest_roles
+      o: m.08ndrqp
+    - s: Caitlyn Jenner
+      p: tv.tv_actor.guest_roles
+      o: m.052d3y6
+    - s: Caitlyn Jenner
+      p: tv.tv_program_guest.appeared_on
+      o: m.0j8b4b7
+    - s: Caitlyn Jenner
+      p: film.actor.film
+      o: m.01z02gc
+    - s: Caitlyn Jenner
+      p: tv.tv_actor.starring_roles
+      o: m.0lhskb3
+    - s: Caitlyn Jenner
+      p: film.actor.film
+      o: m.0gfsvdh
+    - s: Caitlyn Jenner
+      p: tv.tv_actor.guest_roles
+      o: m.08ndrqz
+    - s: Caitlyn Jenner
+      p: tv.tv_actor.guest_roles
+      o: m.0kcptrc
+    - s: Caitlyn Jenner
+      p: tv.tv_personality.tv_regular_appearances
+      o: m.071g2d8
+    - s: Caitlyn Jenner
+      p: tv.tv_actor.starring_roles
+      o: m.0bmlgdp
+    - s: Caitlyn Jenner
+      p: film.actor.film
+      o: m.0cgnzpc
+    - s: Caitlyn Jenner
+      p: tv.tv_actor.guest_roles
+      o: m.08ndrq9
+    - s: Caitlyn Jenner
+      p: film.actor.film
+      o: m.0z5n9s0
+    - s: Caitlyn Jenner
+      p: tv.tv_actor.starring_roles
+      o: m.040ryd3
+    - s: Caitlyn Jenner
+      p: film.actor.film
+      o: m.0_vcp39
+    - s: m.0gfsvdh
+      p: film.performance.actor
+      o: Caitlyn Jenner
+    - s: m.0lhskb3
+      p: tv.regular_tv_appearance.actor
+      o: Caitlyn Jenner
+    - s: m.0j8b4b7
+      p: tv.tv_guest_personal_appearance.person
+      o: Caitlyn Jenner
+    - s: m.052d3y6
+      p: tv.tv_guest_role.actor
+      o: Caitlyn Jenner
+    - s: m.01z02gc
+      p: film.performance.actor
+      o: Caitlyn Jenner
+    - s: m.0kcptrc
+      p: tv.tv_guest_role.actor
+      o: Caitlyn Jenner
+    - s: m.0z5n9s0
+      p: film.performance.actor
+      o: Caitlyn Jenner
+    - s: m.0cgnzpc
+      p: film.performance.actor
+      o: Caitlyn Jenner
+    - s: m.08ndrq9
+      p: tv.tv_guest_role.actor
+      o: Caitlyn Jenner
+    - s: m.071g2d8
+      p: tv.tv_regular_personal_appearance.person
+      o: Caitlyn Jenner
+    - s: m.0cs8grc
+      p: film.performance.actor
+      o: Caitlyn Jenner
+    - s: m.0bmlgdp
+      p: tv.regular_tv_appearance.actor
+      o: Caitlyn Jenner
+    - s: m.08ndrqp
+      p: tv.tv_guest_role.actor
+      o: Caitlyn Jenner
+    - s: m.08ndrqz
+      p: tv.tv_guest_role.actor
+      o: Caitlyn Jenner
+    - s: m.0_vcp39
+      p: film.performance.actor
+      o: Caitlyn Jenner
+    - s: m.040ryd3
+      p: tv.regular_tv_appearance.actor
+      o: Caitlyn Jenner
+    - s: m.0cs8grc
+      p: film.performance.film
+      o: Grambling's White Tiger
+    - s: m.08ndrqp
+      p: tv.tv_guest_role.character
+      o: Zak Farrell
+    - s: m.052d3y6
+      p: tv.tv_guest_role.episodes_appeared_in
+      o: Tales of a Third Grade Nothing
+    - s: m.0j8b4b7
+      p: tv.tv_guest_personal_appearance.appearance_type
+      o: Him/Herself
+    - s: m.0j8b4b7
+      p: tv.tv_guest_personal_appearance.episode
+      o: Bruce Jenner
+    - s: m.01z02gc
+      p: film.performance.film
+      o: Can't Stop the Music
+    - s: m.0lhskb3
+      p: tv.regular_tv_appearance.series
+      o: I'm a Celebrity...Get Me Out of Here!
+    - s: m.0gfsvdh
+      p: film.performance.film
+      o: Dirty Tennis
+    - s: m.0gfsvdh
+      p: film.performance.special_performance_type
+      o: Him/Herself
+    - s: m.08ndrqz
+      p: tv.tv_guest_role.episodes_appeared_in
+      o: Season 1, Episode 5
+  workflows: {}

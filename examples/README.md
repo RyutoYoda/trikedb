@@ -1,14 +1,17 @@
 # Examples
 
-Every example is fictional. For the clearest end-to-end reference, start with
-[`graphs/acme/acme_pipeline.yaml`](graphs/acme/acme_pipeline.yaml). It combines
-a typed ontology, operational workflows, domain nodes, and factual triples in one
-readable graph. The focused examples below show optional features separately.
+Every example is fictional. For one example that covers the main patterns,
+start with [`ontology_all_patterns.yaml`](ontology_all_patterns.yaml). It shows
+typed nodes, predicates, triples and their action metadata, workflow shorthand,
+Playbooks, Skills, an MCP server, absolute IRIs, and RDF literal metadata.
+For a larger business graph, see
+[`graphs/acme/acme_pipeline.yaml`](graphs/acme/acme_pipeline.yaml).
 
 ## Choose an example
 
 | Goal | Example |
 | --- | --- |
+| See the main YAML patterns together | [`ontology_all_patterns.yaml`](ontology_all_patterns.yaml) |
 | Model workflow steps, gates, and branching | [`agent_workflow.yaml`](agent_workflow.yaml), [`agent_workflow_decision.yaml`](agent_workflow_decision.yaml) |
 | Attach workflow-specific Markdown guidance | [`agent_playbook.yaml`](agent_playbook.yaml) |
 | Deliver shared guidance before workflow selection | [`agent_global_playbook.yaml`](agent_global_playbook.yaml) |
@@ -20,7 +23,7 @@ readable graph. The focused examples below show optional features separately.
 
 ## Current conventions
 
-- Ordered workflows are authored under `workflows:`. Each step's `next` field
+- Ordered workflows are authored under `ontology.workflows:`. Each step's `next` field
   defines the flow; TrikeDB compiles this shorthand to ordinary graph nodes and
   relationships.
 - Reusable items are graph nodes with a `type`. Types such as `mcp_server`,
@@ -38,9 +41,11 @@ readable graph. The focused examples below show optional features separately.
 
 ## Which example should I read?
 
-- **Core graph format:** `graphs/acme/acme_pipeline.yaml` is the recommended
-  starting point for ontology predicates, typed nodes, workflows, and triples.
-  Its companion design document explains the fictional business context.
+- **All-in-one format reference:** `ontology_all_patterns.yaml` is the recommended
+  starting point for ontology predicates, typed nodes, workflow shorthand,
+  agent resources, actions, absolute IRIs, and RDF literal metadata.
+- **Larger business graph:** `graphs/acme/acme_pipeline.yaml` shows data lineage,
+  typed predicates, lifecycle history, and several realistic workflows.
 - **Agent resource extension:** `agent_resources/graph.yaml` adds global and
   workflow Playbooks, a required Skill, and an MCP server node. It demonstrates
   how those resources connect to workflow nodes; it is a focused extension, not
@@ -59,3 +64,6 @@ uvx --from trikedb trikedb mcp examples/agent_resources/graph.yaml
 The browser graph viewer is for exploring nodes, types, and relationships; the
 ontology editor is for changing a reviewed draft. Both work with the same YAML.
 See the [editor guide](review_app/README.md) for setup and GitHub App publishing.
+
+R2RML mappings and SHACL shapes remain separate standard Turtle files; they are
+not embedded into the graph YAML document.

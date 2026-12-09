@@ -1,392 +1,394 @@
-nodes:
-  Whoniverse: {type: fictional_universe}
-  Recurring Characters in the Hercule Poirot stories: {type: fictional_universe}
-  Ariadne Oliver: {type: fictional_universe}
-  Christine Redfern: {type: fictional_universe}
-  Bruce Jenner's Guide to the Olympics: {type: book}
-  Finding the Champion Within: {type: book}
-  Nikola Tesla: {type: book}
-  '''Death Ray'' for Planes': {type: book}
-  The Tupac Shakur Collection: {type: book}
-  Caitlyn Jenner: {type: people}
-  'My Inventions: The Autobiography of Nikola TeslaMy Inventions: The Autobiography of Nikola Tesla': {type: book}
-  'My Inventions: The Autobiography of Nikola Tesla': {type: book}
-  Superintendent Battle: {type: fictional_universe}
-  The Getaway Guide to Agatha Christie's England: {type: book}
-  Inspector Japp: {type: fictional_universe}
-  Agatha Christie and the Eleven Missing Days: {type: book}
-  The Fantastic Inventions of Nikola Tesla: {type: book}
-  The New Art of Projecting Concentrated Non-dispersive Energy Through Natural Media: {type: book}
-  Rapper: {type: fictional_universe}
-  The rose that grew from concrete: {type: book}
-  The Soviet Sacrifice of Spain: {type: book}
-  Male: {type: people}
-  Tesla said: {type: book}
-  Collected Articles and Lectures: {type: book}
-  The Wonder World To Be Created By Electricity: {type: book}
-  Tesla's New Device Like Bolts of Thor: {type: book}
-  Tupac: {type: book}
-  Tesla Predicts Ships Powered by Shore Beam: {type: book}
-  Tesla on Power Development and Future Marvels: {type: book}
-  Miss Marple: {type: fictional_universe}
-  Inventions, Researches and Writings of Nikola Tesla: {type: book}
-  A Machine to End War: {type: book}
-  Patenti: {type: book}
-  Lectures, Patents, Articles, 1856-1943: {type: book}
-  Correspondence with relatives: {type: book}
-  The Illustrated Tesla: {type: book}
-  Mrs. Castle: {type: fictional_universe}
-  'Wizard: the Life and Times of Nikola Tesla': {type: book}
-  Nikola Tesla Sees a Wireless Vision: {type: book}
-  Emily Brewster: {type: fictional_universe}
-  The True Wireless: {type: book}
-  Wonders of the Future: {type: book}
-  Selected Patent Wrappers from the National Archives: {type: book}
-  Our Future Motive Power: {type: book}
-  On Electricity: {type: book}
-  The Tesla Papers: {type: book}
-  Proposing the 'Death Ray' for Defense: {type: book}
-  Electrical Oscillators: {type: book}
-  AIDS the Last Great Plague: {type: book}
-  The Eternal Source of Energy of the Universe, Origin and Intensity of Cosmic Rays: {type: book}
-  Colorado Springs Notes, 1899–1900: {type: book}
-  Agatha Christie: {type: film}
-  Major Barry: {type: fictional_universe}
-  Gladys Narracott: {type: fictional_universe}
-  Rosamund Darnley: {type: fictional_universe}
-  The Problem of Increasing Human Energy: {type: book}
-  Very Truly Yours, Nikola Tesla: {type: book}
-  Some Personal Recollections: {type: book}
-  World System of Wireless Transmission of Energy: {type: book}
-  Aerial Defense 'Death-Beam' Offered to U. S. By Tesla: {type: book}
-  Horace Blatt: {type: fictional_universe}
-  Female: {type: people}
-  Arlena Stuart: {type: fictional_universe}
-  Kenneth Marshall: {type: fictional_universe}
-  Electric Drive for Battle Ships: {type: book}
-  Story of Youth Told by Age: {type: book}
-  Moji pronalasci =: {type: book}
-  Makoto: {type: fictional_universe}
-  Chief Constable Weston: {type: fictional_universe}
-  Light and other high frequency phenomena: {type: book}
-  How Cosmic Forces Shape Our Destinies: {type: book}
-  Hastings: {type: fictional_universe}
-  Parker Pyne: {type: fictional_universe}
-  The Inventions, Researches, and Writings of Nikola Tesla: {type: book}
-  Patrick Redfern: {type: fictional_universe}
-  'Empires of Light: Edison, Tesla, Westinghouse, and the Race to Electrify the World': {type: book}
-  Decathlon challenge: {type: book}
-  Transmission of power: {type: book}
-  'The Complete Christie: An Agatha Christie Encyclopedia': {type: book}
-  William: {type: fictional_universe}
-  Stephen Lane: {type: fictional_universe}
-  The Disturbing Influence of Solar Radiation On the Wireless Transmission of Energy: {type: book}
-  Raymond West: {type: fictional_universe}
-  Lionel Marshall: {type: fictional_universe}
-  Hercule Poirot: {type: fictional_universe}
-  Japan: {type: location}
-  The Rose That Grew from Concrete: {type: book}
-  Pioneer Radio Engineer Gives Views On Power: {type: book}
-  Tupac Shakur: {type: music}
-  Mr. Harley Quin: {type: fictional_universe}
-  The Wireless Tesla: {type: book}
-  The Complete Patents of Nikola Tesla: {type: book}
-  Famous Scientific Illusions: {type: book}
-triples:
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Famous Scientific Illusions
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: On Electricity
-- s: Nikola Tesla
-  p: book.book_subject.works
-  o: 'Wizard: the Life and Times of Nikola Tesla'
-- s: Nikola Tesla
-  p: fictional_universe.person_in_fiction.representations_in_fiction
-  o: Nikola Tesla
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: A Machine to End War
-- s: Nikola Tesla
-  p: fictional_universe.fictional_character.based_on
-  o: Nikola Tesla
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Very Truly Yours, Nikola Tesla
-- s: Nikola Tesla
-  p: fictional_universe.fictional_character.gender
-  o: Male
-- s: Nikola Tesla
-  p: book.author.book_editions_published
-  o: 'My Inventions: The Autobiography of Nikola TeslaMy Inventions: The Autobiography of Nikola Tesla'
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Eternal Source of Energy of the Universe, Origin and Intensity of Cosmic Rays
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Pioneer Radio Engineer Gives Views On Power
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Electric Drive for Battle Ships
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Collected Articles and Lectures
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: AIDS the Last Great Plague
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Wireless Tesla
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The New Art of Projecting Concentrated Non-dispersive Energy Through Natural Media
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Proposing the 'Death Ray' for Defense
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Aerial Defense 'Death-Beam' Offered to U. S. By Tesla
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Story of Youth Told by Age
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Colorado Springs Notes, 1899–1900
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Tesla Predicts Ships Powered by Shore Beam
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Inventions, Researches, and Writings of Nikola Tesla
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Our Future Motive Power
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Patenti
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Nikola Tesla Sees a Wireless Vision
-- s: Nikola Tesla
-  p: book.book_subject.works
-  o: 'Empires of Light: Edison, Tesla, Westinghouse, and the Race to Electrify the World'
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Wonder World To Be Created By Electricity
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Some Personal Recollections
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Problem of Increasing Human Energy
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Tesla's New Device Like Bolts of Thor
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Selected Patent Wrappers from the National Archives
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Electrical Oscillators
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Soviet Sacrifice of Spain
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Moji pronalasci =
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Tesla said
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: World System of Wireless Transmission of Energy
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The True Wireless
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Illustrated Tesla
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Tesla Papers
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: 'My Inventions: The Autobiography of Nikola Tesla'
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Lectures, Patents, Articles, 1856-1943
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: '''Death Ray'' for Planes'
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Wonders of the Future
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Correspondence with relatives
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Fantastic Inventions of Nikola Tesla
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: How Cosmic Forces Shape Our Destinies
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Light and other high frequency phenomena
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Disturbing Influence of Solar Radiation On the Wireless Transmission of Energy
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Transmission of power
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: Tesla on Power Development and Future Marvels
-- s: Nikola Tesla
-  p: book.author.works_written
-  o: The Complete Patents of Nikola Tesla
-- s: Nikola Tesla
-  p: book.author.book_editions_published
-  o: Inventions, Researches and Writings of Nikola Tesla
-- s: Japan
-  p: fictional_universe.fictional_setting.fictional_characters_born_here
-  o: Makoto
-- s: Agatha Christie
-  p: book.book_subject.works
-  o: 'The Complete Christie: An Agatha Christie Encyclopedia'
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: g.121hfh9v
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Chief Constable Weston
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Superintendent Battle
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Mr. Harley Quin
-- s: Agatha Christie
-  p: fictional_universe.fictional_character.appears_in_these_fictional_universes
-  o: Whoniverse
-- s: Agatha Christie
-  p: book.book_subject.works
-  o: The Getaway Guide to Agatha Christie's England
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: g.121hrcx1
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Arlena Stuart
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Gladys Narracott
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Ariadne Oliver
-- s: Agatha Christie
-  p: fictional_universe.fictional_character.gender
-  o: Female
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Horace Blatt
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: William
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Emily Brewster
-- s: Agatha Christie
-  p: book.book_subject.works
-  o: Agatha Christie and the Eleven Missing Days
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Hastings
-- s: Agatha Christie
-  p: fictional_universe.person_in_fiction.representations_in_fiction
-  o: Agatha Christie
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Mrs. Castle
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Inspector Japp
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Hercule Poirot
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Raymond West
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Patrick Redfern
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Lionel Marshall
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Miss Marple
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Christine Redfern
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Recurring Characters in the Hercule Poirot stories
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Kenneth Marshall
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Rosamund Darnley
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Major Barry
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Stephen Lane
-- s: Agatha Christie
-  p: fictional_universe.fictional_character_creator.fictional_characters_created
-  o: Parker Pyne
-- s: Tupac Shakur
-  p: book.author.book_editions_published
-  o: The rose that grew from concrete
-- s: Tupac Shakur
-  p: fictional_universe.fictional_character.gender
-  o: Male
-- s: Tupac Shakur
-  p: book.author.book_editions_published
-  o: Tupac
-- s: Tupac Shakur
-  p: fictional_universe.fictional_character.based_on
-  o: Tupac Shakur
-- s: Tupac Shakur
-  p: fictional_universe.person_in_fiction.representations_in_fiction
-  o: Tupac Shakur
-- s: Tupac Shakur
-  p: book.author.book_editions_published
-  o: The Rose That Grew from Concrete
-- s: Tupac Shakur
-  p: book.author.works_written
-  o: The Tupac Shakur Collection
-- s: Tupac Shakur
-  p: fictional_universe.fictional_character.occupation
-  o: Rapper
-- s: Caitlyn Jenner
-  p: book.author.works_written
-  o: Finding the Champion Within
-- s: Caitlyn Jenner
-  p: book.author.works_written
-  o: Decathlon challenge
-- s: Caitlyn Jenner
-  p: book.author.works_written
-  o: Bruce Jenner's Guide to the Olympics
-- s: Bruce Jenner's Guide to the Olympics
-  p: book.written_work.author
-  o: Caitlyn Jenner
-- s: Decathlon challenge
-  p: book.written_work.author
-  o: Caitlyn Jenner
-- s: Finding the Champion Within
-  p: book.written_work.author
-  o: Caitlyn Jenner
+ontology:
+  predicates: {}
+  nodes:
+    Whoniverse: {type: fictional_universe}
+    Recurring Characters in the Hercule Poirot stories: {type: fictional_universe}
+    Ariadne Oliver: {type: fictional_universe}
+    Christine Redfern: {type: fictional_universe}
+    Bruce Jenner's Guide to the Olympics: {type: book}
+    Finding the Champion Within: {type: book}
+    Nikola Tesla: {type: book}
+    "'Death Ray' for Planes": {type: book}
+    The Tupac Shakur Collection: {type: book}
+    Caitlyn Jenner: {type: people}
+    'My Inventions: The Autobiography of Nikola TeslaMy Inventions: The Autobiography of Nikola Tesla': {type: book}
+    'My Inventions: The Autobiography of Nikola Tesla': {type: book}
+    Superintendent Battle: {type: fictional_universe}
+    The Getaway Guide to Agatha Christie's England: {type: book}
+    Inspector Japp: {type: fictional_universe}
+    Agatha Christie and the Eleven Missing Days: {type: book}
+    The Fantastic Inventions of Nikola Tesla: {type: book}
+    The New Art of Projecting Concentrated Non-dispersive Energy Through Natural Media: {type: book}
+    Rapper: {type: fictional_universe}
+    The rose that grew from concrete: {type: book}
+    The Soviet Sacrifice of Spain: {type: book}
+    Male: {type: people}
+    Tesla said: {type: book}
+    Collected Articles and Lectures: {type: book}
+    The Wonder World To Be Created By Electricity: {type: book}
+    Tesla's New Device Like Bolts of Thor: {type: book}
+    Tupac: {type: book}
+    Tesla Predicts Ships Powered by Shore Beam: {type: book}
+    Tesla on Power Development and Future Marvels: {type: book}
+    Miss Marple: {type: fictional_universe}
+    Inventions, Researches and Writings of Nikola Tesla: {type: book}
+    A Machine to End War: {type: book}
+    Patenti: {type: book}
+    Lectures, Patents, Articles, 1856-1943: {type: book}
+    Correspondence with relatives: {type: book}
+    The Illustrated Tesla: {type: book}
+    Mrs. Castle: {type: fictional_universe}
+    'Wizard: the Life and Times of Nikola Tesla': {type: book}
+    Nikola Tesla Sees a Wireless Vision: {type: book}
+    Emily Brewster: {type: fictional_universe}
+    The True Wireless: {type: book}
+    Wonders of the Future: {type: book}
+    Selected Patent Wrappers from the National Archives: {type: book}
+    Our Future Motive Power: {type: book}
+    On Electricity: {type: book}
+    The Tesla Papers: {type: book}
+    Proposing the 'Death Ray' for Defense: {type: book}
+    Electrical Oscillators: {type: book}
+    AIDS the Last Great Plague: {type: book}
+    The Eternal Source of Energy of the Universe, Origin and Intensity of Cosmic Rays: {type: book}
+    Colorado Springs Notes, 1899–1900: {type: book}
+    Agatha Christie: {type: film}
+    Major Barry: {type: fictional_universe}
+    Gladys Narracott: {type: fictional_universe}
+    Rosamund Darnley: {type: fictional_universe}
+    The Problem of Increasing Human Energy: {type: book}
+    Very Truly Yours, Nikola Tesla: {type: book}
+    Some Personal Recollections: {type: book}
+    World System of Wireless Transmission of Energy: {type: book}
+    Aerial Defense 'Death-Beam' Offered to U. S. By Tesla: {type: book}
+    Horace Blatt: {type: fictional_universe}
+    Female: {type: people}
+    Arlena Stuart: {type: fictional_universe}
+    Kenneth Marshall: {type: fictional_universe}
+    Electric Drive for Battle Ships: {type: book}
+    Story of Youth Told by Age: {type: book}
+    Moji pronalasci =: {type: book}
+    Makoto: {type: fictional_universe}
+    Chief Constable Weston: {type: fictional_universe}
+    Light and other high frequency phenomena: {type: book}
+    How Cosmic Forces Shape Our Destinies: {type: book}
+    Hastings: {type: fictional_universe}
+    Parker Pyne: {type: fictional_universe}
+    The Inventions, Researches, and Writings of Nikola Tesla: {type: book}
+    Patrick Redfern: {type: fictional_universe}
+    'Empires of Light: Edison, Tesla, Westinghouse, and the Race to Electrify the World': {type: book}
+    Decathlon challenge: {type: book}
+    Transmission of power: {type: book}
+    'The Complete Christie: An Agatha Christie Encyclopedia': {type: book}
+    William: {type: fictional_universe}
+    Stephen Lane: {type: fictional_universe}
+    The Disturbing Influence of Solar Radiation On the Wireless Transmission of Energy: {type: book}
+    Raymond West: {type: fictional_universe}
+    Lionel Marshall: {type: fictional_universe}
+    Hercule Poirot: {type: fictional_universe}
+    Japan: {type: location}
+    The Rose That Grew from Concrete: {type: book}
+    Pioneer Radio Engineer Gives Views On Power: {type: book}
+    Tupac Shakur: {type: music}
+    Mr. Harley Quin: {type: fictional_universe}
+    The Wireless Tesla: {type: book}
+    The Complete Patents of Nikola Tesla: {type: book}
+    Famous Scientific Illusions: {type: book}
+  triples:
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Famous Scientific Illusions
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: On Electricity
+    - s: Nikola Tesla
+      p: book.book_subject.works
+      o: 'Wizard: the Life and Times of Nikola Tesla'
+    - s: Nikola Tesla
+      p: fictional_universe.person_in_fiction.representations_in_fiction
+      o: Nikola Tesla
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: A Machine to End War
+    - s: Nikola Tesla
+      p: fictional_universe.fictional_character.based_on
+      o: Nikola Tesla
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Very Truly Yours, Nikola Tesla
+    - s: Nikola Tesla
+      p: fictional_universe.fictional_character.gender
+      o: Male
+    - s: Nikola Tesla
+      p: book.author.book_editions_published
+      o: 'My Inventions: The Autobiography of Nikola TeslaMy Inventions: The Autobiography of Nikola Tesla'
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Eternal Source of Energy of the Universe, Origin and Intensity of Cosmic Rays
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Pioneer Radio Engineer Gives Views On Power
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Electric Drive for Battle Ships
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Collected Articles and Lectures
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: AIDS the Last Great Plague
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Wireless Tesla
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The New Art of Projecting Concentrated Non-dispersive Energy Through Natural Media
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Proposing the 'Death Ray' for Defense
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Aerial Defense 'Death-Beam' Offered to U. S. By Tesla
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Story of Youth Told by Age
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Colorado Springs Notes, 1899–1900
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Tesla Predicts Ships Powered by Shore Beam
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Inventions, Researches, and Writings of Nikola Tesla
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Our Future Motive Power
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Patenti
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Nikola Tesla Sees a Wireless Vision
+    - s: Nikola Tesla
+      p: book.book_subject.works
+      o: 'Empires of Light: Edison, Tesla, Westinghouse, and the Race to Electrify the World'
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Wonder World To Be Created By Electricity
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Some Personal Recollections
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Problem of Increasing Human Energy
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Tesla's New Device Like Bolts of Thor
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Selected Patent Wrappers from the National Archives
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Electrical Oscillators
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Soviet Sacrifice of Spain
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Moji pronalasci =
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Tesla said
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: World System of Wireless Transmission of Energy
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The True Wireless
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Illustrated Tesla
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Tesla Papers
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: 'My Inventions: The Autobiography of Nikola Tesla'
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Lectures, Patents, Articles, 1856-1943
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: "'Death Ray' for Planes"
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Wonders of the Future
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Correspondence with relatives
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Fantastic Inventions of Nikola Tesla
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: How Cosmic Forces Shape Our Destinies
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Light and other high frequency phenomena
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Disturbing Influence of Solar Radiation On the Wireless Transmission of Energy
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Transmission of power
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: Tesla on Power Development and Future Marvels
+    - s: Nikola Tesla
+      p: book.author.works_written
+      o: The Complete Patents of Nikola Tesla
+    - s: Nikola Tesla
+      p: book.author.book_editions_published
+      o: Inventions, Researches and Writings of Nikola Tesla
+    - s: Japan
+      p: fictional_universe.fictional_setting.fictional_characters_born_here
+      o: Makoto
+    - s: Agatha Christie
+      p: book.book_subject.works
+      o: 'The Complete Christie: An Agatha Christie Encyclopedia'
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: g.121hfh9v
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Chief Constable Weston
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Superintendent Battle
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Mr. Harley Quin
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character.appears_in_these_fictional_universes
+      o: Whoniverse
+    - s: Agatha Christie
+      p: book.book_subject.works
+      o: The Getaway Guide to Agatha Christie's England
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: g.121hrcx1
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Arlena Stuart
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Gladys Narracott
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Ariadne Oliver
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character.gender
+      o: Female
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Horace Blatt
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: William
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Emily Brewster
+    - s: Agatha Christie
+      p: book.book_subject.works
+      o: Agatha Christie and the Eleven Missing Days
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Hastings
+    - s: Agatha Christie
+      p: fictional_universe.person_in_fiction.representations_in_fiction
+      o: Agatha Christie
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Mrs. Castle
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Inspector Japp
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Hercule Poirot
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Raymond West
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Patrick Redfern
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Lionel Marshall
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Miss Marple
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Christine Redfern
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Recurring Characters in the Hercule Poirot stories
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Kenneth Marshall
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Rosamund Darnley
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Major Barry
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Stephen Lane
+    - s: Agatha Christie
+      p: fictional_universe.fictional_character_creator.fictional_characters_created
+      o: Parker Pyne
+    - s: Tupac Shakur
+      p: book.author.book_editions_published
+      o: The rose that grew from concrete
+    - s: Tupac Shakur
+      p: fictional_universe.fictional_character.gender
+      o: Male
+    - s: Tupac Shakur
+      p: book.author.book_editions_published
+      o: Tupac
+    - s: Tupac Shakur
+      p: fictional_universe.fictional_character.based_on
+      o: Tupac Shakur
+    - s: Tupac Shakur
+      p: fictional_universe.person_in_fiction.representations_in_fiction
+      o: Tupac Shakur
+    - s: Tupac Shakur
+      p: book.author.book_editions_published
+      o: The Rose That Grew from Concrete
+    - s: Tupac Shakur
+      p: book.author.works_written
+      o: The Tupac Shakur Collection
+    - s: Tupac Shakur
+      p: fictional_universe.fictional_character.occupation
+      o: Rapper
+    - s: Caitlyn Jenner
+      p: book.author.works_written
+      o: Finding the Champion Within
+    - s: Caitlyn Jenner
+      p: book.author.works_written
+      o: Decathlon challenge
+    - s: Caitlyn Jenner
+      p: book.author.works_written
+      o: Bruce Jenner's Guide to the Olympics
+    - s: Bruce Jenner's Guide to the Olympics
+      p: book.written_work.author
+      o: Caitlyn Jenner
+    - s: Decathlon challenge
+      p: book.written_work.author
+      o: Caitlyn Jenner
+    - s: Finding the Champion Within
+      p: book.written_work.author
+      o: Caitlyn Jenner
