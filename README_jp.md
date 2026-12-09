@@ -367,7 +367,7 @@ Markdown は不正な書き込みを拒否できないし、そこへ書くエ�
 - [docs/REFERENCE_jp.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_jp.md) — 全機能、ファイル形式、互換性と安全性の契約 · [English](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md) · [简体中文](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_zh.md)
 - [docs/ARCHITECTURE_jp.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE_jp.md) — レイヤ構成と、新しいコードをどこに置くか
 - [docs/SCALING.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/SCALING.md) — 1k / 10k / 100k トリプルでの実測限界
-- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — デモの裏にあるグラフと、[実行できるノートブック](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)
+- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — まずは[全パターン入りYAMLテンプレート](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml)、[Quickstart Notebook](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)、または[YAMLを分割するWorkspace例](https://github.com/RyutoYoda/trikedb/tree/main/examples/workspace_split)を参照
 - [evals/](https://github.com/RyutoYoda/trikedb/tree/main/evals) — 抽出の題材・採点器・比較用ベースライン
 - [CONTRIBUTING.md](https://github.com/RyutoYoda/trikedb/blob/main/CONTRIBUTING.md) — テストの回し方と、良いプルリクエストの形
 

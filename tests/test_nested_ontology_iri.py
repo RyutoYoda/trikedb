@@ -6,7 +6,7 @@ from rdflib import RDF, URIRef
 from trikedb import TrikeDB, persistence
 
 
-SAMPLE = Path(__file__).parents[1] / "examples" / "ontology_all_patterns.yaml"
+SAMPLE = Path(__file__).parents[1] / "examples" / "trikedb_ontology_template.yaml"
 
 
 def validate_nested(path):

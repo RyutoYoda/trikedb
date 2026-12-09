@@ -350,7 +350,7 @@ Google Docs 可以直接导出 Markdown（文件 → 下载 → Markdown），�
 - [docs/REFERENCE_zh.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_zh.md) — 每个功能、文件格式，以及兼容性与安全性约定 · [English](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md) · [日本語](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_jp.md)
 - [docs/ARCHITECTURE_zh.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE_zh.md) — 分层结构，以及新代码该放在哪里
 - [docs/SCALING.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/SCALING.md) — 1k / 10k / 100k 三元组下的实测边界
-- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — 演示背后的图谱，以及一个[可运行的 notebook](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)
+- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — 从[完整 YAML 模板](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml)、[Quickstart notebook](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)或[拆分 YAML 的 Workspace 示例](https://github.com/RyutoYoda/trikedb/tree/main/examples/workspace_split)开始
 - [evals/](https://github.com/RyutoYoda/trikedb/tree/main/evals) — 抽取案例、评分器，以及用来对照的基线
 - [CONTRIBUTING.md](https://github.com/RyutoYoda/trikedb/blob/main/CONTRIBUTING.md) — 如何跑测试，以及一个好的 pull request 长什么样
 
