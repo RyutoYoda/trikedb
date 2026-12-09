@@ -162,12 +162,13 @@ tests/test_review_regressions.py覆盖审计问题及RDF/存储边界；tests/br
 
 ```yaml
 ontology:
-  SHIPPED_FROM: {domain: order, range: warehouse}
-  DELIVERED_TO:
-    domain: order
-    range: region
-    requires: SHIPPED_FROM
-    by: courier
+  predicates:
+    SHIPPED_FROM: {domain: order, range: warehouse}
+    DELIVERED_TO:
+      domain: order
+      range: region
+      requires: SHIPPED_FROM
+      by: courier
 ```
 
 ```python

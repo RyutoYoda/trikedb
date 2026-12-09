@@ -30,10 +30,12 @@ trikedb はそれを書き留めておく場所。YAML 1ファイルを、それ
 コードの隣、同じリポジトリに置く:
 
 ```yaml
-triples:
-  - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}
-  - {s: crm-sync-job, p: INGESTS_TO, o: RAW_CRM_CONTACTS, schedule: hourly}
-  - {s: LEGACY_DUMP, p: MIGRATED_TO, o: RAW_CRM_CONTACTS, deprecated: true}
+ontology:
+  predicates: {}
+  triples:
+    - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}
+    - {s: crm-sync-job, p: INGESTS_TO, o: RAW_CRM_CONTACTS, schedule: hourly}
+    - {s: LEGACY_DUMP, p: MIGRATED_TO, o: RAW_CRM_CONTACTS, deprecated: true}
 ```
 
 このファイル**が**データベース。サーバーもデーモンもデプロイも要らない。
@@ -104,34 +106,36 @@ trikedb fmt graph.yaml                            # 長いインラインYAMLを
 
 ## YAML で順序付きワークフローを作る
 
-`workflows:` は業務やデータ処理の流れを書くための簡潔な形式だ。
+`ontology.workflows:` は業務やデータ処理の流れを書くための簡潔な形式だ。
 **別のワークフロー専用データベースではなく、通常のナレッジグラフを記述する
 入力形式**である。読み込むと RDF のノードとトリプルに変換され、保存・差分確認・
 PyOxigraph による SPARQL 検索をそのまま行える。
 
 ```yaml
-workflows:
-  customer-refresh:
-    label: 顧客データ更新
-    summary: CRMのレコードを検証し、分析用データを公開する
-    tags: [domain:customer-data, cadence:daily]
-    workflow_facets:
-      - label: データソース
-        values: [CRM]
-      - label: 変換ツール
-        values: [dbt]
-    steps:
-      - id: extract-records
-        label: CRMから取得
-        next: [validate-records]
-      - id: validate-records
-        label: レコードを検証
-        next: [publish-records, request-review]
-      - id: publish-records
-        label: 分析用データを公開
-      - id: request-review
-        label: データをレビュー
-        next: [publish-records]
+ontology:
+  predicates: {}
+  workflows:
+    customer-refresh:
+      label: 顧客データ更新
+      summary: CRMのレコードを検証し、分析用データを公開する
+      tags: [domain:customer-data, cadence:daily]
+      workflow_facets:
+        - label: データソース
+          values: [CRM]
+        - label: 変換ツール
+          values: [dbt]
+      steps:
+        - id: extract-records
+          label: CRMから取得
+          next: [validate-records]
+        - id: validate-records
+          label: レコードを検証
+          next: [publish-records, request-review]
+        - id: publish-records
+          label: 分析用データを公開
+        - id: request-review
+          label: データをレビュー
+          next: [publish-records]
 ```
 
 ワークフローと各工程に変わらない `id` を付ける。工程の `next` には直後の工程を
@@ -142,7 +146,7 @@ workflows:
 読み込み時、TrikeDB は `workflow` ノードと各 `process_step` ノードを作る。
 各工程への所属と順番は `HAS_STEP`、`next` の接続は方向付き `NEXT_STEP` になる。
 つまり、生成されるのは通常の RDF トリプルであり、他の知識と一緒に検索できる。
-保存しても、記述した `workflows:` とコメントを維持する。工程や接続の編集は
+保存しても、記述した `ontology.workflows:` とコメントを維持する。工程や接続の編集は
 元の定義へ書き戻す。長いインライン記法は `trikedb fmt` で明示的に整形できる。
 既存のノード・トリプル形式の工程を読みやすい定義へ移す場合は
 `trikedb fmt graph.yaml --workflows` を使う。RDFの内容は変えず、Gitで差分を確認する。

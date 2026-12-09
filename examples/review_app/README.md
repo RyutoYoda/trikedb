@@ -27,9 +27,9 @@ docker compose -f examples/review_app/compose.yaml down
 
 ## How the editor maps to YAML
 
-- **Workflows** edit the `workflows:` section. Steps are connected in the
+- **Workflows** edit the `ontology.workflows:` section. Steps are connected in the
   canvas; `next` defines sequence and branches.
-- **Nodes and relations** edit reusable graph nodes and `triples:`. New nodes
+- **Nodes and relations** edit reusable graph nodes and `ontology.triples:`. New nodes
   get a hidden `urn:uuid:...` ID. Existing IDs remain stable. The `label` is
   the display name; `type` identifies the node category when the YAML is read
   again.

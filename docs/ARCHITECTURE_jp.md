@@ -186,12 +186,13 @@ Pythonコードにある決定的なルール検証器が、毎回同じ入力�
 
 ```yaml
 ontology:
-  SHIPPED_FROM: {domain: 注文, range: 倉庫}
-  DELIVERED_TO:
-    domain: 注文
-    range: 地域
-    requires: SHIPPED_FROM
-    by: courier
+  predicates:
+    SHIPPED_FROM: {domain: 注文, range: 倉庫}
+    DELIVERED_TO:
+      domain: 注文
+      range: 地域
+      requires: SHIPPED_FROM
+      by: courier
 ```
 
 ```python
