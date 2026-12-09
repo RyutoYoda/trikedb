@@ -189,7 +189,6 @@ def test_validate_nested_requires_agent_output_and_affected_nodes(tmp_path):
     "advanced/agent_playbook.yaml",
     "advanced/agent_workflow.yaml",
     "advanced/agent_workflow_decision.yaml",
-    "advanced/agent_resources/graph.yaml",
     "graphs/acme/acme_pipeline.yaml",
     "advanced/provenance_workflow.yaml",
     "review_app/demo.yaml",
@@ -201,7 +200,7 @@ def test_workflow_examples_use_explicit_nodes_and_load_strictly(relative):
 
 
 @pytest.mark.parametrize("relative", [
-    "graphs/trike/trike_workspace.yaml",
+    "workspace_split/workspace.yaml",
     "graphs/freebase/freebase_workspace.yaml",
 ])
 def test_multi_graph_workspaces_validate_after_member_union(relative):
@@ -213,10 +212,7 @@ def test_multi_graph_workspaces_validate_after_member_union(relative):
 
 def test_all_standalone_graph_examples_pass_strict_nested_validation():
     examples = SAMPLE.parent
-    cross_graph_members = {
-        "graphs/trike/trike_fulfilment.yaml",
-        "graphs/trike/trike_incidents.yaml",
-    }
+    cross_graph_members = set()
     for path in sorted(examples.rglob("*.yaml")):
         relative = path.relative_to(examples).as_posix()
         if relative == "review_app/compose.yaml" or relative in cross_graph_members:

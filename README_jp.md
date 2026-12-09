@@ -54,12 +54,12 @@ git で普通に差分が出て、人間が読めて、エージェントは本�
 
 <p align="center">
   <b>ライブデモ</b> —
-  <a href="https://ryutoyoda.github.io/trikedb/">5つのグラフをまたいで会社の業務を見る</a>
+  <a href="https://ryutoyoda.github.io/trikedb/">6チームと、チームをまたぐ会社のグラフを見る</a>
 </p>
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="5つの関連グラフにまたがる会社の業務を表示するTrikeDBグラフUI" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="経理、データ、アプリ開発、営業、人事、デザインの6チームを表示するTrikeDBグラフUI" />
   </a>
 </p>
 
@@ -373,7 +373,7 @@ Markdown は不正な書き込みを拒否できないし、そこへ書くエ�
 - [docs/REFERENCE_jp.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_jp.md) — 全機能、ファイル形式、互換性と安全性の契約 · [English](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md) · [简体中文](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_zh.md)
 - [docs/ARCHITECTURE_jp.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE_jp.md) — レイヤ構成と、新しいコードをどこに置くか
 - [docs/SCALING.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/SCALING.md) — 1k / 10k / 100k トリプルでの実測限界
-- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — まずは[全パターン入りYAMLテンプレート](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml)、[Quickstart Notebook](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)、または[YAMLを分割するWorkspace例](https://github.com/RyutoYoda/trikedb/tree/main/examples/workspace_split)を参照
+- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — まずは[ライブデモでもあるNorthstar AirのWorkspace](https://github.com/RyutoYoda/trikedb/tree/main/examples/workspace_split)を参照し、次に[全パターン入りYAMLテンプレート](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml)または[Quickstart Notebook](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)へ
 - [evals/](https://github.com/RyutoYoda/trikedb/tree/main/evals) — 抽出の題材・採点器・比較用ベースライン
 - [CONTRIBUTING.md](https://github.com/RyutoYoda/trikedb/blob/main/CONTRIBUTING.md) — テストの回し方と、良いプルリクエストの形
 

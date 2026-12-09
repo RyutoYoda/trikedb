@@ -26,9 +26,8 @@ import yaml
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-# The demo graph that ships with trikedb, five members plus the workspace
-# that unions them.
-DEFAULT_SRC = ROOT.parent.parent / "examples" / "graphs" / "trike"
+# The company-wide sample workspace and its team-owned YAML files/resources.
+DEFAULT_SRC = ROOT.parent.parent / "examples" / "workspace_split"
 SRC = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_SRC
 OUT = ROOT / "src" / "graphdata.py"
 

@@ -1,0 +1,60 @@
+# Product Design team graph.
+ontology:
+  predicates:
+    HAS_TEAM: {description: company includes an organizational team}
+    HAS_STEP: {description: workflow contains an ordered process step}
+    NEXT_STEP: {description: process step leads to the next step}
+    MEMBER_OF: {description: person belongs to an organizational team}
+    OWNS: {description: team is accountable for a design system or research activity}
+    DESIGNED_FOR: {description: design artifact addresses a passenger persona}
+    READ: {description: workflow step reads research or design feedback}
+    WRITES_TO: {description: workflow step creates or updates an artifact}
+    REFERENCES: {description: design work is informed by evidence or a standard}
+    USES: {description: workflow step is associated with a Skill or MCP server}
+    READ_PLAYBOOK: {description: workflow must read this Markdown playbook}
+    AFFECTED_BY: {description: design artifact changed through a dated event, domain: design_artifact, range: event}
+  nodes:
+    northstar-air: {type: company, label: Northstar Air}
+    design-team: {type: team, label: Product Design}
+    product-designer: {type: person, label: Product Designer}
+    design-mcp: {type: mcp_server, label: Design Workspace MCP, description: Find research notes and update design review records through the trusted host.}
+    research-skill: {type: skill, label: Research synthesis Skill, description: Summarize interviews with traceable evidence and separated observations., path: resources/skills/research-synthesis/SKILL.md, priority: 65}
+    design-playbook: {type: playbook, label: Passenger journey discovery playbook, description: Move from passenger research evidence to a reviewed prototype., path: resources/playbooks/passenger-journey-discovery.md, priority: 75}
+    design-discovery: {type: workflow, label: Turn passenger research into a prototype, summary: Synthesize passenger evidence, review a prototype, and share findings with engineering., tags: [design, research, product]}
+    synthesize-interviews: {type: process_step, label: Synthesize passenger interviews, description: Separate observed evidence from assumptions and identify recurring needs., agent: {outputs: [research-summary], gates: [{id: evidence-linked, kind: review, description: Each finding links to source notes and is not presented as a fact without evidence.}]}}
+    review-prototype: {type: process_step, label: Review the prototype, description: Check the design against research findings and accessibility guidance.}
+    persona-passenger: {type: persona, label: Passenger}
+    flight-booking-flow: {type: design_artifact, label: Flight booking and check-in journey}
+    design-system: {type: design_artifact, label: Northstar Air design system}
+    accessibility-standard: {type: standard, label: Accessibility checklist}
+    research-summary: {type: document, label: Interview research summary}
+    prototype-review-event: {type: event, label: Booking journey prototype reviewed}
+    improve-accessible-check-in: {type: workflow, label: Improve accessible check-in, summary: Review the check-in journey against passenger feedback and accessibility guidance., tags: [design, accessibility]}
+    audit-check-in-journey: {type: process_step, label: Audit check-in journey, description: Review sample passenger feedback and check keyboard and screen-reader flows., agent: {outputs: [accessibility-review], gates: [{id: accessibility-reviewed, kind: review, description: Findings include the affected screen and a reproducible interaction.}]}}
+    update-check-in-prototype: {type: process_step, label: Update check-in prototype, description: Apply reviewed changes and link them to the supporting feedback.}
+    check-in-prototype: {type: design_artifact, label: Accessible check-in prototype}
+    accessibility-review: {type: document, label: Check-in accessibility review}
+  triples:
+    - {s: northstar-air, p: HAS_TEAM, o: design-team}
+    - {s: product-designer, p: MEMBER_OF, o: design-team}
+    - {s: design-team, p: OWNS, o: design-system}
+    - {s: flight-booking-flow, p: DESIGNED_FOR, o: persona-passenger}
+    - {s: synthesize-interviews, p: USES, o: research-skill}
+    - {s: synthesize-interviews, p: USES, o: design-mcp}
+    - {s: review-prototype, p: REFERENCES, o: accessibility-standard}
+    - {s: flight-booking-flow, p: AFFECTED_BY, o: prototype-review-event, at: "2026-12-05", by: product-designer, state: reviewed, prov: design review notes}
+    - {s: audit-check-in-journey, p: READ, o: research-summary}
+    - {s: audit-check-in-journey, p: REFERENCES, o: accessibility-standard}
+    - {s: update-check-in-prototype, p: WRITES_TO, o: check-in-prototype}
+    - {s: audit-check-in-journey, p: USES, o: design-mcp}
+    - {s: design-discovery, p: READ_PLAYBOOK, o: design-playbook}
+    - {s: improve-accessible-check-in, p: READ_PLAYBOOK, o: design-playbook}
+  workflows:
+    design-discovery:
+      steps:
+        - {id: synthesize-interviews, next: review-prototype}
+        - {id: review-prototype, next: end}
+    improve-accessible-check-in:
+      steps:
+        - {id: audit-check-in-journey, next: update-check-in-prototype}
+        - {id: update-check-in-prototype, next: end}

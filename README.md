@@ -63,12 +63,12 @@ page distinguishes supported W3C features from planned ones.
 
 <p align="center">
   <b>Live demo</b> —
-  <a href="https://ryutoyoda.github.io/trikedb/">explore one company across five connected graphs</a>
+  <a href="https://ryutoyoda.github.io/trikedb/">explore six teams and their shared company graph</a>
 </p>
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="TrikeDB graph UI exploring a company across five connected graphs" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="TrikeDB graph UI showing Accounting, Data, Application Engineering, Sales, People and Crew Operations, and Product Design" />
   </a>
 </p>
 
@@ -389,7 +389,7 @@ trikedb graph as context** — Hits@1 over 300 questions, paired McNemar p = 9e-
 - [docs/REFERENCE.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md) — every feature, the file format, and the compatibility and safety contract · [日本語](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_jp.md) · [简体中文](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_zh.md)
 - [docs/ARCHITECTURE.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE.md) — the layering, and where new code goes
 - [docs/SCALING.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/SCALING.md) — measured limits at 1k / 10k / 100k triples
-- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — start with the [complete YAML template](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml), the [Quickstart notebook](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb), or the [split-workspace example](https://github.com/RyutoYoda/trikedb/tree/main/examples/workspace_split)
+- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — start with the [Northstar Air workspace](https://github.com/RyutoYoda/trikedb/tree/main/examples/workspace_split), which is also the live demo, then use the [complete YAML template](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml) or [Quickstart notebook](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)
 - [evals/](https://github.com/RyutoYoda/trikedb/tree/main/evals) — extraction cases, the scorer, and the baseline to measure against
 - [CONTRIBUTING.md](https://github.com/RyutoYoda/trikedb/blob/main/CONTRIBUTING.md) — how to run the tests and what a good pull request looks like
 

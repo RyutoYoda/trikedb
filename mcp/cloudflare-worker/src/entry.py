@@ -53,10 +53,10 @@ SERVER_NAME = "trikedb"
 # exercise this module without writing to the real root.
 GRAPH_DIR = os.environ.get("TRIKEDB_WORKER_GRAPH_DIR", "/graph")
 # The entry file among the embedded ones. The sample is a workspace: a
-# read-only union naming five member graphs, each of which is a normal
+# read-only company union naming its member graphs, each a normal
 # trikedb file on its own. A single-file graph works the same way -- name
 # that file here.
-GRAPH_FILE = "trike_workspace.yaml"
+GRAPH_FILE = "workspace.yaml"
 
 # --------------------------------------------------------------- import time
 
@@ -408,9 +408,11 @@ def handle(message, protocol_version=PROTOCOL_VERSION):
             # the graph covers and how to approach it; the sample text
             # below is about the demo graph, so replace it with yours.
             "instructions": (
-                "A read-only knowledge graph about a fictional homeware "
-                "and pantry retailer: its catalogue, orders, warehouses, "
-                "staff and incidents. Call match or sparql directly when "
+                "A read-only knowledge graph about Northstar Air, a "
+                "fictional company with Accounting, Data Platform, Application "
+                "Engineering, Sales, People Operations, and Product Design teams. "
+                "Its team graphs share company, team, and data-product nodes. "
+                "Call match or sparql directly when "
                 "you know the node name; otherwise start with search to "
                 "find candidates and confirm them. If the graph does not "
                 "say something, say that it does not -- do not fill the "

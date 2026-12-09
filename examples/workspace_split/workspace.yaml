@@ -1,5 +1,10 @@
-# A read-only union of independently maintained graph files.
+# Northstar Air: a read-only union of six independently maintained teams.
 # Paths are relative to this manifest.
 graphs:
-  billing: billing.yaml
-  data-platform: data-platform.yaml
+  accounting: accounting.yaml
+  data: data.yaml
+  application-engineering: application.yaml
+  sales: sales.yaml
+  people-operations: people.yaml
+  product-design: design.yaml
+  shared-agent-resources: resources.yaml

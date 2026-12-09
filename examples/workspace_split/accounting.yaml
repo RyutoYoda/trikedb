@@ -1,0 +1,69 @@
+# Finance team graph for Northstar Air.
+ontology:
+  predicates:
+    HAS_TEAM: {description: company includes an organizational team}
+    HAS_STEP: {description: workflow contains an ordered process step}
+    NEXT_STEP: {description: process step leads to the next step}
+    MEMBER_OF: {description: person belongs to an organizational team}
+    OWNS: {description: team is accountable for a business capability}
+    READ: {description: workflow step reads a business record}
+    WRITES_TO: {description: workflow step creates or updates an artifact}
+    REFERENCES: {description: workflow step consults a source or policy}
+    USES: {description: workflow step is associated with a Skill or MCP server}
+    READ_PLAYBOOK: {description: workflow must read this Markdown playbook}
+    AFFECTED_BY:
+      description: a business record was changed by a dated event
+      domain: [ledger, close-report]
+      range: event
+    APPROVED_BY:
+      description: a close report was approved by a finance reviewer
+      domain: close-report
+      range: person
+  nodes:
+    northstar-air: {type: company, label: Northstar Air}
+    finance-team: {type: team, label: Accounting}
+    finance-lead: {type: person, label: Finance Lead}
+    finance-reviewer: {type: person, label: Finance Reviewer}
+    finance-mcp: {type: mcp_server, label: Finance MCP, description: Read ledgers and create close reports through the trusted host connection.}
+    finance-close-skill: {type: skill, label: Close reconciliation Skill, description: Reconcile ledger balances and document variances., path: resources/skills/finance-close/SKILL.md, priority: 70}
+    close-playbook: {type: playbook, label: Monthly finance close playbook, description: Review sequence and evidence required for airline finance close., path: resources/playbooks/monthly-finance-close.md, priority: 80}
+    monthly-finance-close: {type: workflow, label: Complete monthly finance close, summary: Reconcile balances, review exceptions, and publish the approved close report., tags: [accounting, monthly-finance-close]}
+    reconcile-ledger: {type: process_step, label: Reconcile ledger balances, description: Compare the general ledger with approved flight and fuel records., agent: {outputs: [reconciliation-result], gates: [{id: balances-reconciled, kind: review, description: Every variance has an owner and explanation.}]}}
+    approve-close: {type: process_step, label: Approve close report, description: Review reconciliation evidence and publish the signed report.}
+    general-ledger: {type: ledger, label: General ledger}
+    flight-operations-mart: {type: data_model, label: Flight operations mart}
+    reconciliation-result: {type: document, label: Reconciliation result}
+    close-report: {type: document, label: Monthly airline finance report}
+    close-event-2026-11: {type: event, label: November airline finance close approved}
+    review-travel-expenses: {type: workflow, label: Review crew travel expenses, summary: Check crew travel claims against the approved policy and record exceptions., tags: [accounting, expenses]}
+    check-expense-claims: {type: process_step, label: Check expense claims, description: Compare submitted expenses with approved travel policy and receipts., agent: {outputs: [expense-review-note], gates: [{id: receipts-present, kind: review, description: Each sampled claim has supporting evidence.}]}}
+    record-expense-decision: {type: process_step, label: Record expense review, description: Send reviewed exceptions to the finance reviewer for decision.}
+    crew-travel-expenses: {type: table, label: Crew travel expense claims}
+    expense-review-note: {type: document, label: Expense review notes}
+  triples:
+    - {s: northstar-air, p: HAS_TEAM, o: finance-team}
+    - {s: finance-lead, p: MEMBER_OF, o: finance-team}
+    - {s: finance-reviewer, p: MEMBER_OF, o: finance-team}
+    - {s: finance-team, p: OWNS, o: monthly-finance-close}
+    - {s: reconcile-ledger, p: READ, o: general-ledger}
+    - {s: reconcile-ledger, p: READ, o: flight-operations-mart}
+    - {s: reconcile-ledger, p: USES, o: finance-close-skill}
+    - {s: approve-close, p: USES, o: finance-mcp}
+    - {s: approve-close, p: WRITES_TO, o: close-report}
+    - {s: approve-close, p: REFERENCES, o: reconciliation-result}
+    - {s: monthly-finance-close, p: READ_PLAYBOOK, o: close-playbook}
+    - {s: close-report, p: APPROVED_BY, o: finance-reviewer, at: "2026-11-30", state: approved}
+    - {s: close-report, p: AFFECTED_BY, o: close-event-2026-11, at: "2026-11-30", by: finance-lead, state: published, prov: finance close record}
+    - {s: check-expense-claims, p: READ, o: crew-travel-expenses}
+    - {s: check-expense-claims, p: USES, o: finance-close-skill}
+    - {s: record-expense-decision, p: WRITES_TO, o: expense-review-note}
+    - {s: review-travel-expenses, p: READ_PLAYBOOK, o: close-playbook}
+  workflows:
+    monthly-finance-close:
+      steps:
+        - {id: reconcile-ledger, next: approve-close}
+        - {id: approve-close, next: end}
+    review-travel-expenses:
+      steps:
+        - {id: check-expense-claims, next: record-expense-decision}
+        - {id: record-expense-decision, next: end}

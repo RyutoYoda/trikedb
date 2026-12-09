@@ -1,0 +1,60 @@
+# Data team graph. The shared flight-operations-mart ID connects finance, sales, and data.
+ontology:
+  predicates:
+    HAS_TEAM: {description: company includes an organizational team}
+    HAS_STEP: {description: workflow contains an ordered process step}
+    NEXT_STEP: {description: process step leads to the next step}
+    MEMBER_OF: {description: person belongs to an organizational team}
+    OWNS: {description: team is accountable for a data product or capability}
+    INGESTS_TO: {description: ingestion job writes records to a table}
+    TRANSFORMS_TO: {description: transformation produces a modeled dataset}
+    READ: {description: workflow step reads a source or dataset}
+    WRITES_TO: {description: workflow step creates or updates an artifact}
+    USES: {description: workflow step is associated with a Skill or MCP server}
+    READ_PLAYBOOK: {description: workflow must read this Markdown playbook}
+    AFFECTED_BY: {description: a data asset was changed by a dated event, domain: [data_model, table], range: event}
+    DEPENDS_ON: {description: data product depends on an upstream source}
+  nodes:
+    northstar-air: {type: company, label: Northstar Air}
+    data-team: {type: team, label: Data Platform}
+    data-engineer: {type: person, label: Data Engineer}
+    warehouse-mcp: {type: mcp_server, label: Warehouse MCP, description: Inspect warehouse metadata and query approved sources through the trusted host.}
+    data-quality-skill: {type: skill, label: Data quality checks, description: Check freshness, uniqueness, and reconciliation before publishing., path: resources/skills/data-quality/SKILL.md, priority: 70}
+    data-release-playbook: {type: playbook, label: Data product release playbook, description: Release checklist for a governed flight performance dataset., path: resources/playbooks/flight-data-release.md, priority: 75}
+    publish-data-product: {type: workflow, label: Publish a flight operations data product, summary: Validate sources, build the modeled dataset, and publish it for operations and finance teams., tags: [data, analytics, release]}
+    inspect-source: {type: process_step, label: Inspect source freshness, description: Check source coverage and latest successful ingestion., agent: {outputs: [source-check], gates: [{id: source-fresh, kind: test, description: Source freshness is within the documented service target.}]}}
+    build-flight-operations-mart: {type: process_step, label: Build flight operations mart, description: Run transformations and compare totals with finance-approved records., agent: {outputs: [flight-operations-mart], gates: [{id: totals-match, kind: test, description: Flight counts and on-time totals reconcile with approved source records.}]}}
+    flight-schedule-import: {type: job, label: Flight schedule import job, schedule: every 15 minutes}
+    flight-schedule-records: {type: table, label: Flight schedule records}
+    flight-operations-mart: {type: data_model, label: Flight operations mart}
+    source-check: {type: document, label: Source freshness check}
+    data-release-event: {type: event, label: Flight operations mart refreshed}
+    investigate-data-quality: {type: workflow, label: Investigate a flight data quality alert, summary: Trace a quality alert to its source and document whether the dataset is safe to refresh., tags: [data, quality]}
+    triage-flight-data-alert: {type: process_step, label: Triage the data alert, description: Identify affected source partitions, time range, and downstream products., agent: {outputs: [data-quality-investigation], gates: [{id: impact-known, kind: review, description: Affected data and downstream consumers are identified.}]}}
+    document-data-resolution: {type: process_step, label: Document the resolution, description: Record the verified cause, owner, and recovery evidence.}
+    flight-data-alert: {type: incident, label: Missing arrival-time updates}
+    data-quality-investigation: {type: document, label: Data quality investigation}
+  triples:
+    - {s: northstar-air, p: HAS_TEAM, o: data-team}
+    - {s: data-engineer, p: MEMBER_OF, o: data-team}
+    - {s: data-team, p: OWNS, o: flight-operations-mart}
+    - {s: flight-schedule-import, p: INGESTS_TO, o: flight-schedule-records, schedule: every 15 minutes}
+    - {s: flight-operations-mart, p: DEPENDS_ON, o: flight-schedule-records}
+    - {s: inspect-source, p: READ, o: flight-schedule-records}
+    - {s: inspect-source, p: USES, o: warehouse-mcp}
+    - {s: build-flight-operations-mart, p: USES, o: data-quality-skill}
+    - {s: flight-operations-mart, p: AFFECTED_BY, o: data-release-event, at: "2026-12-01T06:00:00Z", by: data-engineer, state: published, prov: analytics release log}
+    - {s: publish-data-product, p: READ_PLAYBOOK, o: data-release-playbook}
+    - {s: triage-flight-data-alert, p: READ, o: flight-data-alert}
+    - {s: triage-flight-data-alert, p: USES, o: warehouse-mcp}
+    - {s: document-data-resolution, p: WRITES_TO, o: data-quality-investigation}
+    - {s: investigate-data-quality, p: READ_PLAYBOOK, o: data-release-playbook}
+  workflows:
+    publish-data-product:
+      steps:
+        - {id: inspect-source, next: build-flight-operations-mart}
+        - {id: build-flight-operations-mart, next: end}
+    investigate-data-quality:
+      steps:
+        - {id: triage-flight-data-alert, next: document-data-resolution}
+        - {id: document-data-resolution, next: end}

@@ -794,226 +794,80 @@ def test_examples_load_and_query():
     assert "numpy" in eco.objects(p="DEPENDS_ON")
 
 
-def test_trike_demo_describes_a_company_that_could_exist():
-    """Shapes can all be legal while the story is nonsense: a parcel sent back
-    that was never delivered, a five-star review of something the reviewer
-    never bought, an account that placed an order before it was opened. None
-    of that is caught by domain and range, and all of it is the first thing a
-    visitor notices, so the demo's timeline is checked the way a person would
-    read it — does each thing happen after the thing that makes it possible."""
-    from pathlib import Path
+def test_northstar_workspace_is_the_company_wide_demo():
+    """The live example should teach a realistic multi-team graph, not a shop."""
+    examples = Path(__file__).resolve().parents[1] / "examples"
+    root = examples / "workspace_split"
+    ws = TrikeDB(root / "workspace.yaml")
+    expected = {
+        "accounting", "data", "application-engineering", "sales",
+        "people-operations", "product-design", "shared-agent-resources",
+    }
+    assert set(ws.workspace) == expected
+    assert len(list(ws.triples())) >= 45
 
-    ws = TrikeDB(Path(__file__).resolve().parent.parent / "examples" / "graphs"
-                 / "trike" / "trike_workspace.yaml")
-    triples = list(ws)
-    kind = {n: (ws.nodes_meta.get(n) or {}).get("type") for n in ws.nodes_meta}
+    types = {node: (meta or {}).get("type") for node, meta in ws.nodes_meta.items()}
+    for team in ("finance-team", "data-team", "application-team", "sales-team",
+                 "people-team", "design-team"):
+        assert types[team] == "team"
+    for workflow in (
+        "monthly-finance-close", "review-travel-expenses", "publish-data-product",
+        "investigate-data-quality", "release-service", "respond-to-flight-status-incident",
+        "qualify-opportunity", "renew-corporate-travel-account", "onboard-employee",
+        "recurrent-crew-training", "design-discovery", "improve-accessible-check-in",
+    ):
+        assert types[workflow] == "workflow"
+        assert any(t.s == workflow and t.p == "HAS_STEP" for t in ws)
 
-    def day(subject, pred):
-        for t in ws.history(subject, pred):
-            return t.when()
-        return None
+    # The shared revenue mart is declared in separate files, then joins finance
+    # and data facts in the read-only workspace union.
+    assert types["flight-operations-mart"] == "data_model"
+    assert any(t.s == "reconcile-ledger" and t.p == "READ" and t.o == "flight-operations-mart" for t in ws)
+    assert any(t.s == "data-team" and t.p == "OWNS" and t.o == "flight-operations-mart" for t in ws)
 
-    for order in [n for n in kind if kind[n] == "order"]:
-        placed = day(order, "PLACED_BY")
-        shipped, delivered = day(order, "SHIPPED_FROM"), day(order, "DELIVERED_TO")
-        returned, cancelled = day(order, "RETURNED_TO"), day(order, "CANCELLED_BY")
-        assert placed, order
-        for earlier, later in [(placed, shipped), (shipped, delivered),
-                               (delivered, returned), (placed, cancelled),
-                               (placed, day(order, "HELD_UP_BY"))]:
-            assert not later or (earlier and earlier <= later), order
-        assert not delivered or shipped, order          # arrived without leaving
-        assert not returned or delivered, order         # sent back, never sent
-        assert not cancelled or not shipped, order      # called off, then shipped
-
-    bought = {}                                         # customer -> {product: day}
-    for t in triples:
-        if t.p == "CONTAINS":
-            when = day(t.s, "PLACED_BY")
-            who = next((x.o for x in triples if x.p == "PLACED_BY" and x.s == t.s), None)
-            if who and when:
-                bought.setdefault(who, {}).setdefault(t.o, when)
-    for t in triples:
-        if t.p == "REVIEWED":
-            assert t.o in bought.get(t.s, {}), (t.s, t.o)
-            assert t.when() >= bought[t.s][t.o], (t.s, t.o)
-        if t.p == "HELD_UP_BY":
-            assert t.when() >= day(t.o, "RAISED_BY"), t.s
-        if t.p == "MITIGATED":
-            assert day(t.o, "RAISED_BY") <= t.when() <= day(t.o, "RESOLVED_BY"), t.s
-
-    for incident in [n for n in kind if kind[n] == "incident"]:
-        assert day(incident, "RAISED_BY") <= day(incident, "RESOLVED_BY"), incident
-
-    for customer in [n for n in kind if kind[n] == "customer"]:
-        since = ws.nodes_meta[customer]["since"]
-        orders = [t.when() for t in triples if t.p == "PLACED_BY" and t.o == customer]
-        assert not orders or min(orders) >= since, customer
-        assert (day(customer, "SUBSCRIBED_TO") or since) >= since, customer
-
-    # and a product that is gone is gone: nothing is sold or restocked after
-    # the day it was retired, and the successor link comes after, not before
-    retired = {t.o: t.when() for t in triples if t.p == "RETIRED"}
-    for t in triples:
-        if t.p == "CONTAINS" and t.o in retired:
-            assert day(t.s, "PLACED_BY") <= retired[t.o], t.o
-        if t.s in retired and t.p in ("RESTOCKED_FROM", "REPLACED_BY"):
-            assert (t.when() >= retired[t.s]) == (t.p == "REPLACED_BY"), t.s
+    resources = yaml.safe_load((root / "resources.yaml").read_text(encoding="utf-8"))
+    baseline = resources["ontology"]["nodes"]["company-wide-agent-baseline"]
+    assert baseline["type"] == "playbook"
+    assert baseline["scope"] == "global"
+    assert baseline["priority"] == 100
+    assert (root / baseline["path"]).is_file()
 
 
-def test_the_demo_still_comes_out_of_its_own_generator(tmp_path):
-    """The demo YAMLs are committed *and* generated, which is two sources for
-    one set of facts. Hand-editing one of them is the easy mistake: the file
-    is right, the generator is stale, and the next regeneration silently
-    reverts whatever was fixed. So the generator is run for real and its
-    output diffed against what is checked in — byte for byte, because it
-    promises determinism and a demo that drifts is worse than no demo."""
-    import subprocess
-    import sys
-    from pathlib import Path
+def test_northstar_workspace_declares_its_workflows_and_agent_resources():
+    examples = Path(__file__).resolve().parents[1] / "examples" / "workspace_split"
+    workspace = yaml.safe_load((examples / "workspace.yaml").read_text(encoding="utf-8"))
+    workflow_count = 0
+    skill_count = 0
+    playbook_count = 0
+    mcp_count = 0
+    for relative in workspace["graphs"].values():
+        source = examples / relative
+        graph = yaml.safe_load(source.read_text(encoding="utf-8"))["ontology"]
+        nodes = graph.get("nodes", {})
+        workflow_count += len(graph.get("workflows", {}))
+        for node in nodes.values():
+            kind = node.get("type")
+            skill_count += kind == "skill"
+            playbook_count += kind == "playbook"
+            mcp_count += kind == "mcp_server"
+            if kind in {"skill", "playbook"}:
+                assert (source.parent / node["path"]).is_file(), (source, node["path"])
+        for definition in graph.get("workflows", {}).values():
+            for step in definition["steps"]:
+                assert step.get("next")
+    assert workflow_count >= 12
+    assert skill_count >= 5
+    assert playbook_count >= 6
+    assert mcp_count >= 5
 
-    examples = Path(__file__).resolve().parent.parent / "examples" / "graphs" / "trike"
-    out = subprocess.run([sys.executable, str(examples / "generate_trike_demo.py"), str(tmp_path)],
-                         capture_output=True, text=True)
-    assert out.returncode == 0, out.stderr
-    written = sorted(p.name for p in tmp_path.glob("trike_*.yaml"))
-    assert written == sorted(p.name for p in examples.glob("trike_*.yaml")), written
-    for name in written:
-        assert (tmp_path / name).read_bytes() == (examples / name).read_bytes(), (
-            f"{name} differs from what examples/graphs/trike/generate_trike_demo.py emits — "
-            "edit the generator and regenerate, do not edit the YAML by hand")
 
+def test_workspace_members_remain_independently_validated():
+    from trikedb.persistence import validate_nested
 
-def test_trike_demo_is_an_ontology_actually_in_use():
-    """The trike goods workspace is the demo a visitor judges the whole idea
-    by, so it has to be the thing it claims: declared shapes that are really
-    enforced, every member graph carrying its own dated actions rather than a
-    ticker bolted on at the end, and a state on an object that was assembled
-    from events in two different member graphs instead of written down once."""
-    from pathlib import Path
-
-    examples = Path(__file__).resolve().parent.parent / "examples" / "graphs" / "trike"
-    members = ["catalog", "commerce", "fulfilment", "org", "incidents"]
-    ws = TrikeDB(examples / "trike_workspace.yaml")
-    assert sorted(ws.workspace) == sorted(members)
-    assert sum(1 for _ in ws.triples()) == 567
-
-    # a demo is easy to pad into a pretty picture: a few hundred customers
-    # whose only fact is the region they live in fan out beautifully and
-    # describe a shop where almost nobody ever bought anything. Every one of
-    # those triples is true while the file as a whole is a lie, so the demo
-    # is held to ratios a real shop could have — more orders than customers
-    # — and no node is allowed to exist purely to be drawn.
-    degree = {}
-    for t in ws:
-        degree[t.s] = degree.get(t.s, 0) + 1
-        degree[t.o] = degree.get(t.o, 0) + 1
-    kind = {n: (ws.nodes_meta.get(n) or {}).get("type") for n in degree}
-    customers = [n for n in degree if kind[n] == "customer"]
-    orders = [n for n in degree if kind[n] == "order"]
-    assert len(orders) > len(customers) >= 40
-    assert not [c for c in customers if degree[c] < 2]
-
-    # every predicate is declared with a shape, and every shipped triple
-    # satisfies the one it is written under — a demo that violated its own
-    # ontology would be arguing against the feature
-    for name in members:
-        src = TrikeDB(examples / ("trike_%s.yaml" % name))
-        declared = src.ontology
-        assert declared, name
-        assert {t.p for t in src} <= set(declared), name
-        assert src.predicate_rules, name             # descriptions are not shapes
-        replay = TrikeDB(autosave=False)
-        replay.nodes_meta.update(src.nodes_meta)
-        for pred in declared:
-            rule = src.predicate_rules.get(pred, {})
-            replay.declare_link(pred, description=declared[pred],
-                                domain=list(rule.get("domain", ())) or None,
-                                range=list(rule.get("range", ())) or None)
-        for t in src:
-            replay.add(t.s, t.p, t.o, **t.attrs)          # raises if it does not fit
-        # and the action layer is not concentrated in one corner of the union
-        assert any(t.when() for t in src), name
-
-    # A shape holds inside one file; an action does not. SHIPPED_FROM is
-    # declared to require PLACED_BY first, and the two live in different
-    # member graphs — which is the demo's whole claim, that an order's state
-    # is assembled across files rather than kept in a status column. So the
-    # conditions are replayed over the union, oldest first: a precondition is
-    # settled by the clock, and a file written out grouped by predicate would
-    # otherwise deliver an order before the shipment further down was read.
-    union = TrikeDB(autosave=False)
-    union.nodes_meta.update(ws.nodes_meta)
-    for pred, desc in ws.ontology.items():
-        rule = ws.predicate_rules.get(pred, {})
-        union.declare_link(pred, description=desc,
-                           **{k: list(v) for k, v in rule.items()})
-    assert union.predicate_rules == ws.predicate_rules
-    conditions = {p: r["requires"] for p, r in ws.predicate_rules.items()
-                  if "requires" in r}
-    assert len(conditions) >= 6, conditions      # the demo declares them at all
-    # and who may run an action, which is the half a shape cannot reach: a
-    # delivery signed by nobody, or by a warehouse system instead of the
-    # courier who handed it over, is type-correct and still a hole in the
-    # audit trail. Every action the demo declares an actor for carries one.
-    actors = {p: r["by"] for p, r in ws.predicate_rules.items() if "by" in r}
-    assert len(actors) >= 10, actors
-    for t in ws:
-        if t.p in actors:
-            who = str(t.attrs.get("by") or "")
-            assert who, (t.s, t.p, t.o)
-            assert (ws.nodes_meta.get(who) or {}).get("type") in actors[t.p], (t.p, who)
-    for t in sorted(ws, key=lambda t: t.when() or ""):
-        union.add(t.s, t.p, t.o, **t.attrs)
-    assert not [f for f in union.audit() if f["severity"] == "error"]
-
-    # no event points at a sentence. An action big enough to carry its own
-    # properties is an object here — PC-0007 has a before, an after and an
-    # approver — so every object of every dated triple is a node the graph
-    # knows something else about, not a dead end of prose.
-    entities = {t.s for t in ws} | set(ws.nodes_meta)
-    dated = {t.p for t in ws if t.when()}
-    assert not {t.o for t in ws if t.p in dated} - entities
-    assert ws.nodes_meta["PC-0007"]["type"] == "price-change"
-    # the promoted object holds the state its own event left it in ...
-    assert ws.state("PC-0007") == "applied"
-    # ... and does not smear it onto the product it moved or the person who
-    # signed it off, which is the whole risk of promoting an event
-    changed = [t for t in ws.history("PC-0007") if t.p == "CHANGED"][0]
-    assert ws.state(changed.o) != "applied"
-    approver = [t.o for t in ws if t.s == "PC-0007" and t.p == "APPROVED_BY"][0]
-    assert ws.state(approver) == "on-call"      # their own, not the change's
-    # but the product still reads its own repricing off its history, because
-    # history folds the incoming side in
-    assert "CHANGED" in [t.p for t in ws.history(changed.o)]
-
-    # the shapes bite: a product is not a customer and cannot place an order
-    commerce = TrikeDB(examples / "trike_commerce.yaml", autosave=False)
-    with pytest.raises(OntologyError):
-        commerce.add("Matte Mug 350ml", "PLACED_BY", "TC-1001")
-    with pytest.raises(OntologyError):
-        commerce.add("ORD-25101", "PLACED_BY", "Matte Mug 350ml")
-
-    # an order's state is assembled from two member graphs, newest event wins
-    history = ws.history("ORD-25101")
-    assert [t.p for t in history] == ["DELIVERED_TO", "SHIPPED_FROM", "PLACED_BY"]
-    assert [t.attrs["graph"] for t in history] == ["fulfilment", "fulfilment", "commerce"]
-    assert ws.state("ORD-25101") == "delivered"
-
-    # and a question no single member graph can answer on its own
-    ships = ws.query(["?order SHIPPED_FROM ?warehouse", "?team RUNS ?warehouse",
-                      "?person MEMBER_OF ?team"])
-    assert ships and {r["team"] for r in ships} == {"fulfilment-ops"}
-    returns = ws.query(["?order RETURNED_TO ?warehouse", "?team RUNS ?warehouse"])
-    assert returns and {r["team"] for r in returns} == {"customer-care"}
-
-    # and promoting the price change is what makes this question askable at
-    # all: who signed off a repricing on a product we went on to retire, and
-    # which team do they sit on — four hops that only exist because the
-    # change is an object with links instead of a sentence on the product
-    signed = ws.query(["?change CHANGED ?product", "?change APPROVED_BY ?person",
-                       "?retirement RETIRED ?product", "?person MEMBER_OF ?team"])
-    assert signed and {r["team"] for r in signed} == {"catalog-merch"}
+    examples = Path(__file__).resolve().parents[1] / "examples" / "workspace_split"
+    for name in ("accounting.yaml", "data.yaml", "application.yaml", "sales.yaml",
+                 "people.yaml", "design.yaml", "resources.yaml"):
+        validate_nested(TrikeDB(examples / name))
 
 
 # ---------------------------------------------------------------- sparql
