@@ -815,7 +815,35 @@ a {
   background: #fff;
 }
 .mcp-tool-parameters { grid-column: 1 / -1; display: grid; gap: 8px; }
-.mcp-plugin-detail { max-width: 980px; }
+.mcp-plugin-detail {
+  width: min(100%, 760px);
+  max-width: 760px;
+  margin: 20px auto;
+  padding: 22px 24px;
+}
+.mcp-plugin-detail > h3 { margin: 18px 0 6px; }
+.mcp-plugin-detail > p:not(.muted) { margin: 0; color: #344b68; }
+.mcp-id-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 18px 0 10px;
+  padding: 12px 14px;
+  border: 1px solid #dce6f2;
+  border-radius: 10px;
+  background: #f8faff;
+}
+.mcp-id-info { display: grid; gap: 5px; min-width: 0; }
+.mcp-id-info small { color: #7086a1; font-size: 12px; }
+.mcp-id-value {
+  overflow-wrap: anywhere;
+  color: #243b57;
+  font-size: 13px;
+}
+.mcp-copy-id { flex: 0 0 auto; white-space: nowrap; }
+.mcp-runtime-note { margin: 10px 0 16px; }
+.mcp-plugin-detail > button { margin-top: 2px; }
 .mcp-plugin-tool { padding: 14px 0; border-bottom: 1px solid #e1e9f3; }
 .mcp-plugin-tool strong,.mcp-plugin-tool small { display: block; }
 .mcp-plugin-tool small { margin-top: 3px; color: #7186a2; }

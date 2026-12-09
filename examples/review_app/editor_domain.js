@@ -44,10 +44,10 @@ export function suggestedNodeType(predicate) {
 export function relationLabel(predicate, language = "en", ontology = {}) {
   const known = RELATION_LABELS[predicate]?.[language];
   if (known) return known;
-  const declared = ontology?.predicates?.[predicate];
-  const description = typeof declared === "string" ? declared : declared?.label || declared?.description;
-  if (description && !description.includes("->")) return description;
-  return String(predicate || "").replaceAll("_", " ").toLowerCase();
+  // Descriptions explain a predicate; they are not edge labels. Keep the map
+  // compact by showing the declared predicate name (or the local IRI term).
+  const name = String(predicate || "").split(/[\/#:]/).filter(Boolean).at(-1) || "";
+  return name.toUpperCase();
 }
 
 export function relationChoices(graph, language = "en") {

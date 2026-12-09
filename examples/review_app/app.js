@@ -1071,8 +1071,10 @@ function render() {
     details.append(item("p", "muted", t("mcpPluginHelp")));
     details.append(item("h3", "", t("mcpPurpose")), item("p", "", current.description || t("mcpPurposeMissing")));
     const idRow = item("div", "mcp-id-row");
-    idRow.append(item("small", "", `${t("mcpIdLabel")}:`), item("code", "", selected));
+    const idInfo = item("div", "mcp-id-info");
+    idInfo.append(item("small", "", t("mcpIdLabel")), item("code", "mcp-id-value", selected));
     const copyId = item("button", "secondary", t("copyMcpId"));
+    copyId.classList.add("mcp-copy-id");
     copyId.type = "button";
     copyId.addEventListener("click", async () => {
       try {
@@ -1082,9 +1084,9 @@ function render() {
         window.prompt(t("mcpIdLabel"), selected);
       }
     });
-    idRow.append(copyId);
+    idRow.append(idInfo, copyId);
     details.append(idRow);
-    details.append(item("p", "muted", t("allMcpTools")));
+    details.append(item("p", "muted mcp-runtime-note", t("allMcpTools")));
     const edit = item("button", "secondary", t("editMcpServer"));
     edit.type = "button";
     edit.addEventListener("click", () => openEdit("node", "update", selected, "", "mcp_server"));
