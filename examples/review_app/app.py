@@ -637,8 +637,12 @@ def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str
                 selected_playbooks = operation["playbooks"]
                 if not isinstance(selected_playbooks, list) or len(selected_playbooks) > 100:
                     raise HTTPException(400, "Invalid workflow Playbooks")
-                if selected_playbooks and "HAS_PLAYBOOK" not in predicates:
-                    raise HTTPException(400, "Declare HAS_PLAYBOOK before assigning workflow Playbooks")
+                playbook_predicate = next(
+                    (name for name in ("READ_PLAYBOOK", "HAS_PLAYBOOK") if name in predicates),
+                    None,
+                )
+                if selected_playbooks and playbook_predicate is None:
+                    raise HTTPException(400, "Declare READ_PLAYBOOK before assigning workflow Playbooks")
                 selected_playbooks = [_require_id(item, "Playbook ID") for item in selected_playbooks]
                 if len(set(selected_playbooks)) != len(selected_playbooks):
                     raise HTTPException(400, "A Playbook can only be assigned once")
@@ -646,8 +650,8 @@ def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str
                     if nodes.get(playbook_id, {}).get("type") != "playbook" or nodes[playbook_id].get("scope") == "global":
                         raise HTTPException(400, "Workflow Playbooks must reference non-global playbook nodes")
                 triples[:] = [edge for edge in triples
-                              if not (edge.get("s") == workflow_id and edge.get("p") == "HAS_PLAYBOOK")]
-                triples.extend({"s": workflow_id, "p": "HAS_PLAYBOOK", "o": playbook_id,
+                              if not (edge.get("s") == workflow_id and edge.get("p") in {"READ_PLAYBOOK", "HAS_PLAYBOOK"})]
+                triples.extend({"s": workflow_id, "p": playbook_predicate, "o": playbook_id,
                                 "prov": proposal.source.strip()}
                                for playbook_id in selected_playbooks)
         elif kind == "step" and action in ("create", "update", "remove"):

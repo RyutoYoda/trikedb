@@ -66,6 +66,32 @@ class ReviewAppTests(unittest.TestCase):
         self.assertIn("path: playbooks/shared-policy.md", updated)
         self.assertIn("priority: 90", updated)
 
+    def test_assigning_playbooks_uses_declared_read_predicate(self):
+        proposal = module.Proposal(
+            base_sha=self.sha,
+            operations=[
+                {
+                    "kind": "workflow",
+                    "action": "update",
+                    "id": "daily-order-report",
+                    "label": "Daily order report",
+                    "summary": "Check and publish the daily order report.",
+                    "playbooks": ["order-review-playbook"],
+                }
+            ],
+            source="Editor test",
+            reason="Exercise declared playbook predicate",
+        )
+        saved = module.yaml.load(module.apply_operations(self.original, proposal))
+        edges = saved["ontology"]["triples"]
+        self.assertIn(
+            {"s": "daily-order-report", "p": "READ_PLAYBOOK", "o": "order-review-playbook", "prov": "Editor test"},
+            edges,
+        )
+        self.assertFalse(
+            any(edge.get("p") == "HAS_PLAYBOOK" for edge in edges)
+        )
+
     def test_unsafe_playbook_metadata_is_rejected(self):
         invalid_values = [
             ("../outside.md", 90, "global"),
