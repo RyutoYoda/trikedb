@@ -1014,6 +1014,26 @@ to describe the planned workflow and steps; a real invocation may be described
 separately with PROV-O `prov:Activity` associated with the plan and agent.
 The private SQLite run ledger is not automatically emitted as PROV-O RDF.
 
+### User-defined predicates and agent-workflow conventions
+
+Predicates declared under `ontology.predicates` are vocabulary for that graph;
+TrikeDB does not impose a closed global list. Relations such as `READ`,
+`WRITES_TO`, `DOCUMENTED_IN`, and `HAS_CONVENTION` remain ordinary graph facts.
+An agent can retrieve them through graph-reading tools such as `match` and
+`sparql`, then use their declarations and linked nodes as context. “Ordinary”
+does not mean invisible to agents. It means that the relation alone does not
+trigger runtime enforcement or automatically appear in the `agent_workflow`
+execution plan.
+
+The `agent_workflow` feature assigns operational behavior to a small set of
+names: `HAS_STEP` and `NEXT_STEP` define workflow membership and order;
+`USES` from a step makes linked `skill` nodes required reading and exposes
+linked `mcp_server` nodes as available connections; `READ_PLAYBOOK` from a
+workflow links playbooks that must be read before execution. Legacy
+`HAS_PLAYBOOK` remains accepted. These are TrikeDB conventions, not W3C
+standard predicates. A custom predicate can describe any other relation, but
+TrikeDB's workflow runtime will only apply special behavior to names it knows.
+
 To require a skill, connect a process step to a `type: skill` node with `USES`.
 The skill node has either a local `path` to `SKILL.md` under the graph's
 directory or a GitHub `url` pinned to a full 40-character commit SHA:

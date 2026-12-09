@@ -745,6 +745,18 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
 候选匹配使用轻量词面启发式，不是语义搜索或日语形态分析。日语字符对可能只是片段，
 请检查匹配词后再明确选择。
 
+`ontology.predicates` 中的述语是使用者为当前图定义的词汇，不是 TrikeDB 的封闭列表。
+`READ`、`WRITES_TO`、`DOCUMENTED_IN`、`HAS_CONVENTION` 等普通关系仍是图事实；agent
+可以通过 `match` / `sparql` 等图读取工具获取，并结合述语说明和关联节点理解。普通述语并不
+意味着 agent 看不到它，只表示该关系本身不会触发运行时强制，也不会自动加入
+`agent_workflow` 执行计划。
+
+`agent_workflow` 只对少数约定名称赋予操作语义：`HAS_STEP` / `NEXT_STEP` 定义工作流及步骤顺序；
+步骤通过 `USES` 连接的 `skill` 是必读技能，连接的 `mcp_server` 是可用连接；工作流通过
+`READ_PLAYBOOK` 连接的 playbook 是执行前必读项，旧名 `HAS_PLAYBOOK` 仍兼容。这些是
+TrikeDB 的约定，不是 W3C 标准述语。自定义述语仍可表示其他关系，但运行时仅对已知名称
+执行特殊处理。
+
 工作流级 Markdown playbook 使用 `type: playbook` 节点，声明图文件目录内的相对 `.md`
 `path` 和可选整数 `priority`（0–100），再用 `READ_PLAYBOOK` 三元组连接工作流。旧图谱中的 `HAS_PLAYBOOK` 仍可读取。
 `recommend(query)` 会检索步骤与关联 playbook 的名称、说明和 Markdown 正文，返回匹配词、理由和优先级；

@@ -173,6 +173,8 @@ ontology:
 
 Workflow and step IDs in `workflows` must already exist under `nodes`, with types `workflow` and `process_step`. `next: end` marks the final step without creating an outgoing edge. `agent.outputs` and triple subjects, predicates, and node objects must refer to declared graph items; `trikedb validate-nested FILE` checks this authoring contract. It is separate from SHACL, which validates the RDF graph projection. Standard predicates can have a readable local name plus their full `iri` in the predicate declaration.
 
+Predicates are user-defined graph vocabulary, not a closed TrikeDB list. Agents can retrieve any declared relation through graph-reading tools; a relation does not need a special name to be visible or useful context. The workflow runtime gives operational meaning to a few conventional names: `HAS_STEP`/`NEXT_STEP` for workflow structure, `USES` for step-linked skills and MCP servers, and `READ_PLAYBOOK` for workflow-linked playbooks (`HAS_PLAYBOOK` remains a legacy alias). These are TrikeDB conventions, not W3C predicates. Other names such as `READ` or `WRITES_TO` describe graph relationships but do not by themselves trigger workflow-runtime enforcement.
+
 On load, TrikeDB projects `workflows` into ordinary `HAS_STEP` and `NEXT_STEP` facts, so SPARQL, the HTML workflow UI, and `agent_workflow` keep their existing graph interface. The older inline workflow shorthand remains readable for compatibility; use the declared-node form for new examples and reviewed graphs.
 
 ## The four you actually need
