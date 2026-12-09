@@ -1,5 +1,31 @@
 ontology:
-  predicates: {}
+  predicates:
+    cvg.computer_game_region.versions_released_in_this_region: {}
+    film.actor.film: {}
+    film.film_character.portrayed_in_films: {}
+    film.film_story_contributor.film_story_credits: {}
+    film.film_subject.films: {}
+    film.music_contributor.film: {}
+    film.performance.actor: {}
+    film.performance.film: {}
+    film.performance.special_performance_type: {}
+    film.person_or_entity_appearing_in_film.films: {}
+    film.writer.film: {}
+    tv.regular_tv_appearance.actor: {}
+    tv.regular_tv_appearance.series: {}
+    tv.tv_actor.guest_roles: {}
+    tv.tv_actor.starring_roles: {}
+    tv.tv_character.appeared_in_tv_episodes: {}
+    tv.tv_guest_personal_appearance.appearance_type: {}
+    tv.tv_guest_personal_appearance.episode: {}
+    tv.tv_guest_personal_appearance.person: {}
+    tv.tv_guest_role.actor: {}
+    tv.tv_guest_role.character: {}
+    tv.tv_guest_role.episodes_appeared_in: {}
+    tv.tv_personality.tv_regular_appearances: {}
+    tv.tv_program_guest.appeared_on: {}
+    tv.tv_regular_personal_appearance.person: {}
+    tv.tv_writer.tv_programs: {}
   nodes:
     Murder on the Orient Express: {type: film}
     A Caribbean Mystery: {type: film}
@@ -27,7 +53,7 @@ ontology:
     Ten Little Indians: {type: film}
     Can't Stop the Music: {type: film}
     The Man in the Brown Suit: {type: film}
-    'Assassin''s Creed: Revelations (360 JP)': {type: cvg}
+    "Assassin's Creed: Revelations (360 JP)": {type: cvg}
     Tales of a Third Grade Nothing: {type: tv}
     Murder with Mirrors: {type: film}
     Angelique Trois: {type: cvg}
@@ -72,7 +98,40 @@ ontology:
     Sonic Kart 3DX: {type: cvg}
     Power Smash 4: {type: cvg}
     Endless Night: {type: film}
-    'Agatha Christie''s Miss Marple: 4:50 from Paddington': {type: film}
+    "Agatha Christie's Miss Marple: 4:50 from Paddington": {type: film}
+    m.01z02gc: {}
+    m.0220wkr: {}
+    m.02vbg_8: {}
+    m.02vcpnk: {}
+    m.02vcykh: {}
+    m.040ryd3: {}
+    m.04hxkym: {}
+    m.04j1d2v: {}
+    m.052d3y6: {}
+    m.071g2d8: {}
+    m.08ndrq9: {}
+    m.08ndrqp: {}
+    m.08ndrqz: {}
+    m.09p1r83: {}
+    m.0_vcp39: {}
+    m.0bmlgdp: {}
+    m.0cg0qdd: {}
+    m.0cgcc55: {}
+    m.0cgnzpc: {}
+    m.0cs8grc: {}
+    m.0cscmvw: {}
+    m.0gfsvdh: {}
+    m.0j8b4b7: {}
+    m.0jmyz7_: {}
+    m.0jmyz7m: {}
+    m.0jmyz8n: {}
+    m.0jmyz9j: {}
+    m.0jyn86: {}
+    m.0kcptrc: {}
+    m.0lhskb3: {}
+    m.0t_5y45: {}
+    m.0wk8n31: {}
+    m.0z5n9s0: {}
   triples:
     - s: Nikola Tesla
       p: film.film_character.portrayed_in_films
@@ -88,7 +147,7 @@ ontology:
       o: Angelique Trois
     - s: Japan
       p: cvg.computer_game_region.versions_released_in_this_region
-      o: 'Assassin''s Creed: Revelations (360 JP)'
+      o: "Assassin's Creed: Revelations (360 JP)"
     - s: Japan
       p: cvg.computer_game_region.versions_released_in_this_region
       o: Mario & Sonic at the Olympic Winter Games
@@ -157,7 +216,7 @@ ontology:
       o: Dhund
     - s: Agatha Christie
       p: film.film_story_contributor.film_story_credits
-      o: 'Agatha Christie''s Miss Marple: 4:50 from Paddington'
+      o: "Agatha Christie's Miss Marple: 4:50 from Paddington"
     - s: Agatha Christie
       p: film.film_story_contributor.film_story_credits
       o: A Caribbean Mystery

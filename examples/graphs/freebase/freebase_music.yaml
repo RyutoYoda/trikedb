@@ -1,5 +1,19 @@
 ontology:
-  predicates: {}
+  predicates:
+    music.artist.album: {}
+    music.artist.contribution: {}
+    music.artist.genre: {}
+    music.artist.label: {}
+    music.artist.track: {}
+    music.artist.track_contributions: {}
+    music.composer.compositions: {}
+    music.featured_artist.albums: {}
+    music.featured_artist.recordings: {}
+    music.group_member.membership: {}
+    music.lyricist.lyrics_written: {}
+    music.producer.releases_produced: {}
+    music.producer.tracks_produced: {}
+    music.recording.artist: {}
   nodes:
     2 of Americaz Most Wanted: {type: music}
     Political Soldiers: {type: music}
@@ -65,6 +79,18 @@ ontology:
     World Wide (remix): {type: music}
     How Much: {type: music}
     I Ain't Mad at Cha: {type: music}
+    g.11bbmpspvb: {}
+    g.11btxh_dbt: {}
+    m.0110d5wf: {}
+    m.01v06pp: {}
+    m.0ffbv3q: {}
+    m.0l4rhqh: {}
+    m.0nj8ws1: {}
+    m.0nj8wsb: {}
+    m.0q6s702: {}
+    m.0vx1g4t: {}
+    m.0ycgzyw: {}
+    m.0ytq21d: {}
   triples:
     - s: Agatha Christie
       p: music.artist.album

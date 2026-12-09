@@ -1,5 +1,28 @@
 ontology:
-  predicates: {}
+  predicates:
+    award.award_honor.award: {}
+    award.award_honor.award_winner: {}
+    award.award_nomination.award_nominee: {}
+    award.award_nominee.award_nominations: {}
+    award.award_winner.awards_won: {}
+    influence.influence_node.influenced: {}
+    influence.influence_node.influenced_by: {}
+    people.deceased_person.cause_of_death: {}
+    people.deceased_person.place_of_death: {}
+    people.marriage.spouse: {}
+    people.person.children: {}
+    people.person.education: {}
+    people.person.ethnicity: {}
+    people.person.gender: {}
+    people.person.languages: {}
+    people.person.nationality: {}
+    people.person.parents: {}
+    people.person.place_of_birth: {}
+    people.person.places_lived: {}
+    people.person.profession: {}
+    people.person.sibling_s: {}
+    people.person.spouse_s: {}
+    people.sibling_relationship.sibling: {}
   nodes:
     Voltaire: {type: influence}
     G. K. Chesterton: {type: influence}
@@ -76,6 +99,60 @@ ontology:
     Frederick Alvah Miller: {type: people}
     Futurist: {type: people}
     Novelist: {type: people}
+    m.03ptxtx: {}
+    m.040zfwq: {}
+    m.0436clq: {}
+    m.04hddqs: {}
+    m.062t79j: {}
+    m.0775hkn: {}
+    m.0775hkv: {}
+    m.0775hl1: {}
+    m.0775hl8: {}
+    m.0775hlh: {}
+    m.08cq9yv: {}
+    m.09tmk4j: {}
+    m.0b67c32: {}
+    m.0b784v_: {}
+    m.0b7lccc: {}
+    m.0b7lccm: {}
+    m.0bfsj0d: {}
+    m.0chbd83: {}
+    m.0g4nqgg: {}
+    m.0gmlj4l: {}
+    m.0gwgl5g: {}
+    m.0h35g85: {}
+    m.0h35g8b: {}
+    m.0hgv0vq: {}
+    m.0hhzz4h: {}
+    m.0hmx7b8: {}
+    m.0hmx7nq: {}
+    m.0hmx7p0: {}
+    m.0hnhtsy: {}
+    m.0hyd8n8: {}
+    m.0hygv7g: {}
+    m.0j_l784: {}
+    m.0j_l7hc: {}
+    m.0kn1c5p: {}
+    m.0l0rb58: {}
+    m.0lyw79d: {}
+    m.0mzqkqq: {}
+    m.0n0m72r: {}
+    m.0n11mw9: {}
+    m.0n7w6dz: {}
+    m.0n9g0g8: {}
+    m.0n9g0gx: {}
+    m.0n9g0h6: {}
+    m.0nf_zvy: {}
+    m.0w3l1v5: {}
+    m.0w3l34g: {}
+    m.0y899v2: {}
+    m.0y899xk: {}
+    m.0z3jy75: {}
+    m.0z40pgn: {}
+    m.0z86sy6: {}
+    m.0z8n228: {}
+    m.0z8pzkz: {}
+    m.0zbg4pj: {}
   triples:
     - s: Raimo Aas
       p: people.person.place_of_birth

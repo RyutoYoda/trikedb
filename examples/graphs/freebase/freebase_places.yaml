@@ -1,5 +1,34 @@
 ontology:
-  predicates: {}
+  predicates:
+    location.country.administrative_divisions: {}
+    location.location.containedby: {}
+    location.location.contains: {}
+    location.location.events: {}
+    location.location.geolocation: {}
+    location.location.people_born_here: {}
+    location.statistical_region.agriculture_as_percent_of_gdp: {}
+    location.statistical_region.co2_emissions_per_capita: {}
+    location.statistical_region.consumer_price_index: {}
+    location.statistical_region.cpi_inflation_rate: {}
+    location.statistical_region.deposit_interest_rate: {}
+    location.statistical_region.diesel_price_liter: {}
+    location.statistical_region.foreign_direct_investment_net_inflows: {}
+    location.statistical_region.gdp_nominal_per_capita: {}
+    location.statistical_region.gender_balance_members_of_parliament: {}
+    location.statistical_region.gni_in_ppp_dollars: {}
+    location.statistical_region.gni_per_capita_in_ppp_dollars: {}
+    location.statistical_region.gross_savings_as_percent_of_gdp: {}
+    location.statistical_region.high_tech_as_percent_of_manufactured_exports: {}
+    location.statistical_region.internet_users_percent_population: {}
+    location.statistical_region.labor_participation_rate: {}
+    location.statistical_region.market_cap_of_listed_companies_as_percent_of_gdp: {}
+    location.statistical_region.merchandise_trade_percent_of_gdp: {}
+    location.statistical_region.military_expenditure_percent_gdp: {}
+    location.statistical_region.net_migration: {}
+    location.statistical_region.part_time_employment_percent: {}
+    location.statistical_region.population: {}
+    location.statistical_region.size_of_armed_forces: {}
+    location.statistical_region.trade_balance_as_percent_of_gdp: {}
   nodes:
     Mount Kisco: {type: people}
     Russian Civil War: {type: location}
@@ -20,6 +49,90 @@ ontology:
     Baltic Offensive: {type: location}
     Northern Crusades: {type: location}
     Raimo Aas: {type: location}
+    g.11b60tlftr: {}
+    g.11b71r82sc: {}
+    g.11bc87rwmc: {}
+    g.1245_m685: {}
+    g.1245yry_3: {}
+    g.1245z4ghf: {}
+    g.1245z72tq: {}
+    g.1245zfvnd: {}
+    g.1245zmkw1: {}
+    g.1245zql1k: {}
+    g.12460h78y: {}
+    g.12460l429: {}
+    g.12460z260: {}
+    g.12cp_jcg8: {}
+    g.12cp_jcjg: {}
+    g.12cp_jhfy: {}
+    g.12tb6gb36: {}
+    g.1hhc388mn: {}
+    g.1hhc38m7t: {}
+    g.1hhc38qpv: {}
+    g.1hhc39n_f: {}
+    g.1hhc3_40d: {}
+    g.1hhc3b5vm: {}
+    g.1hhc3bn0f: {}
+    g.1hhc3c17w: {}
+    g.1hhc3gt7h: {}
+    g.1hhc3h32z: {}
+    g.1hhc3pmz9: {}
+    g.1hhc3qwsd: {}
+    g.1hhc3r2nc: {}
+    g.1hhc3rtcx: {}
+    g.1hhc3rxgq: {}
+    g.1hhc3tsjp: {}
+    g.1hhc3yv7d: {}
+    g.1hhc4004r: {}
+    g.1hhc40jvs: {}
+    g.1hhc449t8: {}
+    g.1hhc44p1x: {}
+    g.1hhc45_xw: {}
+    g.1hhc45mgh: {}
+    g.1hhc45thj: {}
+    g.1hhc46r80: {}
+    g.1hhc489h5: {}
+    g.1hhc49ncc: {}
+    g.1hhc4_7pr: {}
+    g.1hhc4_jz4: {}
+    g.1hhc4_w6z: {}
+    g.1hhc4f_1d: {}
+    g.1hhc4h7xy: {}
+    g.1hhc4hyzf: {}
+    g.1hhc4jpwc: {}
+    g.1hhc4jxq9: {}
+    g.1hhc4l4k2: {}
+    g.1hhc4lnt9: {}
+    g.1hhc4nnh2: {}
+    g.1hhc4ns63: {}
+    g.1hhc4ns76: {}
+    g.1hhc4ppfj: {}
+    g.1hhc4rrcp: {}
+    g.1hhc4s4xm: {}
+    g.1hhc4wxk_: {}
+    g.1hhc4x38b: {}
+    g.1hhc4yw_d: {}
+    g.1hhc53c9j: {}
+    g.1hhc53l2p: {}
+    g.1hhc53x76: {}
+    g.1hhc53x8g: {}
+    g.1hhc55152: {}
+    g.1q5jlcsk6: {}
+    g.1q5k0psnb: {}
+    m.0nf76js: {}
+    m.0nf76kx: {}
+    m.0nf76mq: {}
+    m.0nf76py: {}
+    m.0nf8d6w: {}
+    m.0nf8d9q: {}
+    m.0nf8dbm: {}
+    m.0nfb4_4: {}
+    m.0nfb4zh: {}
+    m.0nfb4zy: {}
+    m.0nfb522: {}
+    m.0nfb_4c: {}
+    m.0nfb_6d: {}
+    m.0wm__d9: {}
   triples:
     - s: Baltic states
       p: location.location.events

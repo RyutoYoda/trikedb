@@ -1,5 +1,16 @@
 ontology:
-  predicates: {}
+  predicates:
+    book.author.book_editions_published: {}
+    book.author.works_written: {}
+    book.book_subject.works: {}
+    book.written_work.author: {}
+    fictional_universe.fictional_character.appears_in_these_fictional_universes: {}
+    fictional_universe.fictional_character.based_on: {}
+    fictional_universe.fictional_character.gender: {}
+    fictional_universe.fictional_character.occupation: {}
+    fictional_universe.fictional_character_creator.fictional_characters_created: {}
+    fictional_universe.fictional_setting.fictional_characters_born_here: {}
+    fictional_universe.person_in_fiction.representations_in_fiction: {}
   nodes:
     Whoniverse: {type: fictional_universe}
     Recurring Characters in the Hercule Poirot stories: {type: fictional_universe}
@@ -94,6 +105,8 @@ ontology:
     The Wireless Tesla: {type: book}
     The Complete Patents of Nikola Tesla: {type: book}
     Famous Scientific Illusions: {type: book}
+    g.121hfh9v: {}
+    g.121hrcx1: {}
   triples:
     - s: Nikola Tesla
       p: book.author.works_written
