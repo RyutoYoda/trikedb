@@ -30,7 +30,8 @@ ontology:
       description: RDFリテラルとして保持する値
 
   nodes:
-    # 内部IDはグラフ内の識別子。外部URI/IRIも同じ位置にそのまま使えます。
+    # ノードの短い名前と、RDF上の識別子IRIを分けて書く案です。
+    # iri の読み込み・保存対応は、このサンプル形式に合意した後に全体へ適用します。
     accounts-payable-task:
       type: task
       label: 請求データを照合する業務
@@ -56,19 +57,25 @@ ontology:
       type: document
       label: 月次請求レポート
       description: 照合済みのレポート。
-    "https://data.example.invalid/invoices/INV-2042":
+    invoice-2042:
+      iri: "https://data.example.invalid/invoices/INV-2042"
       type: "http://www.w3.org/ns/prov#Entity"
       label: 請求書 INV-2042
-    "https://data.example.invalid/runs/run-2042":
+    run-2042:
+      iri: "https://data.example.invalid/runs/run-2042"
       type: "http://www.w3.org/ns/prov#Activity"
-    "https://data.example.invalid/agents/finance-reviewer":
+    finance-reviewer:
+      iri: "https://data.example.invalid/agents/finance-reviewer"
       type: "http://www.w3.org/ns/prov#Agent"
-    "https://data.example.invalid/events/reconciliation-2042":
+    reconciliation-event-2042:
+      iri: "https://data.example.invalid/events/reconciliation-2042"
       type: event
       label: 2026年12月の照合完了
 
   triples:
     # ノード同士の関係。ワークフローの工程との関係も通常のトリプルです。
+    # 例: publish-report 工程にMCPサーバーを関連付けます。特定のツールは指定せず、
+    # 実行時にエージェントが信頼済みの接続先ツールから選びます。
     - s: reconcile-invoices
       p: USES
       o: invoice-review-skill
@@ -82,25 +89,25 @@ ontology:
     # 操作・変更履歴はトリプル属性として記録します。
     - s: invoice-report
       p: AFFECTED_BY
-      o: "https://data.example.invalid/events/reconciliation-2042"
+      o: reconciliation-event-2042
       at: "2026-12-09T10:30:00+09:00"
       by: finance-reviewer
       state: approved
       prov: finance-close-runbook.md#reconciliation
 
     # W3C P-Plan / PROV-O の述語や型は、絶対IRIでそのまま記述できます。
-    - s: "https://data.example.invalid/runs/run-2042"
+    - s: run-2042
       p: "http://purl.org/net/p-plan#correspondsToStep"
       o: reconcile-invoices
-    - s: "https://data.example.invalid/runs/run-2042"
+    - s: run-2042
       p: "http://www.w3.org/ns/prov#used"
-      o: "https://data.example.invalid/invoices/INV-2042"
-    - s: "https://data.example.invalid/runs/run-2042"
+      o: invoice-2042
+    - s: run-2042
       p: "http://www.w3.org/ns/prov#wasAssociatedWith"
-      o: "https://data.example.invalid/agents/finance-reviewer"
+      o: finance-reviewer
     - s: invoice-report
       p: "http://www.w3.org/ns/prov#wasGeneratedBy"
-      o: "https://data.example.invalid/runs/run-2042"
+      o: run-2042
 
     # rdf_terms を使うと、言語タグやdatatypeを含むRDFリテラルを保持できます。
     - s: invoice-report
@@ -124,24 +131,21 @@ ontology:
         - id: read-invoices
           label: 請求書を確認する
           description: 対象期間の請求書と取込データを確認する。
-          agent:
-            entry: [対象期間と請求書の参照先が確定している]
-            outputs: [invoice-check]
-            gates:
-              - id: source-check
-                kind: review
-                description: 対象期間と入力件数を確認する。
           next: reconcile-invoices
         - id: reconcile-invoices
           label: 請求データを照合する
           description: 重複、欠損、請求金額の差異を調べる。
+          # 任意: agent_workflowで実行・完了管理したい工程だけに書きます。
+          # 省略しても、この工程とワークフローは成立します。
           agent:
-            entry: [請求書と取込データを読み取れる]
+            # 任意: 指定した成果物は工程完了時に提出が必要です。
             outputs: [reconciliation-results]
+            # 任意: 指定した確認項目は工程完了時に証拠が必要です。
             gates:
               - id: totals-match
                 kind: test
                 description: 合計金額と差異の根拠を確認する。
+            # 任意: 工程が変更するグラフ上の対象です。
             affects:
               - concept: invoice-report
                 operation: update
@@ -150,11 +154,4 @@ ontology:
         - id: publish-report
           label: レポートを作成して共有する
           description: 承認済み結果をレポートにして共有する。
-          agent:
-            entry: [照合結果が確認済み]
-            outputs: [invoice-report]
-            gates:
-              - id: report-review
-                kind: manual
-                description: 共有前にレポートの内容を承認する。
           next: end
