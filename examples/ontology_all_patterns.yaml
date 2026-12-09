@@ -13,10 +13,12 @@ ontology:
       description: 工程の順序を表す関係
     USES:
       description: 工程が利用するサービス、MCPプラグイン、Skillなど
-    HAS_PLAYBOOK:
-      description: ワークフローに適用する手順書
+    READ_PLAYBOOK:
+      description: ワークフロー開始前に必ず読む手順書
       domain: workflow
       range: playbook
+    READ:
+      description: 工程で入力として読むデータや文書
     AFFECTED_BY:
       description: 対象に影響した変更イベント
     CORRESPONDS_TO_STEP:
@@ -90,9 +92,15 @@ ontology:
     - s: publish-report
       p: USES
       o: reporting-mcp
+    # READ_PLAYBOOK は実行前に読む必須手順書。内部では既存の HAS_PLAYBOOK として扱います。
     - s: monthly-billing-close
-      p: HAS_PLAYBOOK
+      p: READ_PLAYBOOK
       o: billing-guide
+
+    # READ は工程が参照する入力を表します。実際に読んだ証跡は実行記録で別に残します。
+    - s: reconcile-invoices
+      p: READ
+      o: invoice-2042
 
     # 操作・変更履歴はトリプル属性として記録します。
     # この prov は出典メモ欄で、PROV-O の述語とは別です。
