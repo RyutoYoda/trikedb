@@ -37,6 +37,33 @@ class ReviewAppTests(unittest.TestCase):
             "reason": "Keep an audit copy",
         }
 
+    def test_workspace_manifest_lists_and_selects_source_graphs(self):
+        manifest = Path(__file__).parents[1] / "workspace_split" / "workspace.yaml"
+        with (
+            patch.object(module, "GRAPH", manifest),
+            patch.object(module, "REPO_FILE", ""),
+            patch.object(module, "configured", return_value=False),
+        ):
+            response = self.client.get("/api/state?workspace=product-design")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["workspace"], "product-design")
+        self.assertEqual(body["file"], "design.yaml")
+        self.assertEqual(len(body["workspaces"]), 7)
+        self.assertIn("design-discovery", body["graph"]["workflows"])
+
+    def test_workspace_selector_rejects_unknown_graphs(self):
+        manifest = Path(__file__).parents[1] / "workspace_split" / "workspace.yaml"
+        with (
+            patch.object(module, "GRAPH", manifest),
+            patch.object(module, "REPO_FILE", ""),
+            patch.object(module, "configured", return_value=False),
+        ):
+            response = self.client.get("/api/state?workspace=not-a-workspace")
+
+        self.assertEqual(response.status_code, 400)
+
     def test_github_rest_requests_pin_the_current_supported_api_version(self):
         response = type("Response", (), {
             "status_code": 200,

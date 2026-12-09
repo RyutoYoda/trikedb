@@ -14,6 +14,7 @@ import io
 import json
 import logging
 import os
+import posixpath
 import re
 import secrets
 import tempfile
@@ -171,6 +172,7 @@ class Proposal(BaseModel):
     source: str = Field(min_length=1, max_length=1000)
     reason: str = Field(min_length=5, max_length=2000)
     preview_hash: str | None = None
+    workspace: str | None = None
 
 
 class SetupStart(BaseModel):
@@ -395,13 +397,70 @@ def setup_finish(request: Request):
     return {"connected": True, "repository": REPOSITORY, "graph_path": REPO_FILE}
 
 
-def canonical() -> tuple[str, str, str | None]:
+def _repo_path(path: str) -> str:
+    if not FILE.fullmatch(path) or any(
+        part in ("", ".", "..") for part in path.split("/")
+    ):
+        raise HTTPException(400, "Invalid graph path")
+    return path
+
+
+def canonical(path: str | None = None) -> tuple[str, str, str | None]:
+    path = path or (REPO_FILE if configured() else GRAPH.name)
     if configured():
         token = installation_token()
-        item = git_request(token, "GET", f"/contents/{REPO_FILE}?ref=main")
+        item = git_request(token, "GET", f"/contents/{_repo_path(path)}?ref=main")
         return base64.b64decode(item["content"]).decode("utf-8"), item["sha"], token
-    text = GRAPH.read_text(encoding="utf-8")
+    local_path = GRAPH if not path or path == GRAPH.name else (GRAPH.parent / path).resolve()
+    if not local_path.is_relative_to(GRAPH.parent):
+        raise HTTPException(400, "Graph path must stay beside the workspace manifest")
+    text = local_path.read_text(encoding="utf-8")
     return text, hashlib.sha256(text.encode()).hexdigest(), None
+
+
+def _workspace_entries(document: object) -> dict[str, str]:
+    if not isinstance(document, dict) or not isinstance(document.get("graphs"), dict):
+        return {}
+    entries = document["graphs"]
+    if not entries or not all(
+        isinstance(name, str) and isinstance(path, str) for name, path in entries.items()
+    ):
+        raise HTTPException(400, "Workspace graphs must map names to YAML paths")
+    return {name: _repo_path(posixpath.normpath(path)) for name, path in entries.items()}
+
+
+def _selected_graph_path(workspace: str | None) -> tuple[str, dict[str, str]]:
+    manifest_path = REPO_FILE if configured() else GRAPH.name
+    if not workspace:
+        return manifest_path, {}
+    manifest_text, _, _ = canonical(manifest_path)
+    entries = _workspace_entries(yaml.load(manifest_text))
+    if not entries:
+        raise HTTPException(400, "This graph does not define workspaces")
+    key = workspace
+    if key not in entries:
+        raise HTTPException(400, "Unknown workspace")
+    base = posixpath.dirname(manifest_path)
+    selected_path = posixpath.normpath(posixpath.join(base, entries[key]))
+    return _repo_path(selected_path), entries
+
+
+def _workspace_list(entries: dict[str, str], manifest_path: str) -> list[dict[str, str]]:
+    base = posixpath.dirname(manifest_path)
+    return [
+        {
+            "id": name,
+            "label": name.replace("-", " ").replace("_", " ").title(),
+            "file": posixpath.normpath(posixpath.join(base, path)),
+        }
+        for name, path in entries.items()
+    ]
+
+
+def _repo_resource_path(graph_path: str, reference: str, workspace_scoped: bool) -> str:
+    if not workspace_scoped:
+        return reference
+    return posixpath.normpath(posixpath.join(posixpath.dirname(graph_path), reference))
 
 
 def _require_id(value: object, name: str) -> str:
@@ -444,16 +503,20 @@ def _playbook_paths(original: str, proposal: Proposal | None = None) -> set[str]
 def _load_playbook_files(
     paths: set[str], token: str | None, *, allow_missing: set[str] | None = None,
     ref: str = "main",
+    graph_path: str | None = None,
+    workspace_scoped: bool = False,
 ) -> dict[str, str]:
     result = {}
     allow_missing = allow_missing or set()
-    root = GRAPH.parent.resolve()
+    graph_path = graph_path or (REPO_FILE if configured() else GRAPH.name)
+    root = (GRAPH.parent / posixpath.dirname(graph_path)).resolve()
     for reference in paths:
         if token:
+            repo_resource_path = _repo_resource_path(graph_path, reference, workspace_scoped)
             item = git_request(
                 token,
                 "GET",
-                f"/contents/{quote(reference, safe='/')}?ref={quote(ref, safe='')}",
+                f"/contents/{quote(repo_resource_path, safe='/')}?ref={quote(ref, safe='')}",
                 allow_not_found=reference in allow_missing,
             )
             if item is None:
@@ -769,13 +832,17 @@ def prepare(proposal: Proposal):
         raise HTTPException(
             400, "A source and reason of at least 5 characters are required"
         )
-    original, sha, token = canonical()
+    graph_path, _ = _selected_graph_path(proposal.workspace)
+    original, sha, token = canonical(graph_path)
     if proposal.base_sha != sha:
         raise HTTPException(409, "Canonical YAML changed. Reload before editing.")
     paths = _playbook_paths(original, proposal)
     existing_paths = _playbook_paths(original)
     new_paths = paths - existing_paths
-    before_files = _load_playbook_files(paths, token, allow_missing=new_paths)
+    before_files = _load_playbook_files(
+        paths, token, allow_missing=new_paths, graph_path=graph_path,
+        workspace_scoped=bool(proposal.workspace),
+    )
     playbook_files = {**before_files, **_playbook_content_changes(proposal)}
     updated = apply_operations(original, proposal, playbook_files)
     changed_files = {
@@ -790,6 +857,7 @@ def prepare(proposal: Proposal):
         json.dumps(
             {
                 "sha": sha,
+                "graph_path": graph_path,
                 "updated": updated,
                 "files": changed_files,
                 "base_files": base_file_hashes,
@@ -804,8 +872,8 @@ def prepare(proposal: Proposal):
         difflib.unified_diff(
             original.splitlines(keepends=True),
             updated.splitlines(keepends=True),
-            fromfile=f"a/{REPO_FILE or GRAPH.name}",
-            tofile=f"b/{REPO_FILE or GRAPH.name}",
+            fromfile=f"a/{graph_path}",
+            tofile=f"b/{graph_path}",
         )
     )
     for path, content in changed_files.items():
@@ -815,7 +883,7 @@ def prepare(proposal: Proposal):
             fromfile=f"a/{path}" if before_files.get(path) else "/dev/null",
             tofile=f"b/{path}",
         ))
-    return updated, digest, diff, sha, token, changed_files, base_file_hashes
+    return updated, digest, diff, sha, token, changed_files, base_file_hashes, graph_path
 
 
 @app.get("/")
@@ -855,14 +923,29 @@ def meta():
 def state(request: Request):
     if configured():
         require_editor(request)
-    original, sha, token = canonical()
+    manifest_path = REPO_FILE if configured() else GRAPH.name
+    manifest_text, _, _ = canonical(manifest_path)
+    entries = _workspace_entries(yaml.load(manifest_text))
+    workspace = request.query_params.get("workspace")
+    if not workspace:
+        workspace = next(iter(entries), None)
+    if workspace:
+        graph_path, entries = _selected_graph_path(workspace)
+    else:
+        graph_path = manifest_path
+    original, sha, token = canonical(graph_path)
     parsed = _editor_graph(yaml.load(original))
-    playbook_files = _load_playbook_files(_playbook_paths(original), token)
+    playbook_files = _load_playbook_files(
+        _playbook_paths(original), token, graph_path=graph_path,
+        workspace_scoped=bool(workspace),
+    )
     return {
         "sha": sha,
         "graph": json.loads(json.dumps(parsed)),
         "publishing": configured(),
-        "file": REPO_FILE or GRAPH.name,
+        "file": graph_path,
+        "workspace": workspace,
+        "workspaces": _workspace_list(entries, manifest_path),
         "markdown_files": playbook_files,
     }
 
@@ -872,8 +955,9 @@ def history(request: Request):
     if not configured():
         return {"commits": []}
     require_editor(request)
+    graph_path, _ = _selected_graph_path(request.query_params.get("workspace"))
     commits = git_request(
-        installation_token(), "GET", f"/commits?path={REPO_FILE}&per_page=30"
+        installation_token(), "GET", f"/commits?path={graph_path}&per_page=30"
     )
     return {
         "commits": [
@@ -914,7 +998,10 @@ def graph_pull(request: Request, number: int, *, open_only: bool = False):
         raise HTTPException(404, "PR does not belong to this graph")
     if open_only and pull.get("state") != "open":
         raise HTTPException(409, "PR is no longer open")
-    relevant_paths = _reviewable_graph_paths(token)
+    graph_path, _ = _selected_graph_path(request.query_params.get("workspace"))
+    relevant_paths = _reviewable_graph_paths(
+        token, graph_path, bool(request.query_params.get("workspace"))
+    )
     files = github_pages(token, f"/pulls/{number}/files")
     if not any(file.get("filename") in relevant_paths for file in files):
         raise HTTPException(404, "PR does not change this graph or its Markdown resources")
@@ -934,12 +1021,18 @@ def github_pages(token: str, path: str) -> list[dict]:
     return items
 
 
-def _reviewable_graph_paths(token: str) -> set[str]:
-    source = git_request(token, "GET", f"/contents/{REPO_FILE}?ref=main")
+def _reviewable_graph_paths(
+    token: str, graph_path: str, workspace_scoped: bool = False
+) -> set[str]:
+    source = git_request(token, "GET", f"/contents/{graph_path}?ref=main")
     if source.get("encoding") != "base64":
         raise HTTPException(502, "Could not read the canonical graph")
     canonical_text = base64.b64decode(source["content"]).decode("utf-8")
-    return {REPO_FILE, *_playbook_paths(canonical_text)}
+    resources = {
+        _repo_resource_path(graph_path, path, workspace_scoped)
+        for path in _playbook_paths(canonical_text)
+    }
+    return {graph_path, *resources}
 
 
 @app.get("/api/reviewable-prs")
@@ -948,7 +1041,10 @@ def reviewable_prs(request: Request):
         raise HTTPException(503, "GitHub App is not connected")
     require_editor(request)
     token = installation_token()
-    relevant_paths = _reviewable_graph_paths(token)
+    graph_path, _ = _selected_graph_path(request.query_params.get("workspace"))
+    relevant_paths = _reviewable_graph_paths(
+        token, graph_path, bool(request.query_params.get("workspace"))
+    )
     pulls = github_pages(token, "/pulls?state=open&base=main")
     candidates = []
     for pull in pulls:
@@ -1008,6 +1104,7 @@ def prepared_suggestion(request: Request, number: int, comment_id: int):
     if comment_id < 1:
         raise HTTPException(400, "Invalid comment ID")
     pull = graph_pull(request, number, open_only=True)
+    graph_path, _ = _selected_graph_path(request.query_params.get("workspace"))
     if ((pull.get("head") or {}).get("repo") or {}).get("full_name", "").lower() != REPOSITORY.lower():
         raise HTTPException(403, "Suggestions from fork PRs are read-only here")
     token = installation_token()
@@ -1015,14 +1112,14 @@ def prepared_suggestion(request: Request, number: int, comment_id: int):
     if (
         comment.get("pull_request_url")
         != f"{GITHUB_API}/repos/{REPOSITORY}/pulls/{number}"
-        or comment.get("path") != REPO_FILE
+        or comment.get("path") != graph_path
         or comment.get("commit_id") != (pull.get("head") or {}).get("sha")
     ):
         raise HTTPException(
             409, "Suggestion is not on this graph at the current PR head"
         )
     head = pull["head"]
-    file = git_request(token, "GET", f"/contents/{REPO_FILE}?ref={head['sha']}")
+    file = git_request(token, "GET", f"/contents/{graph_path}?ref={head['sha']}")
     source = base64.b64decode(file["content"]).decode("utf-8")
     updated = suggested_yaml(source, comment)
     if updated == source:
@@ -1031,7 +1128,10 @@ def prepared_suggestion(request: Request, number: int, comment_id: int):
         referenced_playbooks = _playbook_paths(updated)
     except (ValueError, TypeError, AttributeError, YAMLError) as exc:
         raise HTTPException(400, f"Invalid suggested graph: {exc}") from exc
-    playbook_files = _load_playbook_files(referenced_playbooks, token, ref=head["sha"])
+    playbook_files = _load_playbook_files(
+        referenced_playbooks, token, ref=head["sha"], graph_path=graph_path,
+        workspace_scoped=bool(request.query_params.get("workspace")),
+    )
     with tempfile.TemporaryDirectory() as directory:
         candidate = Path(directory) / "candidate.yaml"
         candidate.write_text(updated, encoding="utf-8")
@@ -1067,8 +1167,8 @@ def prepared_suggestion(request: Request, number: int, comment_id: int):
         difflib.unified_diff(
             source.splitlines(keepends=True),
             updated.splitlines(keepends=True),
-            fromfile=f"a/{REPO_FILE}",
-            tofile=f"b/{REPO_FILE}",
+            fromfile=f"a/{graph_path}",
+            tofile=f"b/{graph_path}",
         )
     )
     return token, pull, file, updated, digest, diff
@@ -1077,6 +1177,7 @@ def prepared_suggestion(request: Request, number: int, comment_id: int):
 @app.get("/api/pr-feedback")
 def pr_feedback(request: Request, number: int):
     pull = graph_pull(request, number)
+    graph_path, _ = _selected_graph_path(request.query_params.get("workspace"))
     token = installation_token()
     reviews = github_pages(token, f"/pulls/{number}/reviews")
     inline = github_pages(token, f"/pulls/{number}/comments")
@@ -1108,7 +1209,7 @@ def pr_feedback(request: Request, number: int):
                 "can_apply_suggestion": bool(
                     pull.get("state") == "open"
                     and ((pull.get("head") or {}).get("repo") or {}).get("full_name", "").lower() == REPOSITORY.lower()
-                    and item.get("path") == REPO_FILE
+                    and item.get("path") == graph_path
                     and item.get("commit_id") == (pull.get("head") or {}).get("sha")
                     and isinstance(item.get("line"), int)
                     and item["line"] > 0
@@ -1159,13 +1260,14 @@ def suggestion_apply(body: SuggestionRequest, request: Request):
     if not body.preview_hash or not secrets.compare_digest(body.preview_hash, digest):
         raise HTTPException(409, "Preview the current suggestion diff again")
     head = pull["head"]
+    graph_path, _ = _selected_graph_path(request.query_params.get("workspace"))
     current = git_request(token, "GET", f"/git/ref/heads/{head['ref']}")
     if current["object"]["sha"] != head["sha"]:
         raise HTTPException(409, "PR changed; preview the suggestion again")
     written = git_request(
         token,
         "PUT",
-        f"/contents/{REPO_FILE}",
+        f"/contents/{graph_path}",
         {
             "message": f"docs(graph): apply review suggestion #{body.comment_id}",
             "content": base64.b64encode(updated.encode()).decode(),
@@ -1180,7 +1282,7 @@ def suggestion_apply(body: SuggestionRequest, request: Request):
 def preview(proposal: Proposal, request: Request):
     if configured():
         require_editor(request)
-    _, digest, diff, sha, _, _, _ = prepare(proposal)
+    _, digest, diff, sha, _, _, _, _ = prepare(proposal)
     return {"base_sha": sha, "preview_hash": digest, "diff": diff}
 
 
@@ -1191,7 +1293,7 @@ def publish(proposal: Proposal, request: Request):
             503, "Configure a GitHub App and editor token before publishing"
         )
     require_editor(request)
-    updated, digest, _, sha, token, files, base_file_hashes = prepare(proposal)
+    updated, digest, _, sha, token, files, base_file_hashes, graph_path = prepare(proposal)
     if not proposal.preview_hash or not secrets.compare_digest(
         proposal.preview_hash, digest
     ):
@@ -1202,7 +1304,7 @@ def publish(proposal: Proposal, request: Request):
     if existing:
         return {"url": existing[0]["html_url"], "number": existing[0]["number"]}
     main = git_request(token, "GET", "/git/ref/heads/main")["object"]["sha"]
-    current = git_request(token, "GET", f"/contents/{REPO_FILE}?ref={main}")
+    current = git_request(token, "GET", f"/contents/{graph_path}?ref={main}")
     if current["sha"] != sha:
         raise HTTPException(409, "Canonical YAML changed after preview")
     file_objects = {}
@@ -1210,7 +1312,7 @@ def publish(proposal: Proposal, request: Request):
         file_object = git_request(
             token,
             "GET",
-            f"/contents/{quote(path, safe='/')}?ref={main}",
+            f"/contents/{quote(_repo_resource_path(graph_path, path, bool(proposal.workspace)), safe='/')}?ref={main}",
             allow_not_found=True,
         )
         current_content = base64.b64decode(file_object["content"]).decode("utf-8") if file_object else ""
@@ -1225,9 +1327,9 @@ def publish(proposal: Proposal, request: Request):
         git_request(
             token,
             "PUT",
-            f"/contents/{REPO_FILE}",
+            f"/contents/{graph_path}",
             {
-                "message": f"docs(graph): propose {REPO_FILE} update",
+                "message": f"docs(graph): propose {graph_path} update",
                 "content": base64.b64encode(updated.encode()).decode(),
                 "sha": sha,
                 "branch": branch,
@@ -1242,13 +1344,18 @@ def publish(proposal: Proposal, request: Request):
             }
             if file_object:
                 payload["sha"] = file_object["sha"]
-            git_request(token, "PUT", f"/contents/{quote(path, safe='/')}", payload)
+            git_request(
+                token,
+                "PUT",
+                f"/contents/{quote(_repo_resource_path(graph_path, path, bool(proposal.workspace)), safe='/')}",
+                payload,
+            )
         pull = git_request(
             token,
             "POST",
             "/pulls",
             {
-                "title": f"Graph proposal: {REPO_FILE}",
+                "title": f"Graph proposal: {graph_path}",
                 "head": branch,
                 "base": "main",
                 "draft": True,

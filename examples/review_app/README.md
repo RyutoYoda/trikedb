@@ -14,10 +14,11 @@ From the repository root:
 docker compose -f examples/review_app/compose.yaml up --build -d
 ```
 
-Open <http://127.0.0.1:8765/>. The container reads `demo.yaml` and its
-Markdown files as sample data. Without GitHub configuration, changes remain in
-the browser; **Review changes** shows the proposed YAML and Markdown diff but
-cannot publish a pull request.
+Open <http://127.0.0.1:8765/>. The local editor reads the multi-team
+`examples/workspace_split/workspace.yaml` manifest. Choose a workspace in the
+left sidebar to edit that team's YAML. Without GitHub configuration, changes
+remain in the browser; **Review changes** shows the proposed YAML and Markdown
+diff but cannot publish a pull request.
 
 Stop the app when finished:
 
@@ -46,23 +47,25 @@ docker compose -f examples/review_app/compose.yaml down
   credentials. The agent chooses a tool at runtime. The editor does not store
   endpoints or credentials. Copy the MCP node ID from its details when setting
   up the host-side mapping.
+- **Workspace selector** appears when the configured YAML is a `graphs:`
+  manifest. It switches the editor to one listed graph file, so draft changes
+  target that team's YAML without merging separate graphs.
 
 The TrikeDB graph viewer explores the graph and filters node types and
 relationships. The editor changes the same YAML and its linked Markdown files.
 Use the viewer for graph-wide exploration and the editor for reviewed changes.
 
-The fictional sample includes a global baseline, workflow Playbooks, a
-agent role profile, a required Skill, an output template, and an MCP
-server node. Its model preference is advisory; TrikeDB does not switch models.
-The MCP server is not connected by this sample. See the [Northstar Air
-workspace](../workspace_split/workspace.yaml) for the complete multi-team
-workflow and agent-resource example.
+The local Northstar Air sample includes multiple teams, workflows, Playbooks,
+Skills, MCP server nodes, and shared agent resources. The Cloudflare read-only
+preview continues to use the compact `demo.yaml` sample.
 
 ## Optional GitHub App publishing
 
 For the setup wizard, deploy behind HTTPS and configure `PUBLIC_BASE_URL` and a
 random `SETUP_TOKEN` of at least 24 characters. Open **Connect GitHub**, enter
-the setup token and repository/YAML path, register the preconfigured GitHub
+the setup token and repository/YAML path. To show the workspace selector,
+configure the path to `examples/workspace_split/workspace.yaml`; selecting a
+workspace then edits only its mapped YAML file. Register the preconfigured GitHub
 App, install it only on that repository, then check the connection. The
 [manifest flow](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)
 requests repository `Contents: Read and write` and `Pull requests: Read and

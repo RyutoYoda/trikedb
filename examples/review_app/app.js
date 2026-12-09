@@ -33,6 +33,7 @@ let language =
 const messages = {
   en: {
     workspace: "Edit ontology",
+    workspaceFilter: "WORKSPACE",
     reload: "Reload",
     review: "Review changes",
     graphContent: "GRAPH CONTENT",
@@ -225,6 +226,7 @@ const messages = {
   },
   ja: {
     workspace: "オントロジーを編集",
+    workspaceFilter: "ワークスペース",
     reload: "再読込",
     review: "変更を確認",
     graphContent: "グラフの内容",
@@ -467,7 +469,7 @@ async function openFeedback() {
   $("feedback-status").textContent = "…";
   $("feedback-dialog").showModal();
   try {
-    const response = await fetch(`/api/pr-feedback?number=${number}`, {
+    const response = await fetch(withWorkspace(`/api/pr-feedback?number=${number}`), {
       cache: "no-store", headers: editorToken ? { "X-Editor-Token": editorToken } : {},
     });
     const result = await response.json();
@@ -503,7 +505,7 @@ async function openReviewablePrs() {
   $("review-prs-status").textContent = "…";
   $("review-prs-dialog").showModal();
   try {
-    const response = await fetch("/api/reviewable-prs", {
+    const response = await fetch(withWorkspace("/api/reviewable-prs"), {
       cache: "no-store",
       headers: editorToken ? { "X-Editor-Token": editorToken } : {},
     });
@@ -540,7 +542,7 @@ async function openSuggestion(number, commentId) {
   $("suggestion-apply").disabled = true;
   $("suggestion-dialog").showModal();
   try {
-    const result = await api("/api/pr-suggestion-preview", { number, comment_id: commentId });
+    const result = await api(withWorkspace("/api/pr-suggestion-preview"), { number, comment_id: commentId });
     pendingSuggestion = { number, comment_id: commentId, preview_hash: result.preview_hash };
     $("suggestion-diff").textContent = result.diff;
     $("suggestion-status").textContent = "";
@@ -553,7 +555,7 @@ $("suggestion-apply").addEventListener("click", async () => {
   if (!pendingSuggestion) return;
   $("suggestion-apply").disabled = true;
   try {
-    await api("/api/pr-suggestion-apply", pendingSuggestion);
+    await api(withWorkspace("/api/pr-suggestion-apply"), pendingSuggestion);
     $("suggestion-status").textContent = t("suggestionDone");
     pendingSuggestion = null;
     $("suggestion-dialog").close();
@@ -574,7 +576,7 @@ async function refreshPrStatus() {
     return;
   }
   try {
-    const response = await fetch(`/api/pr-status?number=${encodeURIComponent(number)}`, {
+    const response = await fetch(withWorkspace(`/api/pr-status?number=${encodeURIComponent(number)}`), {
       cache: "no-store",
       headers: editorToken ? { "X-Editor-Token": editorToken } : {},
     });
@@ -737,7 +739,7 @@ function view() {
 function saveDraft() {
   if (!draft.length || !draftBaseSha) draftBaseSha = state.sha;
   localStorage.setItem(
-    "trikedb-review-example",
+    draftStorageKey(),
     JSON.stringify({ sha: draftBaseSha || state.sha, operations: draft }),
   );
   previewHash = "";
@@ -750,7 +752,9 @@ function saveDraft() {
 function loadDraft() {
   try {
     const saved = JSON.parse(
-      localStorage.getItem("trikedb-review-example") || "null",
+      localStorage.getItem(draftStorageKey()) ||
+        (state?.workspace ? "null" : localStorage.getItem("trikedb-review-example")) ||
+        "null",
     );
     if (Array.isArray(saved?.operations)) {
       draft = saved.operations.slice(0, 30);
@@ -762,6 +766,9 @@ function loadDraft() {
   $("change-count").textContent = draft.length;
   $("undo").disabled = $("undo-change").disabled = !draft.length;
   $("redo").disabled = true;
+}
+function draftStorageKey() {
+  return `trikedb-review-example:${state?.workspace || "default"}`;
 }
 function addChanges(changes) {
   if (draft.length + changes.length > 30) {
@@ -1549,7 +1556,7 @@ $("history-open").addEventListener("click", async () => {
   $("history-dialog").showModal();
   if (!state?.publishing) return;
   try {
-    const response = await fetch("/api/history", {
+    const response = await fetch(withWorkspace("/api/history"), {
       cache: "no-store",
       headers: editorToken ? { "X-Editor-Token": editorToken } : {},
     });
@@ -1643,13 +1650,18 @@ $("delete-item").addEventListener("click", () => {
 });
 async function load() {
   try {
-    let response = await fetch("/api/state", {
+    const url = new URL(location.href);
+    const workspace = url.searchParams.get("workspace");
+    const stateUrl = workspace
+      ? `/api/state?workspace=${encodeURIComponent(workspace)}`
+      : "/api/state";
+    let response = await fetch(stateUrl, {
       cache: "no-store",
       headers: editorToken ? { "X-Editor-Token": editorToken } : {},
     });
     if (response.status === 403) {
       editorToken = prompt("Editor token / 編集用トークン:") || "";
-      response = await fetch("/api/state", {
+      response = await fetch(stateUrl, {
         cache: "no-store",
         headers: editorToken ? { "X-Editor-Token": editorToken } : {},
       });
@@ -1657,6 +1669,20 @@ async function load() {
     if (!response.ok)
       throw new Error(`Graph could not be loaded (${response.status})`);
     state = await response.json();
+    if (state.workspaces?.length) {
+      const wrap = $("workspace-filter-wrap");
+      const select = $("workspace-filter");
+      wrap.hidden = false;
+      select.replaceChildren(...state.workspaces.map((workspace) => {
+        const option = document.createElement("option");
+        option.value = workspace.id;
+        option.textContent = workspace.label;
+        option.selected = workspace.id === state.workspace;
+        return option;
+      }));
+    } else {
+      $("workspace-filter-wrap").hidden = true;
+    }
     $("review-prs-open").hidden = !state.publishing;
     $("source-badge").textContent =
       `${state.file} · ${state.publishing ? t("githubBadge") : t("sourceBadge")}`;
@@ -1697,8 +1723,21 @@ function proposal() {
     operations: draft,
     source: $("source").value.trim(),
     reason: $("reason").value.trim(),
+    ...(state.workspace ? { workspace: state.workspace } : {}),
   };
 }
+function withWorkspace(path) {
+  if (!state?.workspace) return path;
+  const separator = path.includes("?") ? "&" : "?";
+  return `${path}${separator}workspace=${encodeURIComponent(state.workspace)}`;
+}
+$("workspace-filter").addEventListener("change", async (event) => {
+  const url = new URL(location.href);
+  url.searchParams.set("workspace", event.target.value);
+  url.searchParams.delete("pr");
+  history.replaceState(null, "", url.pathname + url.search + url.hash);
+  await load();
+});
 function openReview() {
   if (draft.length) $("pr-success").hidden = true;
   $("operations").replaceChildren(

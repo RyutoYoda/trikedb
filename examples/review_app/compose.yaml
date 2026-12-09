@@ -6,7 +6,7 @@ services:
     ports:
       - "127.0.0.1:8765:8000"
     environment:
-      GRAPH_FILE: /app/examples/review_app/demo.yaml
+      GRAPH_FILE: /app/examples/workspace_split/workspace.yaml
       STATE_DIR: /state
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       SETUP_TOKEN: ${SETUP_TOKEN:-}
