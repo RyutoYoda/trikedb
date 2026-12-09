@@ -692,7 +692,8 @@ class RunStore:
 
     def consume_task(self, task_id: str, owner: str, global_hashes: dict[str, str],
                      *, candidate_ids: list[str] | None = None,
-                     workflow_id: str | None = None) -> None:
+                     workflow_id: str | None = None,
+                     consume: bool = True) -> None:
         with self.transaction() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT * FROM task_contexts WHERE task_id=?", (task_id,)).fetchone()
@@ -706,6 +707,10 @@ class RunStore:
             created = datetime.fromisoformat(row["created_at"])
             if (datetime.now(timezone.utc) - created).total_seconds() > 86_400:
                 raise ValueError("task context expired; call prepare_task again")
+            if not consume:
+                # Validation only: the caller (list) records candidates
+                # in a follow-up call once it knows the workflow ids.
+                return
             if candidate_ids is not None:
                 existing = set(json.loads(row["candidates"]))
                 existing.update(candidate_ids)
