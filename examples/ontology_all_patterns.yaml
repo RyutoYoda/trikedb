@@ -46,6 +46,38 @@ ontology:
       type: task
       label: 請求データを照合する業務
       description: 取込データと請求書を照合し、承認済みレポートを作る。
+    monthly-billing-close:
+      type: workflow
+      label: 月次請求レポートを作る
+      description: 請求書を照合して承認済みレポートを作成する。
+      tags: [finance, monthly-close]
+    read-invoices:
+      type: process_step
+      label: 請求書を確認する
+      description: 対象期間の請求書と取込データを確認する。
+    reconcile-invoices:
+      type: process_step
+      label: 請求データを照合する
+      description: 重複、欠損、請求金額の差異を調べる。
+      # 任意: agent_workflowで実行・完了管理したい工程だけに書きます。
+      agent:
+        outputs: [reconciliation-results]
+        gates:
+          - id: totals-match
+            kind: test
+            description: 合計金額と差異の根拠を確認する。
+        affects:
+          - concept: invoice-report
+            operation: update
+            fields: [description]
+    publish-report:
+      type: process_step
+      label: レポートを作成して共有する
+      description: 承認済み結果をレポートにして共有する。
+    reconciliation-results:
+      type: document
+      label: 請求データ照合結果
+      description: 重複・欠損・金額差異の確認結果。
     reporting-mcp:
       type: mcp_server
       label: レポート管理MCP
@@ -136,40 +168,14 @@ ontology:
           value: 承認済み
           language: ja
 
-  # この簡略記法は通常の type: workflow / type: process_step ノードと
-  # HAS_STEP / NEXT_STEP トリプルに展開されます。MCPの実行ツールは指定せず、
-  # USESで接続したMCPサーバーの信頼済みツール一覧から実行時にエージェントが選びます。
+  # workflow ID と各 step ID は上の nodes に定義済みのものだけを参照します。
+  # この並びから HAS_STEP / NEXT_STEP を作ります。MCPツールは実行時にエージェントが選びます。
   workflows:
     monthly-billing-close:
-      label: 月次請求レポートを作る
-      summary: 請求書を照合して承認済みレポートを作成する。
-      # workflow の tags は、ワークフロー選択画面の「分類タグ」フィルターに使われます。
-      tags: [finance, monthly-close]
       steps:
         - id: read-invoices
-          label: 請求書を確認する
-          description: 対象期間の請求書と取込データを確認する。
           next: reconcile-invoices
         - id: reconcile-invoices
-          label: 請求データを照合する
-          description: 重複、欠損、請求金額の差異を調べる。
-          # 任意: agent_workflowで実行・完了管理したい工程だけに書きます。
-          # 省略しても、この工程とワークフローは成立します。
-          agent:
-            # 任意: 指定した成果物は工程完了時に提出が必要です。
-            outputs: [reconciliation-results]
-            # 任意: 指定した確認項目は工程完了時に証拠が必要です。
-            gates:
-              - id: totals-match
-                kind: test
-                description: 合計金額と差異の根拠を確認する。
-            # 任意: 工程が変更するグラフ上の対象です。
-            affects:
-              - concept: invoice-report
-                operation: update
-                fields: [description]
           next: publish-report
         - id: publish-report
-          label: レポートを作成して共有する
-          description: 承認済み結果をレポートにして共有する。
           next: end
