@@ -157,4 +157,4 @@ ontology:
               - id: report-review
                 kind: manual
                 description: 共有前にレポートの内容を承認する。
-          next: []
+          next: end
