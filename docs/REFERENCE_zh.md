@@ -745,17 +745,19 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
 候选匹配使用轻量词面启发式，不是语义搜索或日语形态分析。日语字符对可能只是片段，
 请检查匹配词后再明确选择。
 
-`ontology.predicates` 中的述语是使用者为当前图定义的词汇，不是 TrikeDB 的封闭列表。
-`READ`、`WRITES_TO`、`DOCUMENTED_IN`、`HAS_CONVENTION` 等普通关系仍是图事实；agent
-可以通过 `match` / `sparql` 等图读取工具获取，并结合述语说明和关联节点理解。普通述语并不
-意味着 agent 看不到它，只表示该关系本身不会触发运行时强制，也不会自动加入
-`agent_workflow` 执行计划。
+### 谓词由图定义，只有部分关系接入 agent workflow
 
-`agent_workflow` 只对少数约定名称赋予操作语义：`HAS_STEP` / `NEXT_STEP` 定义工作流及步骤顺序；
-步骤通过 `USES` 连接的 `skill` 是必读技能，连接的 `mcp_server` 是可用连接；工作流通过
-`READ_PLAYBOOK` 连接的 playbook 是执行前必读项，旧名 `HAS_PLAYBOOK` 仍兼容。这些是
-TrikeDB 的约定，不是 W3C 标准述语。自定义述语仍可表示其他关系，但运行时仅对已知名称
-执行特殊处理。
+`ontology.predicates` 中的谓词是使用者为当前图定义的词汇，不是 TrikeDB 的封闭列表。
+`READ`、`WRITES_TO`、`REFERENCES`、`FOLLOWS`、`DOCUMENTED_IN`、`HAS_CONVENTION` 等关系
+仍是图事实；agent 可通过 `match` / `sparql` 查询，并结合谓词说明和关联节点理解。普通关系并不
+意味着 agent 看不到它，只表示该关系本身不会强制操作，也不会自动加入 `agent_workflow` 执行计划。
+
+`agent_workflow` 与少数名称集成：`HAS_STEP` / `NEXT_STEP` 定义工作流结构；步骤通过 `USES`
+关联的 `mcp_server` 会显示为可用连接。若宿主配置了可信执行器，`execute_step` 可通过该连接调用；
+YAML 本身不提供连接凭据、工具目录或实际 MCP 连接。`USES` 关联的 `skill` 则由 TrikeDB 读取其
+Markdown，并在步骤完成前确认已传递。工作流通过 `READ_PLAYBOOK`（旧名 `HAS_PLAYBOOK`）关联的
+手册也由 TrikeDB 读取，并要求在执行或完成步骤前阅读。这些是 TrikeDB 的集成约定，不是 W3C
+标准谓词。其他谓词仍是 agent 可查询和解释的自由图词汇。
 
 工作流级 Markdown playbook 使用 `type: playbook` 节点，声明图文件目录内的相对 `.md`
 `path` 和可选整数 `priority`（0–100），再用 `READ_PLAYBOOK` 三元组连接工作流。旧图谱中的 `HAS_PLAYBOOK` 仍可读取。

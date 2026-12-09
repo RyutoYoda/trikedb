@@ -1014,25 +1014,28 @@ to describe the planned workflow and steps; a real invocation may be described
 separately with PROV-O `prov:Activity` associated with the plan and agent.
 The private SQLite run ledger is not automatically emitted as PROV-O RDF.
 
-### User-defined predicates and agent-workflow conventions
+### User-defined predicates and agent-workflow integrations
 
 Predicates declared under `ontology.predicates` are vocabulary for that graph;
 TrikeDB does not impose a closed global list. Relations such as `READ`,
-`WRITES_TO`, `DOCUMENTED_IN`, and `HAS_CONVENTION` remain ordinary graph facts.
-An agent can retrieve them through graph-reading tools such as `match` and
-`sparql`, then use their declarations and linked nodes as context. “Ordinary”
-does not mean invisible to agents. It means that the relation alone does not
-trigger runtime enforcement or automatically appear in the `agent_workflow`
-execution plan.
+`WRITES_TO`, `REFERENCES`, `FOLLOWS`, `DOCUMENTED_IN`, and `HAS_CONVENTION`
+remain ordinary graph facts. An agent can retrieve them through graph-reading
+tools such as `match` and `sparql`, then use their declarations and linked nodes
+as context. Ordinary relations are not hidden from agents; the agent may query
+them as needed. A relation by itself does not make `agent_workflow` enforce an
+action or automatically add that relation to its execution plan.
 
-The `agent_workflow` feature assigns operational behavior to a small set of
-names: `HAS_STEP` and `NEXT_STEP` define workflow membership and order;
-`USES` from a step makes linked `skill` nodes required reading and exposes
-linked `mcp_server` nodes as available connections; `READ_PLAYBOOK` from a
-workflow links playbooks that must be read before execution. Legacy
-`HAS_PLAYBOOK` remains accepted. These are TrikeDB conventions, not W3C
-standard predicates. A custom predicate can describe any other relation, but
-TrikeDB's workflow runtime will only apply special behavior to names it knows.
+The workflow integration recognizes a few names for specific purposes:
+`HAS_STEP`/`NEXT_STEP` define workflow structure. `USES` from a process step
+adds linked `mcp_server` nodes to that step's available-connection context;
+when the host configures a trusted executor, `execute_step` can dispatch through
+that connection. The graph declaration does not supply credentials, tool
+catalogs, or a running MCP connection. A `USES` link to a `skill` node instead
+lets `agent_workflow` deliver its Markdown and require delivery before step
+completion. `READ_PLAYBOOK` (legacy `HAS_PLAYBOOK`) links workflow playbooks;
+their Markdown is delivered by TrikeDB and must be read before execution or
+completion. These are TrikeDB integrations, not W3C standard predicates. Other
+predicates remain free graph vocabulary for the agent to query and interpret.
 
 To require a skill, connect a process step to a `type: skill` node with `USES`.
 The skill node has either a local `path` to `SKILL.md` under the graph's
