@@ -78,7 +78,7 @@ def test_pplan_export_passes_shacl(tmp_path):
 
 
 def test_prov_execution_and_plan_can_share_one_yaml_and_round_trip(tmp_path):
-    source = Path(__file__).resolve().parents[1] / "examples" / "provenance_workflow.yaml"
+    source = Path(__file__).resolve().parents[1] / "examples" / "advanced" / "provenance_workflow.yaml"
     db = TrikeDB(source)
     assert db.sparql("ASK { t:run-001 pplan:correspondsToStep t:build-report }")
     assert db.sparql("ASK { t:run-001 prov:used t:sample-input }")

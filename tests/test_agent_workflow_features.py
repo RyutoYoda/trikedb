@@ -430,7 +430,7 @@ def test_real_stdio_mcp_process_selects_routes_verifies_and_resumes(tmp_path):
 
 
 def test_decision_shorthand_roundtrips_as_canonical_graph(tmp_path):
-    source = Path(__file__).resolve().parents[1] / "examples" / "agent_workflow_decision.yaml"
+    source = Path(__file__).resolve().parents[1] / "examples" / "advanced" / "agent_workflow_decision.yaml"
     path = tmp_path / "graph.yaml"
     path.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
     graph = TrikeDB(path)

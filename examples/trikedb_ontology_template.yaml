@@ -95,14 +95,14 @@ ontology:
       type: playbook
       label: 月次請求の手順
       description: 月次締めで必ず守る全体手順。
-      path: playbooks/shared-agent-baseline.md
+      path: advanced/playbooks/shared-agent-baseline.md
       priority: 90
       scope: global
     invoice-review-skill:
       type: skill
       label: 請求データ確認スキル
       description: 請求行の重複と金額を確認する手順。
-      path: agent_resources/playbooks/skill/order-quality/SKILL.md
+      path: advanced/agent_resources/playbooks/skill/order-quality/SKILL.md
       priority: 70
     invoice-report:
       type: document

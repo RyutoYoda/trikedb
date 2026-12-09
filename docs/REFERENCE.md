@@ -447,7 +447,7 @@ it guessed wrong; one handed the vocabulary up front never writes them.
 
 `llm` is any callable taking the prompt and returning text — three lines
 around whichever SDK you use, and five of them are written out in
-[examples/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/extract_providers.py).
+[examples/advanced/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/advanced/extract_providers.py).
 Or run the two halves from a shell, with a person or a chat window in the
 middle:
 
@@ -861,7 +861,7 @@ The header embeds the TrikeDB logo. Set the graph title beside it with
 
   The RDF projection aligns declared workflow steps with [P-Plan 1.3](https://vocab.linkeddata.es/p-plan/index.html). It adds `rdf:type p-plan:Plan` to workflow nodes, `rdf:type p-plan:Step` to step nodes, `step p-plan:isStepOfPlan workflow` for membership, and `later p-plan:isPrecededBy earlier` for each native `earlier NEXT_STEP later` edge within the same workflow. P-Plan 1.3 spells the property `isPrecededBy`; the older 1.1 release used `isPreceededBy`. These statements are derived at query/export time and do not become extra YAML records. `pplan:` is pre-bound in TrikeDB SPARQL and the HTML console; its namespace is `http://purl.org/net/p-plan#`. `HAS_STEP` and `NEXT_STEP` remain the editable source of truth. Tools, skill references, approval gates, and run evidence keep their existing TrikeDB contracts; P-Plan does not define those enforcement rules.
 
-  [W3C PROV-O](https://www.w3.org/TR/prov-o/) can describe a real execution in the same YAML document: `prov:Activity` for the run, `prov:Agent` for its actor, `prov:Entity` for inputs and outputs, `prov:used` and `prov:wasGeneratedBy` for data flow, and `prov:wasRevisionOf` only when a newer entity really revises an older one. Use the full published IRIs for node types and predicates in YAML; `prov:` is pre-bound for SPARQL and the HTML console, and Turtle exports bind both `prov:` and `pplan:`. [`examples/provenance_workflow.yaml`](../examples/provenance_workflow.yaml) demonstrates the plan, execution, actor, and revision together. TrikeDB's existing `prov:` edge attribute is a source note, not a PROV-O predicate; `AFFECTED_BY` and every dated edge are not automatically treated as PROV-O revisions. MCP run state stays in its separate ledger until an execution is explicitly recorded in a graph. SHACL remains the validation vocabulary, while TrikeDB's runtime gates remain operational controls.
+  [W3C PROV-O](https://www.w3.org/TR/prov-o/) can describe a real execution in the same YAML document: `prov:Activity` for the run, `prov:Agent` for its actor, `prov:Entity` for inputs and outputs, `prov:used` and `prov:wasGeneratedBy` for data flow, and `prov:wasRevisionOf` only when a newer entity really revises an older one. Use the full published IRIs for node types and predicates in YAML; `prov:` is pre-bound for SPARQL and the HTML console, and Turtle exports bind both `prov:` and `pplan:`. [`examples/advanced/provenance_workflow.yaml`](../examples/advanced/provenance_workflow.yaml) demonstrates the plan, execution, actor, and revision together. TrikeDB's existing `prov:` edge attribute is a source note, not a PROV-O predicate; `AFFECTED_BY` and every dated edge are not automatically treated as PROV-O revisions. MCP run state stays in its separate ledger until an execution is explicitly recorded in a graph. SHACL remains the validation vocabulary, while TrikeDB's runtime gates remain operational controls.
 
   There is one RDF source of truth; `db.sparql()` and PyOxigraph query the generated `HAS_STEP` and `NEXT_STEP` triples like any other facts. Equivalent explicit `HAS_STEP`/`NEXT_STEP` triples remain supported when you need to author graph relations directly.
 
@@ -947,7 +947,7 @@ agent:
 are unique; each gate has an `id`, `description` and one of `test`, `e2e`,
 `review` or `manual` as its `kind`. `skippable` defaults to false. Invalid
 declarations fail on load. See
-[`examples/agent_workflow.yaml`](../examples/agent_workflow.yaml) for a fully
+[`examples/advanced/agent_workflow.yaml`](../examples/advanced/agent_workflow.yaml) for a fully
 fictional Snowflake → dbt → Tableau sequence.
 
 `affects` declares intended effects on existing graph concepts, using
@@ -1080,8 +1080,8 @@ proves delivery through MCP, not that an agent obeyed the instructions. Keep
 hard requirements in machine-checked workflow gates. The local `.md` file must
 be UTF-8, at most 200 KB, and remain under the graph directory; remote URLs and
 referenced scripts are not fetched or executed. See
-[`examples/agent_playbook.yaml`](../examples/agent_playbook.yaml) and its linked
-[`sample-review.md`](../examples/playbooks/sample-review.md).
+[`examples/advanced/agent_playbook.yaml`](../examples/advanced/agent_playbook.yaml) and its linked
+[`sample-review.md`](../examples/advanced/playbooks/sample-review.md).
 
 For guidance that applies before workflow selection, declare an unlinked
 `type: playbook` node with `scope: global`, a graph-local `.md` `path`, and an
@@ -1100,7 +1100,7 @@ gate records global playbooks as delivered when `prepare_task` returns their
 contents. It does not verify that the model actually read or followed them.
 MCP instructions cannot force a host client to call TrikeDB for every incoming
 prompt. Keep critical requirements in machine-checked workflow gates. See
-[`examples/agent_global_playbook.yaml`](../examples/agent_global_playbook.yaml).
+[`examples/advanced/agent_global_playbook.yaml`](../examples/advanced/agent_global_playbook.yaml).
 Without a global playbook, `prepare_task` returns an empty list and no task ID;
 existing `list` / `select` / `recommend` / `start` calls keep working unchanged.
 The Cloudflare Worker example supports this flow when its D1 task-context and
@@ -1146,7 +1146,7 @@ their descendants that have no remaining active incoming route. A choice
 cannot be changed. `skip` is allowed only for a ready step explicitly marked
 skippable, and also records a reason. Both decisions live in the run ledger,
 not in the canonical graph. See
-[`examples/agent_workflow_decision.yaml`](../examples/agent_workflow_decision.yaml).
+[`examples/advanced/agent_workflow_decision.yaml`](../examples/advanced/agent_workflow_decision.yaml).
 If the workflow definition changes, existing runs remain
 readable but cannot advance; start a new run against the new definition.
 

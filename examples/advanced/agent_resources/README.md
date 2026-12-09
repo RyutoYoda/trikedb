@@ -28,7 +28,7 @@ not configure a live reporting connection.
 Start the local MCP server from the repository root:
 
 ```sh
-uvx --from trikedb trikedb mcp examples/agent_resources/graph.yaml
+uvx --from trikedb trikedb mcp examples/advanced/agent_resources/graph.yaml
 ```
 
 Connect an MCP client to that stdio server, then use its `agent_workflow` tool:

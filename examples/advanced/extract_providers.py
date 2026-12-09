@@ -28,7 +28,7 @@ company already in the file. Nothing is written until you write it.
 Run this file to see the whole path against a temporary graph, with a
 stand-in model and no network:
 
-    python examples/extract_providers.py
+    python examples/advanced/extract_providers.py
 """
 
 

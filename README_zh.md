@@ -43,16 +43,8 @@ ontology:
 或者干脆打开文件直接读。
 
 <p align="center">
-  <a href="https://ryutoyoda.github.io/trikedb/workspace.html">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-sample.png" alt="TrikeDB 浅色主题图谱 — 展示 Freebase 事实和右侧节点详情面板" />
-  </a>
-</p>
-
-<p align="center">
   <b>在线演示</b> —
-  <a href="https://ryutoyoda.github.io/trikedb/">用五张图表示一家公司</a>
-  &nbsp;·&nbsp; <a href="https://ryutoyoda.github.io/trikedb/pipeline.html">带动作日志的数据平台</a>
-  &nbsp;·&nbsp; <a href="https://ryutoyoda.github.io/trikedb/workspace.html">600 条真实事实，可筛选，附浏览器内 SPARQL 控制台</a>
+  <a href="https://ryutoyoda.github.io/trikedb/">跨五张关联图探索一家公司的业务</a>
 </p>
 
 ## 安装
@@ -271,11 +263,11 @@ trikedb import graph.yaml answer.md                 # 它做了什么
 
 **如果你已经在为某个模型付费，并且想把这一步放进脚本里**，那就自己发那一次调用。
 `llm` 就是任何接收提示词、返回文本的可调用对象——把你在用的 SDK 包三行即可，
-[examples/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/extract_providers.py)
+[examples/advanced/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/advanced/extract_providers.py)
 里写好了五个：
 
 ```python
-from extract_providers import anthropic      # examples/extract_providers.py
+from examples.advanced.extract_providers import anthropic
 
 rows = db.extract(open("press-release.md").read(), llm=anthropic())
 ```
@@ -364,7 +356,7 @@ MIT. Copyright (c) 2026 Ryuto Yoda.
 
 - **Freebase** — `examples/graphs/freebase/*.yaml` 是 Freebase 转储的一小段摘录，
   采用 [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/) 许可。
-  它留在仓库里，是为了让演示页面能从源数据重新生成。
+  它作为可选的多图数据集示例保留；在线演示不依赖它。
 - **WebQSP** — 基准测试的问题与标准答案来自
   [The Value of Semantic Parse Labeling for KBQA](https://aclanthology.org/P16-2033/)
   (Yih et al., 2016)，经由 `rmanluo/RoG-webqsp` 的重新打包版本使用。

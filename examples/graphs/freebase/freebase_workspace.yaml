@@ -1,5 +1,6 @@
 # freebase demo workspace — a read-only union of the domain graphs
-# regenerate the page: trikedb html examples/graphs/freebase/freebase_workspace.yaml -o docs/workspace.html
+# This dataset is available for local workspace exploration; the public site
+# keeps one curated demo instead of publishing a separate page for each sample.
 graphs:
   film: freebase_film.yaml
   music: freebase_music.yaml
