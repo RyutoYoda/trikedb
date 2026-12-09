@@ -2,9 +2,11 @@
 
 This fictional browser app edits a TrikeDB graph and its linked Markdown files.
 The sample includes a workspace selector over Northstar Air's team graphs.
-Deploy the stateless UI preview to Cloudflare Workers, or deploy the full
-GitHub App-backed container to ECS or another container platform. It contains
-no company data or credentials.
+Open the [public Cloudflare Worker demo](https://trikedb-ontology-editor-demo.r-libra6788.workers.dev/)
+to edit the fictional sample and preview YAML diffs. GitHub PR publishing is
+disabled until GitHub authentication is configured. The separate container
+example supports the GitHub App flow on ECS or another container platform.
+This sample contains no company data or credentials.
 
 ![TrikeDB ontology editor with a fictional branching workflow](../../docs/edit_ontology.png)
 
@@ -44,9 +46,11 @@ relationships. The editor changes the same YAML and its linked Markdown files.
 Use the viewer for graph-wide exploration and the editor for reviewed changes.
 
 The Northstar Air sample includes multiple teams, workflows, Playbooks,
-Skills, MCP server nodes, and shared agent resources. The Cloudflare read-only
-preview bundles those team graphs and supports workspace selection and diff
-preview.
+Skills, MCP server nodes, and shared agent resources. The Cloudflare Worker
+bundles those team graphs and supports workspace selection, browser editing,
+and diff preview. Its application service depends on workspace and publisher
+ports so GitHub-backed storage and publication can be added without putting
+GitHub credentials or API calls in the graph domain.
 
 ## Optional GitHub App publishing
 
