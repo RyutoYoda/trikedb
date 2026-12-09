@@ -186,6 +186,15 @@ function validateGraph(graph) {
   }
 }
 
+function toNestedYaml(graph) {
+  const ontology = { ...(graph.ontology || {}) };
+  ontology.predicates ||= {};
+  ontology.nodes = graph.nodes || {};
+  ontology.triples = graph.triples || [];
+  ontology.workflows = graph.workflows || {};
+  return { ontology };
+}
+
 async function digest(value) {
   const bytes = new TextEncoder().encode(value);
   const hash = await crypto.subtle.digest("SHA-256", bytes);
@@ -218,7 +227,9 @@ export default {
         const reason = validText(proposal.reason, "reason", 2000);
         if (reason.length < 5 || !Array.isArray(proposal.operations) || proposal.operations.length < 1 || proposal.operations.length > 30) throw new Error("A source, reason, and 1-30 changes are required");
         const updatedGraph = applyOperations(data.graph, proposal.operations, source);
-        const updated = stringify(updatedGraph);
+        // The editor API uses a flattened graph object internally, but the
+        // persisted authoring format keeps every section under ontology:.
+        const updated = stringify(toNestedYaml(updatedGraph));
         const files = { ...(data.markdown_files || {}) };
         const changedFiles = {};
         for (const operation of proposal.operations) {

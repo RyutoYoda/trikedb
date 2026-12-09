@@ -1,7 +1,7 @@
 {
   "name": "trikedb-ontology-editor-demo",
   "main": "./worker.js",
-  "compatibility_date": "2026-11-16",
+  "compatibility_date": "2026-12-09",
   "workers_dev": true,
   "assets": {
     "directory": "./dist",

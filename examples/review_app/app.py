@@ -46,6 +46,7 @@ INSTALLATION_ID = os.environ.get("GITHUB_INSTALLATION_ID", "")
 KEY_FILE = os.environ.get("GITHUB_APP_PRIVATE_KEY_FILE", "")
 APP_SLUG = ""
 GITHUB_API = "https://api.github.com"
+GITHUB_API_VERSION = "2026-03-10"
 ID = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{1,119}$")
 UUID_URN_ID = re.compile(r"^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -233,7 +234,7 @@ def git_request(token: str, method: str, path: str, body: dict | None = None, *,
             headers={
                 "Authorization": f"Bearer {token}",
                 "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
+                "X-GitHub-Api-Version": GITHUB_API_VERSION,
                 "User-Agent": "trikedb-review-example",
             },
             json=body,
@@ -257,7 +258,7 @@ def installation_token() -> str:
             headers={
                 "Authorization": f"Bearer {assertion}",
                 "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
+                "X-GitHub-Api-Version": GITHUB_API_VERSION,
                 "User-Agent": "trikedb-review-example",
             },
             json={
@@ -347,7 +348,7 @@ def setup_callback(code: str, state: str):
             f"{GITHUB_API}/app-manifests/{code}/conversions",
             headers={
                 "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
+                "X-GitHub-Api-Version": GITHUB_API_VERSION,
                 "User-Agent": "trikedb-review-example",
             },
         )
@@ -376,7 +377,7 @@ def setup_finish(request: Request):
             headers={
                 "Authorization": f"Bearer {app_token()}",
                 "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
+                "X-GitHub-Api-Version": GITHUB_API_VERSION,
                 "User-Agent": "trikedb-review-example",
             },
         )

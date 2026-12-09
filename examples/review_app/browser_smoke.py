@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width": 1500, "height": 1000})
+        page = browser.new_page(viewport={"width": 1500, "height": 1000}, locale="ja-JP")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(
@@ -42,7 +42,25 @@ def main():
         assert not dialog.locator('[name="executor_tool"]').count()
         assert not dialog.locator('[name="parameter_map"]').count()
         assert dialog.locator(".step-related").is_visible()
+        dialog.locator(".step-related button").last.click()
+        relationship_labels = dialog.locator('[name="p"] option').all_text_contents()
+        assert "読む" in relationship_labels
+        assert "書き込む" in relationship_labels
+        assert not any(label.startswith("データを") for label in relationship_labels)
         page.locator("#edit-dialog .icon-close").click()
+
+        # New steps get an internal ID from their display name; people do not
+        # have to understand or fill a second identifier field.
+        page.locator("#add").click()
+        assert not page.locator('#fields [name="id"]').count()
+        page.locator('#fields [name="label"]').fill("Archive orders")
+        page.locator('#edit-form button[type="submit"]').click()
+        draft = page.evaluate(
+            "JSON.parse(localStorage.getItem('trikedb-review-example')).operations"
+        )
+        created_step = next(operation for operation in draft if operation.get("kind") == "step")
+        assert created_step["id"] == "archive-orders"
+        assert page.locator(".workflow-flow .card").filter(has_text="Archive orders").count() == 1
 
         assert not errors, errors
         browser.close()

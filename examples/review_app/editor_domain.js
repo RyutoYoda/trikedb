@@ -8,8 +8,8 @@ const COMMON_NODE_TYPES = [
 const RELATION_LABELS = {
   USES: { en: "Uses", ja: "使う" },
   READS: { en: "Reads", ja: "読む" },
-  READS_FROM: { en: "Reads from", ja: "データを読む" },
-  WRITES_TO: { en: "Writes to", ja: "データを書き込む" },
+  READS_FROM: { en: "Reads from", ja: "読む" },
+  WRITES_TO: { en: "Writes to", ja: "書き込む" },
   DOCUMENTED_IN: { en: "Reference", ja: "参考にする" },
   HAS_CONVENTION: { en: "Follows procedure", ja: "規約・手順に従う" },
   USES_MECHANISM: { en: "Uses as a mechanism", ja: "仕組みとして使う" },

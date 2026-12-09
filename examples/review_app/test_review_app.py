@@ -37,6 +37,24 @@ class ReviewAppTests(unittest.TestCase):
             "reason": "Keep an audit copy",
         }
 
+    def test_github_rest_requests_pin_the_current_supported_api_version(self):
+        response = type("Response", (), {
+            "status_code": 200,
+            "content": b"{}",
+            "json": lambda self: {},
+        })()
+        with (
+            patch.object(module, "REPOSITORY", "example-org/graph-repo"),
+            patch.object(module.httpx, "Client") as client_factory,
+        ):
+            client = client_factory.return_value.__enter__.return_value
+            client.request.return_value = response
+
+            module.git_request("token", "GET", "/contents/graph.yaml")
+
+        headers = client.request.call_args.kwargs["headers"]
+        self.assertEqual(headers["X-GitHub-Api-Version"], "2026-03-10")
+
     def test_global_playbook_metadata_and_markdown_are_preserved(self):
         proposal = module.Proposal(
             base_sha=self.sha,
