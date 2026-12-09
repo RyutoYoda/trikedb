@@ -28,6 +28,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap
 from ruamel.yaml.error import YAMLError
 
 from trikedb import TrikeDB
@@ -55,6 +56,48 @@ yaml.preserve_quotes = True
 yaml.width = 120
 app = FastAPI(title="TrikeDB ontology editor example", docs_url=None, redoc_url=None)
 logger = logging.getLogger(__name__)
+
+
+def _graph_sections(document: dict) -> tuple[dict, bool]:
+    """Return the graph section map and whether it is under ``ontology``."""
+    ontology = document.get("ontology")
+    if not isinstance(ontology, dict):
+        return document, False
+    graph_keys = {"nodes", "triples", "workflows"}
+    nested = bool(graph_keys.intersection(ontology)) or (
+        "predicates" in ontology
+        and not graph_keys.intersection(document)
+    )
+    return (ontology, True) if nested else (document, False)
+
+
+def _editor_graph(document: dict) -> dict:
+    """Keep the browser JSON contract flat while YAML stays ontology-rooted."""
+    sections, _ = _graph_sections(document)
+    return {
+        "ontology": {"predicates": sections.get("predicates", {})}
+        if sections is not document
+        else document.get("ontology", {}),
+        "nodes": sections.get("nodes", {}),
+        "triples": sections.get("triples", []),
+        "workflows": sections.get("workflows", {}),
+    }
+
+
+def _nest_graph_document(document: dict) -> dict:
+    """Move legacy graph sections into ontology without changing their values."""
+    sections, nested = _graph_sections(document)
+    if nested:
+        return document
+    old = document.get("ontology")
+    predicates = old.get("predicates", old) if isinstance(old, dict) else CommentedMap()
+    ontology = CommentedMap()
+    ontology["predicates"] = predicates
+    for key in ("nodes", "triples", "workflows"):
+        if key in document:
+            ontology[key] = document.pop(key)
+    document["ontology"] = ontology
+    return document
 
 
 @app.middleware("http")
@@ -365,7 +408,9 @@ def _text(value: object, name: str, limit: int = 200) -> str:
 
 def _playbook_paths(original: str, proposal: Proposal | None = None) -> set[str]:
     document = yaml.load(original)
-    nodes = document.get("nodes", {}) if isinstance(document, dict) else {}
+    sections, _ = _graph_sections(document) if isinstance(document, dict) else ({}, False)
+    nodes = sections.get("nodes", {})
+    triples = sections.get("triples", [])
     for operation in proposal.operations if proposal else ():
         if operation.get("kind") != "node":
             continue
@@ -447,10 +492,13 @@ def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str
     document = yaml.load(original)
     if not isinstance(document, dict):
         raise HTTPException(409, "Graph YAML must be a mapping")
-    nodes = document.setdefault("nodes", {})
-    triples = document.setdefault("triples", [])
-    workflows = document.setdefault("workflows", {})
-    predicates = document.get("ontology", {}).get("predicates", {})
+    sections, _ = _graph_sections(document)
+    nodes = sections.setdefault("nodes", {})
+    triples = sections.setdefault("triples", [])
+    workflows = sections.setdefault("workflows", {})
+    ontology = document.get("ontology", {})
+    predicates = (sections.get("predicates", {}) if sections is not document
+                  else ontology.get("predicates", ontology))
     if not all(
         isinstance(x, dict) for x in (nodes, workflows, predicates)
     ) or not isinstance(triples, list):
@@ -645,6 +693,7 @@ def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str
                 step["next"] = [_require_id(item, "next step") for item in next_ids]
         else:
             raise HTTPException(400, "Unsupported operation")
+    _nest_graph_document(document)
     buffer = io.StringIO()
     yaml.dump(document, buffer)
     updated = buffer.getvalue()
@@ -672,7 +721,9 @@ def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str
                 skill = graph.node(node_id)
                 if skill.get("type") == "skill":
                     _read_skill_source(skill, graph.path)
-            for workflow_id in document.get("workflows") or {}:
+            candidate_doc = yaml.load(updated)
+            candidate_sections, _ = _graph_sections(candidate_doc)
+            for workflow_id in candidate_sections.get("workflows") or {}:
                 _definition(graph, workflow_id)
         except (ValueError, TypeError) as exc:
             raise HTTPException(400, f"Invalid graph: {exc}") from exc
@@ -773,7 +824,7 @@ def state(request: Request):
     if configured():
         require_editor(request)
     original, sha, token = canonical()
-    parsed = yaml.load(original)
+    parsed = _editor_graph(yaml.load(original))
     playbook_files = _load_playbook_files(_playbook_paths(original), token)
     return {
         "sha": sha,
@@ -962,7 +1013,9 @@ def prepared_suggestion(request: Request, number: int, comment_id: int):
             graph = TrikeDB(candidate, validate_on_load=True)
             from trikedb.agent_workflow import _definition
 
-            for workflow_id in yaml.load(updated).get("workflows") or {}:
+            candidate_doc = yaml.load(updated)
+            candidate_sections, _ = _graph_sections(candidate_doc)
+            for workflow_id in candidate_sections.get("workflows") or {}:
                 _definition(graph, workflow_id)
         except (ValueError, TypeError, AttributeError, YAMLError) as exc:
             raise HTTPException(400, f"Invalid suggested graph: {exc}") from exc
