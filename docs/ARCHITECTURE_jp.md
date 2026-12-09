@@ -193,6 +193,8 @@ ontology:
       range: 地域
       requires: SHIPPED_FROM
       by: courier
+  nodes: {}
+  triples: []
 ```
 
 ```python

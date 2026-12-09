@@ -63,8 +63,10 @@ flowchart LR
 ## The file format
 
 One YAML file is the database. `ontology` is the graph document root; it
-contains predicate declarations, nodes, triples and optional workflow shorthand.
-Only `triples` is required:
+contains predicate declarations, node declarations, triples and optional
+workflow shorthand. Declare every predicate and every referenced node in the
+same graph document; an empty graph uses empty `predicates`, `nodes`, and
+`triples` mappings/lists:
 
 ```yaml
 ontology:
@@ -73,8 +75,10 @@ ontology:
     # a shape is enforced: the edge written between the wrong node types
     # is refused on the way in, not stored and reported later
     INGESTS_TO: {description: "job -> table", description_ja: "ジョブの取り込み先テーブル", domain: job, range: table}
-  nodes:               # optional free-form node properties
+  nodes:
     salesflow-crm: {type: saas, label: SalesFlow, url: "https://...", plan: enterprise}
+    crm-sync-job: {type: job, label: CRM sync job}
+    RAW_CRM_CONTACTS: {type: table, label: Raw CRM contacts}
   triples:
     - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}        # compact form
     - s: crm-sync-job                                          # any extra keys
@@ -122,6 +126,8 @@ ontology:
       range: region
       requires: SHIPPED_FROM     # this has to have happened first
       by: courier                # and this is who may do it
+  nodes: {}
+  triples: []
 ```
 
 `requires` names a predicate that must already have happened, no later
@@ -162,6 +168,8 @@ of the review, so no single-edge check can reach it. Write the steps as
 variables — `?s` and `?o` stand for the two ends of the action itself:
 
 ```yaml
+ontology:
+  predicates:
     REVIEWED:
       description: "customer -> product they rated"
       domain: customer
@@ -169,6 +177,8 @@ variables — `?s` and `?o` stand for the two ends of the action itself:
       requires:
         - "?order PLACED_BY ?s"
         - "?order CONTAINS ?o"
+  nodes: {}
+  triples: []
 ```
 
 Quote them: in YAML flow style a leading `?` is the explicit-key marker.
@@ -589,8 +599,10 @@ checks each token's signature, `iss`, `exp`, and `aud`.
   `401` with a `WWW-Authenticate` header pointing at it, which is how a
   connector bootstraps the login.
 - **Client registration** happens at your IdP, and trikedb takes no part
-  in it. Dynamic Client Registration is the smooth path; MCP clients also
-  accept a Client ID Metadata Document or a client ID you create by hand.
+  in it. The client and provider must agree on a registration method, such
+  as Dynamic Client Registration, a Client ID Metadata Document, or a
+  manually provisioned client ID. Which methods work depends on the specific
+  client and provider; follow their current setup guidance.
 - **Identity is a signature, not only a gate.** An action written through
   `/mcp` gets `by` filled in from the token, and a `by` naming somebody
   else is refused — see [Who an action is by](#who-an-action-is-by).
@@ -619,6 +631,7 @@ ontology:
   nodes:
     Rune Halvorsen: {type: approver, subject: "auth0|ryuto"}
     crm-sync-job: {type: bot, subject: "auth0|bot"}
+  triples: []
 ```
 
 - The mapped node's name is what gets stamped, and its `type` is what a
@@ -648,7 +661,7 @@ trikedb. Four requirements, and one command to check each:
 | Publishes metadata at the issuer | `curl -s https://idp.example.com/.well-known/openid-configuration \| jq '{issuer, jwks_uri, registration_endpoint}'` |
 | Signs access tokens as JWTs with an asymmetric key (RS256/ES256/PS256) | the token has three dot-separated parts; an opaque string means the IdP didn't know which API the token was for |
 | Puts `<public-url>/mcp` in `aud` | decode a real token: `python -c "import jwt,sys;print(jwt.decode(sys.argv[1],options={'verify_signature':False}))" "$TOKEN"` |
-| Lets the MCP client obtain a client ID (DCR, CIMD, or one you create) | `registration_endpoint` in the metadata above, or your provider's app list |
+| Lets the MCP client obtain a client ID (DCR, CIMD, or manual registration, as supported by that client) | `registration_endpoint` in the metadata above, or your provider's app list |
 
 Providers differ mostly in where these live in their console. If tokens
 come back opaque rather than as JWTs, look for a "default audience" (or
@@ -881,6 +894,12 @@ The header embeds the TrikeDB logo. Set the graph title beside it with
             values: [dbt]
           - label: 実行基盤
             values: [Warehouse]
+      validate-records:
+        type: process_step
+        label: レコードを検証
+      transform-records:
+        type: process_step
+        label: 分析用に変換
     triples:
       - {s: customer-refresh, p: HAS_STEP, o: validate-records, order: 1}
       - {s: validate-records, p: NEXT_STEP, o: transform-records}
@@ -975,8 +994,12 @@ the graph:
 
 ```yaml
 ontology:
-  predicates: {}
+  predicates:
+    USES: {description: process step uses an MCP server}
   nodes:
+    publish-report:
+      type: process_step
+      label: Publish report
     reporting-mcp:
       type: mcp_server
       label: Reporting MCP
@@ -1043,8 +1066,11 @@ directory or a GitHub `url` pinned to a full 40-character commit SHA:
 
 ```yaml
 ontology:
-  predicates: {HAS_STEP: workflow to step, USES: step to skill}
+  predicates: {USES: step to skill}
   nodes:
+    verify-example:
+      type: process_step
+      label: Verify the example
     example-checks:
       type: skill
       path: skills/example-checks/SKILL.md

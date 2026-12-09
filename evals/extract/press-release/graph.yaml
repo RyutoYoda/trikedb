@@ -5,10 +5,14 @@ ontology:
     HEADQUARTERED_IN: {description: 会社の本社所在地, domain: company, range: place}
     LEADS: 人が率いている部署
     PART_OF: {description: 部署が属する会社, domain: team, range: company}
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": {description: RDF class membership}
   nodes:
     アクメ: {type: company}
     グロベックス: {type: company}
     東京: {type: place}
+    WORKS_AT: {type: predicate, iri: "urn:trikedb:WORKS_AT"}
+    HEADQUARTERED_IN: {type: predicate, iri: "urn:trikedb:HEADQUARTERED_IN"}
+    "http://www.w3.org/2002/07/owl#FunctionalProperty": {type: ontology_class}
   triples:
     - {s: アクメ, p: FOUNDED_IN, o: 東京, prov: 既存の事実}
     - s: WORKS_AT

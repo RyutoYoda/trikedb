@@ -169,6 +169,8 @@ ontology:
       range: region
       requires: SHIPPED_FROM
       by: courier
+  nodes: {}
+  triples: []
 ```
 
 ```python

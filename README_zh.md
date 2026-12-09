@@ -29,7 +29,15 @@ trikedb 就是把这些写下来的地方——一个 YAML 文件，放在仓库
 
 ```yaml
 ontology:
-  predicates: {}
+  predicates:
+    PROVIDES: {description: 供应商提供数据导入任务}
+    INGESTS_TO: {description: 任务将数据写入仓库表}
+    MIGRATED_TO: {description: 旧数据已迁移到当前数据表}
+  nodes:
+    salesflow-crm: {type: service, label: Salesflow CRM}
+    crm-sync-job: {type: job, label: CRM sync job, schedule: hourly}
+    RAW_CRM_CONTACTS: {type: table, label: Raw CRM contacts}
+    LEGACY_DUMP: {type: table, label: Legacy contacts dump, deprecated: true}
   triples:
     - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}
     - {s: crm-sync-job, p: INGESTS_TO, o: RAW_CRM_CONTACTS, schedule: hourly}
@@ -146,8 +154,8 @@ ontology:
       steps:
         - {id: extract-records, next: validate-records}
         - {id: validate-records, next: [publish-records, request-review]}
-        - {id: publish-records, next: end}
         - {id: request-review, next: publish-records}
+        - {id: publish-records, next: end}
 ```
 
 `type` 用于标识节点种类，`label`、`summary`、`description` 和 `tags` 用于界面展示。需要稳定外部 RDF 标识的节点可以设置 `iri`；YAML 内仍可使用简短 ID 引用。
@@ -218,7 +226,7 @@ db.act("ORD-25101", "DELIVERED_TO", "Riverside", by="Kai")   # OntologyError: �
 
 ## 交给智能体
 
-把图谱注册成 MCP 服务器，智能体就拿到十六个工具——读取用 `sparql`、`match`、
+把图谱注册成 MCP 服务器，智能体就拿到十七个工具——读取用 `sparql`、`match`、
 `search`、`find`、`get_node`、`history`、`ontology`、`stats`，写入用 `add_triple`、
 `act`、`set_node`、`remove_triples`、`import_source`，还有把文档变成事实而不必
 猜测词汇的 `extraction_prompt`、`preview_triples`、`add_triples`：
