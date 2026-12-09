@@ -7,7 +7,9 @@ import { createEditorService } from "./application/editorService.js";
 const root = "https://example.test";
 const data = JSON.parse(await readFile(new URL("./dist/demo-data.json", import.meta.url), "utf8"));
 const accounting = data.workspaces.accounting;
-const editorModule = await readFile(new URL("./dist/editor_domain.js", import.meta.url), "utf8");
+const appScript = await readFile(new URL("./dist/app.js", import.meta.url), "utf8");
+const editorModule = await readFile(new URL("./dist/editor-domain.js", import.meta.url), "utf8");
+assert.match(appScript, /from ["']\/editor-domain\.js["']/);
 assert.match(editorModule, /COMMON_NODE_TYPES/);
 const env = {
   ASSETS: {
