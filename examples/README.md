@@ -24,8 +24,10 @@ For a larger business graph, see
 ## Current conventions
 
 - Ordered workflows are authored under `ontology.workflows:`. Each step's `next` field
-  defines the flow; TrikeDB compiles this shorthand to ordinary graph nodes and
-  relationships.
+  defines the flow. The recommended form declares the workflow and step nodes
+  first under `ontology.nodes:`, then references their IDs in `workflows:`;
+  TrikeDB compiles that ordering to ordinary graph relationships. Older inline
+  workflow declarations remain supported for compatibility.
 - Reusable items are graph nodes with a `type`. Types such as `mcp_server`,
   `playbook`, and `skill` are stored as node metadata and identify the item's
   role when the graph is read again.
@@ -33,16 +35,17 @@ For a larger business graph, see
   purpose. A trusted host maps the ID to a configured connection and provides
   its live tools; the agent chooses a tool at runtime. Keep endpoints,
   credentials, and tool schemas in the host.
-- Link workflow-specific Playbooks from a workflow with `HAS_PLAYBOOK`. A
-  global Playbook uses `scope: global` and is delivered before workflow
-  selection. Markdown paths are relative to the graph file.
+- Link workflow-specific Playbooks from a workflow with `READ_PLAYBOOK`.
+  `HAS_PLAYBOOK` remains accepted as a legacy alias. A global Playbook uses
+  `scope: global` and is delivered before workflow selection. Markdown paths
+  are relative to the graph file.
 - Link a required Skill from its step with `USES`. Its Markdown file is named
   `SKILL.md`, and the Skill must be read before that step can be completed.
 
 ## Which example should I read?
 
 - **All-in-one format reference:** `ontology_all_patterns.yaml` is the recommended
-  starting point for ontology predicates, typed nodes, workflow shorthand,
+  starting point for ontology predicates, typed nodes, declared workflow nodes,
   agent resources, actions, absolute IRIs, and RDF literal metadata.
 - **Larger business graph:** `graphs/acme/acme_pipeline.yaml` shows data lineage,
   typed predicates, lifecycle history, and several realistic workflows.

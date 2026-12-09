@@ -326,6 +326,7 @@ db = TrikeDB("graph.yaml", ontology={...})   # autosave=True 是默认值
 | `to_networkx(multigraph=True)` | 属性图投影（`[networkx]` extra）：节点属性 + 边的 label/attrs；可以在同一个文件上跑 networkx 算法（最短路径、中心性） |
 | `TrikeDB(path, read_only=True)` | 以只读方式打开一张图；任何变更都会抛错。`reload()` 之后依然有效 |
 | `TrikeDB(path, validate_on_load=True)` | 拒绝 audit 错误，包括手工编辑 YAML 中未声明的谓词；默认加载仍可用于修复 |
+| `trikedb validate-nested FILE` | 检查嵌套格式中的三元组、工作流和 agent 输出引用是否已声明；与 audit 和 SHACL 分开 |
 | `TrikeDB(path, sparql_engine="rdflib")` | 固定 SPARQL 引擎；默认是核心依赖 oxigraph，并以 rdflib 兜底 |
 | `save(path=)` | 写出 YAML（本地或远端 URL）。`autosave=True` 会在每次变更时做这件事 |
 | `.workspace` / `.read_only` / `.ontology` / `.path` | 状态属性 |
@@ -745,7 +746,7 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
 请检查匹配词后再明确选择。
 
 工作流级 Markdown playbook 使用 `type: playbook` 节点，声明图文件目录内的相对 `.md`
-`path` 和可选整数 `priority`（0–100），再用普通 `HAS_PLAYBOOK` 三元组连接工作流。
+`path` 和可选整数 `priority`（0–100），再用 `READ_PLAYBOOK` 三元组连接工作流。旧图谱中的 `HAS_PLAYBOOK` 仍可读取。
 `recommend(query)` 会检索步骤与关联 playbook 的名称、说明和 Markdown 正文，返回匹配词、理由和优先级；
 优先级只用于相关度相同时排序，不会自动启动工作流。显式选择并 `start` 后，用
 `read_playbook(run_id, playbook_id)` 读取每份关联文件。私有执行记录只保存内容哈希，
@@ -774,7 +775,7 @@ Cloudflare Worker 示例也支持此流程。请应用 D1 任务上下文和工�
 [Worker README](../mcp/cloudflare-worker/README.md)。
 
 全局 playbook 是工作流选择前使用的独立根节点，因此有意不连接到工作流。不要为了消除
-`orphan-node` 警告而添加 `HAS_PLAYBOOK`。在 2.2.2 中，`audit` 可能将其报告为警告；这不是错误，
+`orphan-node` 警告而添加 `READ_PLAYBOOK`。在 2.2.2 中，`audit` 可能将其报告为警告；这不是错误，
 不会阻止图加载。
 
 普通引用仍由 agent 报告。对 `test` / `e2e` 门槛，`verifier: junit` 会读取

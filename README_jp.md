@@ -106,110 +106,65 @@ trikedb fmt graph.yaml                            # 長いインラインYAMLを
 
 ## YAML で順序付きワークフローを作る
 
-`ontology.workflows:` は業務やデータ処理の流れを書くための簡潔な形式だ。
-**別のワークフロー専用データベースではなく、通常のナレッジグラフを記述する
-入力形式**である。読み込むと RDF のノードとトリプルに変換され、保存・差分確認・
-PyOxigraph による SPARQL 検索をそのまま行える。
+ワークフローは、サービス・データ・文書と同じ知識グラフの一部です。推奨形式では、ワークフローと工程を `ontology.nodes` に一度ずつ定義し、`ontology.workflows` には順序だけを書きます。関連するサービスなどは通常の `ontology.triples` で結びます。
 
 ```yaml
 ontology:
-  predicates: {}
+  predicates:
+    HAS_STEP: {description: Workflow membership}
+    NEXT_STEP: {description: Step order}
+    USES: {description: A step uses a service or tool}
+    READ_PLAYBOOK:
+      description: Read this playbook before the workflow
+      domain: workflow
+      range: playbook
+  nodes:
+    customer-refresh:
+      type: workflow
+      label: Refresh customer data
+      summary: Validate CRM records and publish them for analytics
+      tags: [customer-data, daily]
+    extract-records:
+      type: process_step
+      label: Extract from CRM
+    validate-records:
+      type: process_step
+      label: Validate records
+      agent:
+        outputs: [validation-report]
+    publish-records:
+      type: process_step
+      label: Publish for analytics
+    request-review:
+      type: process_step
+      label: Request data review
+    crm-system:
+      type: service
+      label: CRM
+    validation-report:
+      type: document
+      label: Validation report
+    review-playbook:
+      type: playbook
+      label: Customer data review guide
+      path: playbooks/customer-review.md
+  triples:
+    - {s: extract-records, p: USES, o: crm-system}
+    - {s: customer-refresh, p: READ_PLAYBOOK, o: review-playbook}
   workflows:
     customer-refresh:
-      label: 顧客データ更新
-      summary: CRMのレコードを検証し、分析用データを公開する
-      tags: [domain:customer-data, cadence:daily]
-      workflow_facets:
-        - label: データソース
-          values: [CRM]
-        - label: 変換ツール
-          values: [dbt]
       steps:
-        - id: extract-records
-          label: CRMから取得
-          next: [validate-records]
-        - id: validate-records
-          label: レコードを検証
-          next: [publish-records, request-review]
-        - id: publish-records
-          label: 分析用データを公開
-        - id: request-review
-          label: データをレビュー
-          next: [publish-records]
+        - {id: extract-records, next: validate-records}
+        - {id: validate-records, next: [publish-records, request-review]}
+        - {id: publish-records, next: end}
+        - {id: request-review, next: publish-records}
 ```
 
-ワークフローと各工程に変わらない `id` を付ける。工程の `next` には直後の工程を
-指定する。複数の接続先で分岐を、複数の接続元で合流を表せる。この例では取得、
-検証の後にレビューまたは公開へ進み、レビュー後は公開へ合流する。ラベル、YAMLの
-記載順、タグから工程の順番が推測されることはない。
-最後の工程は `next: end` と書く。これは終了を表す読みやすい目印で、RDFには
-次工程への関係を作らない。`next` 自体を省略しても同じ意味だが、例では終了を明示する。
+`type` はノードの種別、`label`・`summary`・`description`・`tags` は表示用の情報です。外部RDFで安定した識別子が必要なノードには `iri` を付けます。YAML内では短いIDで参照できます。
 
-読み込み時、TrikeDB は `workflow` ノードと各 `process_step` ノードを作る。
-各工程への所属と順番は `HAS_STEP`、`next` の接続は方向付き `NEXT_STEP` になる。
-つまり、生成されるのは通常の RDF トリプルであり、他の知識と一緒に検索できる。
-保存しても、記述した `ontology.workflows:` とコメントを維持する。工程や接続の編集は
-元の定義へ書き戻す。長いインライン記法は `trikedb fmt` で明示的に整形できる。
-既存のノード・トリプル形式の工程を読みやすい定義へ移す場合は
-`trikedb fmt graph.yaml --workflows` を使う。RDFの内容は変えず、Gitで差分を確認する。
+`workflows` のワークフローIDと工程IDは、`nodes` に `workflow` または `process_step` として定義済みである必要があります。最後の工程には `next: end` と書けます。厳格な読み込みでは、`agent.outputs` とトリプルの主語・述語・ノードをすべて宣言済みにします。標準述語は、読みやすい名前と正式な `iri` を述語定義に併記できます。
 
-構造も読み込み時に検証される。IDの重複、ワークフロー内にない `next` の参照先、
-循環、分断された工程グラフは拒否される。明示した `order` は各 `NEXT_STEP` の
-向きに沿って増加しなければならない。省略時はYAMLの工程順から番号が付く。分岐と
-合流は許可される。分岐の業務上の条件は `description` や `properties` に書く。
-順序グラフが表すのは工程の前後関係であり、条件の意味までは推測しない。
-`next_mode: choose_one` を明示すると、エージェントが接続先を一つ選び、理由を記録できる。
-指定しない分岐は従来どおり並列の必須工程として扱う。
-
-### エージェントに工程を案内する
-
-`trikedb[mcp]` で公開すると、`agent_workflow` ツールからワークフローの検索・一覧、
-実行開始、実行可能な次工程、理由付きの分岐選択と任意工程のスキップ、完了記録、再開を扱える。Snowflake・dbt・Tableau
-などの外部ツールを自動実行する機能ではない。各工程の `agent:` に使用ツール、
-開始条件、成果物、テスト・E2E の完了条件を宣言できる。完了時には宣言した
-成果物と合格した検証の参照先が必要になる。JUnitレポートやGitHub Actionsの実行結果を
-照合するゲートも宣言できる。認証情報はYAMLに記載しない。[架空のサンプル](examples/agent_workflow_decision.yaml)
-と[ツール仕様](docs/REFERENCE.md#agent-workflow-mcp)を参照。
-ワークフロー選択より前に全タスクへ渡す共通ガイドは、`type: playbook` ノードに `scope: global` とグラフ内のMarkdownパスを設定します。任意のpriority（0〜100）は配布順に使います。共通ガイドを宣言した場合、MCPサーバーは `prepare_task` → `recommend` / `select` / `list` → `start` をゲートし、選択を同じ短時間有効なタスクコンテキストに結び付けます。実行記録に本文は残さず、配布ハッシュを記録します。配布記録はモデルが本文を読んだ・従った証明ではなく、MCPだけで全てのホスト依頼をTrikeDBへ通すことも強制できません。強制したい条件はworkflow gateに置いてください。[架空のサンプル](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_global_playbook.yaml)と[アーキテクチャ図](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE_jp.md)を参照。
-
-### ワークフローを表示する
-
-標準の `HAS_STEP` と `NEXT_STEP` を使うと、HTML ワークベンチでワークフロー選択が
-自動で有効になる。
-
-```python
-from trikedb import TrikeDB
-
-db = TrikeDB("graph.yaml")
-db.to_html("graph.html")
-```
-
-ネット接続なしで `file://` から開く配布用HTMLは
-`db.to_html("graph.html", offline=True)` または
-`trike ui generate graph.yaml --offline -o graph.html` で作る。
-固定バージョンのvis-networkとOxigraph JS/WASMを埋め込むため、ファイルは大きくなる。
-
-コマンドラインなら `trikedb ui graph.yaml` で生成できる。選択パネルでは名前を
-検索し、`tags` の値で絞り込める。ワークフローを選ぶと工程が順序付きで表示され、
-**← 全体に戻る**でグラフ全体へ戻る。独自の述語を使う場合は、`to_html()` の
-`workflow_predicates` / `workflow_membership_predicate` または対応するCLIオプションを指定する。
-
-HTMLワークベンチの左側には検索・絞り込み・SPARQLをまとめ、上部には同梱の
-TrikeDBロゴと `--title` で変更できるグラフ名を表示する。SPARQLの `SELECT` 結果は
-左側の表示範囲で指定した段数までグラフに表示できる。0なら結果のノードだけになる。
-
-### 工程順とツール・データの関係を分ける
-
-`NEXT_STEP` に入れるのは処理工程だけだ。ツール、プラットフォーム、dbtモデル、
-個別のデータオブジェクトは独立したグラフノードにし、関係する工程と
-`IMPLEMENTED_BY` / `USES` / `RUNS_ON` / `READS_FROM` / `WRITES_TO` などで結ぶ。
-ワークベンチはこれらを工程とは別のレーンに表示する。ツールやデータが工程順の
-一部になることはない。対象モデルやオブジェクトが分かるなら、具体的なノードを記録する。
-
-`tags` は領域や頻度など、ワークフローの分類と絞り込みに使う。`workflow_facets` は
-データソースやツール区分など、選択カードに表示する説明情報だ。実際に使うシステムや
-データを特定するグラフノード・関係の代わりにはならない。対応フィールド、RDF形式、
-独自述語の指定は[リファレンス](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_jp.md)を参照。
+読み込み時に `workflows` は通常の `HAS_STEP`・`NEXT_STEP` トリプルへ変換されます。そのため、SPARQL、HTMLワークフローUI、`agent_workflow` の内部表現は変わりません。旧形式のインラインworkflowも互換性のため読み込めますが、新しい例とレビュー対象のグラフにはノードを明示する形式を使います。
 
 ## 実際に使うのはこの4つ
 

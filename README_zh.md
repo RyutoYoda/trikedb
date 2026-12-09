@@ -104,102 +104,65 @@ trikedb fmt graph.yaml                            # 展开过长的行内 YAML�
 
 ## 用 YAML 建模有序工作流
 
-使用 `ontology.workflows:` 简洁地描述业务或数据处理流程。它不是独立的工作流数据库，而是
-普通知识图谱的编写形式：TrikeDB 会将其编译为 RDF 节点和三元组，可保存、查看差异，
-并通过 PyOxigraph 使用 SPARQL 查询。
+工作流与服务、数据和文档属于同一个知识图谱。推荐格式是在 `ontology.nodes` 中各定义一次工作流和步骤，`ontology.workflows` 只记录顺序。相关服务等资源通过普通的 `ontology.triples` 连接。
 
 ```yaml
 ontology:
-  predicates: {}
+  predicates:
+    HAS_STEP: {description: Workflow membership}
+    NEXT_STEP: {description: Step order}
+    USES: {description: A step uses a service or tool}
+    READ_PLAYBOOK:
+      description: Read this playbook before the workflow
+      domain: workflow
+      range: playbook
+  nodes:
+    customer-refresh:
+      type: workflow
+      label: Refresh customer data
+      summary: Validate CRM records and publish them for analytics
+      tags: [customer-data, daily]
+    extract-records:
+      type: process_step
+      label: Extract from CRM
+    validate-records:
+      type: process_step
+      label: Validate records
+      agent:
+        outputs: [validation-report]
+    publish-records:
+      type: process_step
+      label: Publish for analytics
+    request-review:
+      type: process_step
+      label: Request data review
+    crm-system:
+      type: service
+      label: CRM
+    validation-report:
+      type: document
+      label: Validation report
+    review-playbook:
+      type: playbook
+      label: Customer data review guide
+      path: playbooks/customer-review.md
+  triples:
+    - {s: extract-records, p: USES, o: crm-system}
+    - {s: customer-refresh, p: READ_PLAYBOOK, o: review-playbook}
   workflows:
     customer-refresh:
-      label: 刷新客户数据
-      summary: 验证 CRM 记录并发布分析数据
-      tags: [domain:customer-data, cadence:daily]
-      workflow_facets:
-        - label: 数据源
-          values: [CRM]
-        - label: 转换工具
-          values: [dbt]
       steps:
-        - id: extract-records
-          label: 从 CRM 获取数据
-          next: [validate-records]
-        - id: validate-records
-          label: 验证记录
-          next: [publish-records, request-review]
-        - id: publish-records
-          label: 发布分析数据
-        - id: request-review
-          label: 请求数据审核
-          next: [publish-records]
+        - {id: extract-records, next: validate-records}
+        - {id: validate-records, next: [publish-records, request-review]}
+        - {id: publish-records, next: end}
+        - {id: request-review, next: publish-records}
 ```
 
-每个工作流和步骤都需要稳定的 ID。步骤的 `next` 指定紧接着执行的一个或多个步骤；
-多个目标表示分支，多个入边表示汇合。示例表示：获取数据后先验证，再审核或发布，审核
-之后汇合到发布。顺序由这些明确的连接表示，标签、YAML 列表位置和标签分类都不会推断
-或改变顺序。
+`type` 用于标识节点种类，`label`、`summary`、`description` 和 `tags` 用于界面展示。需要稳定外部 RDF 标识的节点可以设置 `iri`；YAML 内仍可使用简短 ID 引用。
 
-加载时，TrikeDB 会创建一个 `workflow` 节点和每个步骤对应的 `process_step` 节点。
-`HAS_STEP` 记录工作流与步骤的成员关系及顺序，每个 `next` 则生成一条有向的
-`NEXT_STEP` 关系。这些都是普通 RDF 事实，可以与图谱中的其他数据一起查询。保存时，
-仍会保留编写的 `ontology.workflows:` 形式和注释。步骤或连接的修改会写回原始定义。
-可显式运行 `trikedb fmt`，将过长的行内写法整理为多行格式。
-对于旧的节点和三元组形式，可运行 `trikedb fmt graph.yaml --workflows` 转为易读的
-`workflows:` 定义；RDF 图保持不变，请在 Git 中审查这次源文件改动。
+`workflows` 中的工作流和步骤 ID 必须已在 `nodes` 中定义，并分别使用 `workflow`、`process_step` 类型。最后一步可以写 `next: end`。启用严格加载时，`agent.outputs` 以及三元组的主语、谓词和节点对象都必须已声明。标准谓词可以同时保留易读名称，并在谓词定义中填写完整 `iri`。
 
-加载器会检查结构：ID 必须唯一，`next` 的目标必须属于当前工作流，步骤图必须连通且
-无环。手动填写的 `order` 必须沿每条 `NEXT_STEP` 边递增；省略时按步骤列表顺序编号。
-分支和汇合有效。分支条件应写入步骤的 `description` 或 `properties`；顺序图描述前后
-关系，不会推断条件的业务含义。显式设置 `next_mode: choose_one` 后，agent 可以
-选择一个后续步骤并记录理由；未设置时，分支仍表示并行的必需步骤。
-
-### 引导 agent 执行工作流
-
-通过 `trikedb[mcp]` 提供图谱时，`agent_workflow` 工具可以搜索或列出工作流、开始执行、
-返回当前可执行的步骤、记录有理由的分支选择与可选步骤的跳过、记录完成结果，并在重启后恢复。它不会自行调用 Snowflake、
-dbt、Tableau 等外部工具。每个步骤可在 `agent:` 中声明工具、开始条件、成果物以及
-测试和 E2E 门槛；完成时须提供成果物与通过门槛的证据引用。JUnit 报告和 GitHub Actions
-结果可由声明的验证器核对；不要在 YAML 中写入凭据。参见
-[虚构示例](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_workflow_decision.yaml)
-和[工具契约](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md#agent-workflow-mcp)。
-要在选择工作流前向所有任务提供共享指南，请将 `type: playbook` 节点设为 `scope: global`，并指定图目录内的 Markdown 路径。可选的 0–100 priority 决定传递顺序。配置后，MCP 服务器会按 `prepare_task` → `recommend` / `select` / `list` → `start` 设置门槛，并将选择绑定到同一个短期任务上下文。运行记录保存传递摘要，不保存 Markdown 正文；传递记录不证明模型阅读或遵从，MCP 本身也不能强制主机将所有请求交给 TrikeDB。必须强制的条件应放入 workflow gate。参见[虚构示例](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_global_playbook.yaml)和[架构图](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE_zh.md)。
-
-### 打开并浏览工作流
-
-使用标准的 `HAS_STEP` 和 `NEXT_STEP` 时，HTML 工作台会自动启用工作流选择器：
-
-```python
-from trikedb import TrikeDB
-
-db = TrikeDB("graph.yaml")
-db.to_html("graph.html")
-```
-
-若要在无网络时直接从 `file://` 打开，可用
-`db.to_html("graph.html", offline=True)` 或
-`trike ui generate graph.yaml --offline -o graph.html`。该模式嵌入固定版本的
-vis-network 和 Oxigraph JS/WASM，因此 HTML 文件更大。
-
-也可以运行 `trikedb ui graph.yaml` 从命令行生成。选择器可搜索工作流名称，并按一个
-`tags` 值过滤。选择工作流后会显示有序流程；点击**全图**返回完整图谱。若使用自定义
-词汇，可向 `to_html()` 传入 `workflow_predicates` 和
-`workflow_membership_predicate`，或使用对应的 CLI 选项。
-
-HTML 工作台的左侧集中放置搜索、筛选和 SPARQL；顶部显示内嵌的 TrikeDB 标志，
-图谱标题可用 `--title` 修改。SPARQL `SELECT` 结果可按左侧设置的跳数显示相邻节点；
-设为 0 时只显示结果节点。
-
-### 将流程顺序与上下文分开
-
-只有处理步骤属于 `NEXT_STEP` 顺序。工具、平台、dbt 模型和具体数据对象应各自作为图谱
-节点，并使用 `IMPLEMENTED_BY`、`USES`、`RUNS_ON`、`READS_FROM` 或 `WRITES_TO` 等关系
-连接到相关步骤。工作台会在独立的泳道中显示这些上下文节点；它们不会变成流程步骤，也
-不会影响流程顺序。已知具体模型或对象时，应记录具体节点。
-
-使用 `tags` 对工作流分类和过滤，例如领域或频率。使用 `workflow_facets` 为工作流卡片
-提供数据源、工具类别等描述信息。二者都不能代替用于标识实际系统和数据的图谱节点与
-关系。完整字段、RDF 格式和自定义谓词选项见[参考手册](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_zh.md)。
+加载时，TrikeDB 会把 `workflows` 投影为普通的 `HAS_STEP` 和 `NEXT_STEP` 三元组，因此 SPARQL、HTML 工作流界面和 `agent_workflow` 使用的图结构保持不变。旧的内联工作流简写仍可读取以保持兼容；新示例和经过审阅的图建议使用显式声明节点的格式。
 
 ## 真正会用到的四个
 

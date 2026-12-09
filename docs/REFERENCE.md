@@ -357,6 +357,7 @@ quadratic and takes minutes; inside `batch()` the same load is seconds.
 | `to_networkx(multigraph=True)` | Property-graph projection (`[networkx]` extra): node props + edge label/attrs; run networkx algorithms (shortest path, centrality) on the same file |
 | `TrikeDB(path, read_only=True)` | Open a graph for reading only; every mutation raises. Survives `reload()` |
 | `TrikeDB(path, validate_on_load=True)` | Reject audit errors, including undeclared predicates in hand-edited YAML; default loading stays repairable |
+| `trikedb validate-nested FILE` | Require nested YAML triple, workflow, and agent-output references to resolve to declared nodes and predicates; separate from audit and SHACL |
 | `TrikeDB(path, sparql_engine="rdflib")` | Pin the SPARQL engine; the default is the core dependency oxigraph, with rdflib fallback |
 
 | `save(path=)` | Write YAML (local or remote URL). `autosave=True` does this on every mutation |
@@ -824,42 +825,45 @@ The header embeds the TrikeDB logo. Set the graph title beside it with
 - click a node → detail panel (all properties, URLs linkified, in/out edges)
 - click a node → focus its reachable neighborhood; hidden predicates and graph/type filters constrain traversal. Enter a hop limit (blank `∞` means unlimited), then use **全体表示**, click the canvas background, or press **Esc** to clear focus. Out-of-range nodes and edges stay visible in muted gray. This is neighborhood navigation: it follows edges both ways and does not encode business-process order.
 - pass `workflow_predicates=["NEXT_STEP"]` and `workflow_membership_predicate="HAS_STEP"` to `to_html()` (or `--workflow-predicates NEXT_STEP --workflow-membership-predicate HAS_STEP` to `trike ui generate`) to enable **workflow** mode. The membership relation explicitly connects each workflow definition node to its steps; the **workflow** button opens a searchable, tag-filtered picker. It renders 8 results at a time, so large catalogs stay responsive. Its hint tells you whether you are in the whole graph, a node focus, or an already selected workflow. Workflow cards can include a `summary` property to explain their purpose. Closing the picker or pressing Esc cancels the choice and preserves the current view; choosing a workflow switches to its ordered process view. Clicking a node inside that view opens its details without leaving the workflow. **全体表示** clears workflow or node focus. The sequence relations alone are laid out left-to-right. Directly related tools, models, platforms, and data objects appear highlighted in nested lanes beneath their process step by default; a linked model's runtime and materialized objects are included from their graph relations. These context nodes never affect process order. Their predicate-colored links have no arrowheads; sequence direction comes from the left-to-right placement and `NEXT_STEP` label, avoiding markers over node text. The context checkbox toggles this lane. Export validates each declared workflow's order graph: it must be connected and acyclic; sequence edges touching a declared step must stay within a workflow; and supplied `order` values must be positive and increase along each edge. Branches and rejoins are allowed, and unrelated graph components using the same sequence predicate are ignored.
-- A workflow can be authored under `ontology.workflows:`. Each workflow and step has a stable graph node ID; `next` names the directed next step(s), so a step can branch or rejoin. Steps are not inferred from labels, tags, or tool names. Example:
+- The recommended workflow form declares workflow and step nodes under `ontology.nodes:` and then references those IDs under `ontology.workflows:`. `next` names the directed next step(s), so a step can branch or rejoin. Steps are not inferred from labels, tags, or tool names. Example:
 
   ```yaml
   ontology:
-    predicates: {}
+    predicates:
+      HAS_STEP: workflow to step
+      NEXT_STEP: step to next step
+    nodes:
+      customer-refresh:
+        type: workflow
+        label: 顧客データ更新
+        summary: CRMの顧客データを整形して分析用ウェアハウスへ反映
+        tags: [domain:customer-data, cadence:daily]
+      extract-records:
+        type: process_step
+        label: CRMから取得
+        description: 顧客データを取得する
+      validate-records:
+        type: process_step
+        label: レコードを検証
+      transform-records:
+        type: process_step
+        label: 分析用に変換
+        owner: data-platform
     workflows:
       customer-refresh:
-        label: 顧客データ更新
-        summary: CRMの顧客データを検証して分析用へ反映
-        tags: [domain:customer-data, cadence:daily]
-        workflow_facets:
-          - label: Data source
-            values: [CRM]
-          - label: Transform tool
-            values: [dbt]
         steps:
-          - id: extract-records
-            label: CRMから取得
-            description: 顧客データを取得する
-            next: [validate-records]
-          - id: validate-records
-            label: レコードを検証
-            next: [transform-records]
-          - id: transform-records
-            label: 分析用に変換
-            properties:
-              owner: data-platform
+          - {id: extract-records, next: validate-records}
+          - {id: validate-records, next: transform-records}
+          - {id: transform-records, next: end}
   ```
 
-  A workflow declaration becomes ordinary graph data on load: its node has `type: workflow`; each step has `type: process_step`; `HAS_STEP` links the workflow to every step and carries its `order`; and each `next` entry becomes a `NEXT_STEP` RDF edge. Write `next: end` on a terminal step to make the end explicit; it creates no outgoing edge. Omitting `next` means the same thing. An omitted step `order` defaults to its one-based position in the YAML list. IDs must be unique and every `next` target must be declared in the same workflow. The loader rejects unknown fields, duplicate IDs, missing targets, cycles, disconnected steps, and non-increasing order values. Since this form uses the built-in predicates, `to_html()` recognizes it and enables the **workflow** picker automatically. `to_html()` and `trike ui generate` still accept explicit workflow predicates for graphs using a custom vocabulary.
+  A workflow reference becomes ordinary graph data on load: `HAS_STEP` links the workflow node to every declared step and carries its `order`; each `next` entry becomes a `NEXT_STEP` RDF edge. Write `next: end` on a terminal step to make the end explicit; it creates no outgoing edge. Omitting `next` means the same thing. An omitted step `order` defaults to its one-based position in the YAML list. IDs must be unique and every workflow/step reference must resolve to a declared node. The loader rejects unknown fields, duplicate IDs, missing targets, cycles, disconnected steps, and non-increasing order values. The compact inline workflow shorthand remains supported for compatibility; saving it normalizes it to declared nodes plus graph relations. Since this form uses the built-in predicates, `to_html()` recognizes it and enables the **workflow** picker automatically. `to_html()` and `trike ui generate` still accept explicit workflow predicates for graphs using a custom vocabulary.
 
   The RDF projection aligns declared workflow steps with [P-Plan 1.3](https://vocab.linkeddata.es/p-plan/index.html). It adds `rdf:type p-plan:Plan` to workflow nodes, `rdf:type p-plan:Step` to step nodes, `step p-plan:isStepOfPlan workflow` for membership, and `later p-plan:isPrecededBy earlier` for each native `earlier NEXT_STEP later` edge within the same workflow. P-Plan 1.3 spells the property `isPrecededBy`; the older 1.1 release used `isPreceededBy`. These statements are derived at query/export time and do not become extra YAML records. `pplan:` is pre-bound in TrikeDB SPARQL and the HTML console; its namespace is `http://purl.org/net/p-plan#`. `HAS_STEP` and `NEXT_STEP` remain the editable source of truth. Tools, skill references, approval gates, and run evidence keep their existing TrikeDB contracts; P-Plan does not define those enforcement rules.
 
   [W3C PROV-O](https://www.w3.org/TR/prov-o/) can describe a real execution in the same YAML document: `prov:Activity` for the run, `prov:Agent` for its actor, `prov:Entity` for inputs and outputs, `prov:used` and `prov:wasGeneratedBy` for data flow, and `prov:wasRevisionOf` only when a newer entity really revises an older one. Use the full published IRIs for node types and predicates in YAML; `prov:` is pre-bound for SPARQL and the HTML console, and Turtle exports bind both `prov:` and `pplan:`. [`examples/provenance_workflow.yaml`](../examples/provenance_workflow.yaml) demonstrates the plan, execution, actor, and revision together. TrikeDB's existing `prov:` edge attribute is a source note, not a PROV-O predicate; `AFFECTED_BY` and every dated edge are not automatically treated as PROV-O revisions. MCP run state stays in its separate ledger until an execution is explicitly recorded in a graph. SHACL remains the validation vocabulary, while TrikeDB's runtime gates remain operational controls.
 
-  The shorthand is normalized to `ontology.nodes:` and `ontology.triples:` when `save()` writes the file. There is one RDF source of truth; `db.sparql()` and PyOxigraph query the generated `HAS_STEP` and `NEXT_STEP` triples like any other facts. For handwritten RDF-style workflow data, the equivalent canonical form remains supported:
+  There is one RDF source of truth; `db.sparql()` and PyOxigraph query the generated `HAS_STEP` and `NEXT_STEP` triples like any other facts. Equivalent explicit `HAS_STEP`/`NEXT_STEP` triples remain supported when you need to author graph relations directly.
 
   ```yaml
   ontology:
@@ -1040,7 +1044,8 @@ escape the graph directory.
 
 For a workflow-level Markdown playbook, declare a `type: playbook` node with a
 relative `.md` `path`, optional integer `priority` from 0 to 100, and link it
-from the workflow using the ordinary `HAS_PLAYBOOK` graph predicate. The
+from the workflow using the `READ_PLAYBOOK` graph predicate. The legacy
+`HAS_PLAYBOOK` name remains accepted for existing graphs. The
 separate `recommend(query)` action searches linked playbook labels, descriptions
 and Markdown text alongside workflow text, returns matched terms and a reason, and
 uses priority only to break equal relevance scores. It never starts a run.
@@ -1083,7 +1088,7 @@ Markdown declared by global/workflow playbook or local-skill nodes, does not fet
 external MCP tools. See [`mcp/cloudflare-worker/README.md`](../mcp/cloudflare-worker/README.md).
 
 Global playbooks are deliberately unlinked roots: `scope: global` makes them
-available before a workflow is selected, so do not add `HAS_PLAYBOOK` just to
+available before a workflow is selected, so do not add `READ_PLAYBOOK` just to
 silence an `orphan-node` warning. In 2.2.2, `audit` may report such a node as a
 warning; it is not an error and does not prevent loading.
 
@@ -1194,9 +1199,13 @@ Curated YAML/JSON files are loaded into memory. `.json` opens faster but is hard
 
 ## Validation & inference
 
-- **SHACL** (`[shacl]`): real shape constraints — cardinality, value
-  ranges — against the `urn:trikedb:` namespace. `trikedb validate` is
-  CI-ready.
+- **SHACL** (`[shacl]`): standard shape constraints — cardinality, value
+  ranges — against the RDF projection of the graph. `trikedb validate` is
+  CI-ready. A node or predicate with an explicit YAML `iri` uses that exact
+  RDF identifier; `--base` applies to names without one. Keep SHACL separate
+  from strict YAML reference checks: SHACL checks graph meaning, while
+  `trikedb validate-nested` checks that authored node and predicate references
+  were declared.
 
   A string node `type` projects both as the existing `t:type "Employee"`
   property and as `rdf:type t:Employee`. Standard `sh:targetClass` and
@@ -1230,10 +1239,10 @@ trikedb jsonld graph.yaml --base https://example.org/kg/ > graph.jsonld
 trikedb validate graph.yaml shapes.ttl --base https://example.org/kg/
 ```
 
-Choose one stable base IRI for native names and use it for every export,
-SPARQL query, and SHACL validation. The default remains `urn:trikedb:` for
-compatibility; imported absolute IRIs retain their own identity through
-`rdf_terms`. A native node's string `type` maps to both `t:type` and
+Choose one stable base IRI for native names without explicit `iri` values and
+use it for every export, SPARQL query, and SHACL validation. The default
+remains `urn:trikedb:` for compatibility; declared absolute IRIs and imported
+RDF terms retain their own identity. A native node's string `type` maps to both `t:type` and
 `rdf:type`; node properties map to RDF literals and attributed edges to RDF
 reification. `--shapes` validates the combined candidate before writing and
 requires the optional `[shacl]` extra. Local JSON-LD imports reject external

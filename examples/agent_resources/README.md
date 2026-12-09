@@ -10,7 +10,8 @@ connection.
   workflow is chosen.
 - `order-reviewer-profile`, `order-review-checklist`, and
   `daily-report-template` are workflow Playbooks. The workflow links them with
-  `HAS_PLAYBOOK`; higher priorities are presented first.
+  `READ_PLAYBOOK`; the legacy `HAS_PLAYBOOK` alias remains supported. Higher
+  priorities are presented first.
 - `order-quality-skill` is a step-scoped Skill. Its `SKILL.md` must be read
   before the inspection step can be completed.
 - The final step links an `mcp_server` node with `USES`. The node's UUID is its
