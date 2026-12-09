@@ -31,7 +31,15 @@ code it describes:
 
 ```yaml
 ontology:
-  predicates: {}
+  predicates:
+    PROVIDES: {description: Vendor provides an ingestion job}
+    INGESTS_TO: {description: Job writes rows to a warehouse table}
+    MIGRATED_TO: {description: Legacy source was replaced by the current table}
+  nodes:
+    salesflow-crm: {type: service, label: Salesflow CRM}
+    crm-sync-job: {type: job, label: CRM sync job, schedule: hourly}
+    RAW_CRM_CONTACTS: {type: table, label: Raw CRM contacts}
+    LEGACY_DUMP: {type: table, label: Legacy contacts dump, deprecated: true}
   triples:
     - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}
     - {s: crm-sync-job, p: INGESTS_TO, o: RAW_CRM_CONTACTS, schedule: hourly}
@@ -81,7 +89,8 @@ The full list is in [the reference](https://github.com/RyutoYoda/trikedb/blob/ma
 
 ## Start with three facts
 
-No schema, no modelling session. Write facts, look at them:
+Start with a small graph and add facts as you learn the vocabulary. For reviewed
+graphs, declare predicates and nodes in YAML so the graph can validate them:
 
 ```python
 from trikedb import TrikeDB
@@ -157,8 +166,8 @@ ontology:
       steps:
         - {id: extract-records, next: validate-records}
         - {id: validate-records, next: [publish-records, request-review]}
-        - {id: publish-records, next: end}
         - {id: request-review, next: publish-records}
+        - {id: publish-records, next: end}
 ```
 
 `type` tells TrikeDB how to group each node. `label`, `summary`, `description`, and `tags` are display metadata. `iri` is optional; use it when a node needs a stable external RDF identifier. The short YAML key remains the graph's readable reference.
@@ -233,7 +242,7 @@ db.act("ORD-25101", "DELIVERED_TO", "Riverside", by="Kai")   # OntologyError: ne
 
 ## Hand it to an agent
 
-Register the graph as an MCP server and the agent gets sixteen tools —
+Register the graph as an MCP server and the agent gets seventeen tools —
 `sparql`, `match`, `search`, `find`, `get_node`, `history`, `ontology`, `stats`
 to read, `add_triple`, `act`, `set_node`, `remove_triples`, `import_source` to
 write, and `extraction_prompt`, `preview_triples`, `add_triples` to turn a

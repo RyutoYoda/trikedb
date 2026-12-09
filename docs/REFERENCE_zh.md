@@ -63,7 +63,8 @@ flowchart LR
 ## 文件格式
 
 一个 YAML 文件就是数据库。`ontology` 是图文档的根节点，谓词、节点、三元组和可选
-的工作流简写都在其中定义。只有 `triples` 是必需的：
+的工作流简写都在其中定义。引用的节点和谓词都要在同一图文档中声明；即使是空图，
+也应提供空的 `predicates`、`nodes` 和 `triples`：
 
 ```yaml
 ontology:
@@ -72,8 +73,10 @@ ontology:
     # 形状会被强制：写在错误节点类型之间的边，
     # 在进来的那一刻就被拒绝，而不是先存下来事后再报告
     INGESTS_TO: {description: "任务 -> 表", domain: job, range: table}
-  nodes:               # 可选的自由格式节点属性
+  nodes:
     salesflow-crm: {type: saas, label: SalesFlow, url: "https://...", plan: enterprise}
+    crm-sync-job: {type: job, label: CRM sync job}
+    RAW_CRM_CONTACTS: {type: table, label: Raw CRM contacts}
   triples:
     - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}        # 紧凑写法
     - s: crm-sync-job                                          # 多出来的键
@@ -115,6 +118,8 @@ ontology:
       range: region
       requires: SHIPPED_FROM     # 这件事必须先发生过
       by: courier                # 而这是有权执行它的人
+  nodes: {}
+  triples: []
 ```
 
 `requires` 指向一个述语：在不晚于当前这个动作的时刻，它必须已经对该动作
@@ -147,6 +152,8 @@ ontology:
 它们就会按共享变量连接起来 —— `?s` 和 `?o` 代表动作自身的两端：
 
 ```yaml
+ontology:
+  predicates:
     REVIEWED:
       description: "customer -> product they rated"
       domain: customer
@@ -154,6 +161,8 @@ ontology:
       requires:
         - "?order PLACED_BY ?s"
         - "?order CONTAINS ?o"
+  nodes: {}
+  triples: []
 ```
 
 记得加引号：在 YAML 的 flow 写法里，开头的 `?` 是显式键标记。一条
@@ -536,9 +545,10 @@ trikedb 只充当**资源服务器**——它校验 JWT，从不签发 JWT，所
 - **Discovery** 发布在 `/.well-known/oauth-protected-resource/mcp`
   （RFC 9728），且无需 token 即可访问 —— 匿名请求 `/mcp` 会得到 `401`
   和一个指向它的 `WWW-Authenticate` 头，连接器就是靠这个把登录流程启动起来的。
-- **客户端注册**发生在你的 IdP 那边，trikedb 完全不参与。动态客户端注册
-  （DCR）是最顺的路；MCP 客户端也接受 Client ID Metadata Document，
-  或者你手工创建的一个 client id。
+- **客户端注册**发生在你的 IdP 那边，trikedb 完全不参与。客户端和
+  IdP 必须支持相同的注册方式，例如动态客户端注册（DCR）、Client ID
+  Metadata Document，或手动预先创建 client id。具体可用方式因客户端和
+  IdP 而异，请按它们当前的连接说明操作。
 - **身份是签名，不只是门禁。** 经由 `/mcp` 写入的动作，`by` 会由 token
   填上，而写了别人名字的 `by` 会被拒绝 —— 见
   [一个动作是谁做的](#一个动作是谁做的)。
@@ -591,7 +601,7 @@ ontology:
 | 在 issuer 上发布元数据 | `curl -s https://idp.example.com/.well-known/openid-configuration \| jq '{issuer, jwks_uri, registration_endpoint}'` |
 | 用非对称密钥（RS256/ES256/PS256）把 access token 签成 JWT | token 有三段、用点分隔；拿到一个不透明字符串，说明 IdP 不知道这个 token 是给哪个 API 的 |
 | 把 `<public-url>/mcp` 放进 `aud` | 解一个真 token 看看：`python -c "import jwt,sys;print(jwt.decode(sys.argv[1],options={'verify_signature':False}))" "$TOKEN"` |
-| 让 MCP 客户端能拿到 client id（DCR、CIMD，或你手工创建的） | 上面元数据里的 `registration_endpoint`，或者你那家提供方的应用列表 |
+| 让 MCP 客户端能拿到 client id（按客户端支持情况使用 DCR、CIMD 或手动注册） | 上面元数据里的 `registration_endpoint`，或者你那家提供方的应用列表 |
 
 各家提供方的差别主要在这些东西放在控制台的哪里。如果 token 回来的是不透明
 字符串而不是 JWT，去找 "default audience"（或等价的）设置 —— 通常就是它。

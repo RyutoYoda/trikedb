@@ -31,7 +31,15 @@ trikedb はそれを書き留めておく場所。YAML 1ファイルを、それ
 
 ```yaml
 ontology:
-  predicates: {}
+  predicates:
+    PROVIDES: {description: ベンダーがデータ取込ジョブを提供する}
+    INGESTS_TO: {description: ジョブがデータをテーブルに取り込む}
+    MIGRATED_TO: {description: 旧データが移行先のテーブルに置き換わった}
+  nodes:
+    salesflow-crm: {type: service, label: Salesflow CRM}
+    crm-sync-job: {type: job, label: CRM sync job, schedule: hourly}
+    RAW_CRM_CONTACTS: {type: table, label: Raw CRM contacts}
+    LEGACY_DUMP: {type: table, label: Legacy contacts dump, deprecated: true}
   triples:
     - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}
     - {s: crm-sync-job, p: INGESTS_TO, o: RAW_CRM_CONTACTS, schedule: hourly}
@@ -148,8 +156,8 @@ ontology:
       steps:
         - {id: extract-records, next: validate-records}
         - {id: validate-records, next: [publish-records, request-review]}
-        - {id: publish-records, next: end}
         - {id: request-review, next: publish-records}
+        - {id: publish-records, next: end}
 ```
 
 `type` はノードの種別、`label`・`summary`・`description`・`tags` は表示用の情報です。外部RDFで安定した識別子が必要なノードには `iri` を付けます。YAML内では短いIDで参照できます。

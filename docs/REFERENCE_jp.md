@@ -63,7 +63,8 @@ flowchart LR
 ## ファイル形式
 
 YAMLファイル1枚がデータベース。`ontology` がグラフ文書の親で、述語・ノード・
-トリプル・任意のワークフロー簡略記法をその中に定義します。必須なのは `triples` のみです:
+トリプル・任意のワークフロー簡略記法をその中に定義します。参照するノードと述語は同じ
+グラフ文書内に宣言します。空のグラフでも `predicates`・`nodes`・`triples` を空で用意します:
 
 ```yaml
 ontology:
@@ -72,8 +73,10 @@ ontology:
     # 形(shape)は「強制」される: 型の合わないノード同士に書かれたエッジは、
     # 保存して後で報告するのではなく、書き込み時点で弾かれる
     INGESTS_TO: {description: "ジョブ -> テーブル", domain: job, range: table}
-  nodes:               # 任意 — ノードの自由なプロパティ
+  nodes:
     salesflow-crm: {type: saas, label: SalesFlow, url: "https://...", plan: enterprise}
+    crm-sync-job: {type: job, label: CRM sync job}
+    RAW_CRM_CONTACTS: {type: table, label: Raw CRM contacts}
   triples:
     - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}  # コンパクト形式
     - s: crm-sync-job                                    # 追加のキーは
@@ -117,6 +120,8 @@ ontology:
       range: region
       requires: SHIPPED_FROM     # これが先に起きていなければならない
       by: courier                # そしてこれが実行してよい人
+  nodes: {}
+  triples: []
 ```
 
 `requires` は、書こうとしているアクションより後でない時刻に、そのアクション
@@ -154,6 +159,8 @@ ontology:
 `?s` と `?o` はアクション自身の両端を指す:
 
 ```yaml
+ontology:
+  predicates:
     REVIEWED:
       description: "customer -> product they rated"
       domain: customer
@@ -161,6 +168,8 @@ ontology:
       requires:
         - "?order PLACED_BY ?s"
         - "?order CONTAINS ?o"
+  nodes: {}
+  triples: []
 ```
 
 必ず引用符で囲むこと: YAMLのflowスタイルでは先頭の `?` は明示キーの
@@ -619,7 +628,7 @@ OAuth 2.1 / OIDC のプロバイダなら何でも動く。trikedbにベンダ�
 | issuerでメタデータを公開している | `curl -s https://idp.example.com/.well-known/openid-configuration \| jq '{issuer, jwks_uri, registration_endpoint}'` |
 | アクセストークンを非対称鍵(RS256/ES256/PS256)のJWTで署名する | トークンがドット区切りの3パートになっていること。不透明な文字列ならIdPがどのAPI向けか判断できていない |
 | `aud` に `<public-url>/mcp` を入れる | 実物をデコードする: `python -c "import jwt,sys;print(jwt.decode(sys.argv[1],options={'verify_signature':False}))" "$TOKEN"` |
-| MCPクライアントがclient IDを取得できる(DCR / CIMD / 手動発行) | 上のメタデータの `registration_endpoint`、またはプロバイダのアプリ一覧 |
+| MCPクライアントがclient IDを取得できる（そのクライアントが対応するDCR / CIMD / 手動登録） | 上のメタデータの `registration_endpoint`、またはプロバイダのアプリ一覧 |
 
 プロバイダごとの違いは、これらが管理画面のどこにあるかだけ。**トークンが
 JWTでなく不透明な文字列で返る**なら「デフォルトaudience」に相当する設定を
