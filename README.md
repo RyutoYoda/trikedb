@@ -153,6 +153,9 @@ multiple incoming links express a rejoin. This makes the direction explicit:
 the example says extraction comes before validation, then either review or
 publication, with review rejoining at publication. Labels, YAML list position,
 and tags do not infer or change the sequence.
+Write `next: end` on a terminal step to make the end explicit. It creates no
+`NEXT_STEP` edge. Omitting `next` means the same thing, but examples use `end`
+so readers can see where the workflow finishes.
 
 On load, TrikeDB creates a `workflow` node, a `process_step` node for each
 step, one `HAS_STEP` relation per step (with its order), and a directed

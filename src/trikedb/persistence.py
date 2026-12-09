@@ -425,7 +425,10 @@ def _compile_workflows(path, workflows: dict, existing_nodes: dict):
         for index, (sid, item) in enumerate(normalized_steps, start=1):
             order = item.get("order", index)
             triples.append({"s": wid, "p": "HAS_STEP", "o": sid, "order": order})
-            next_ids = item.get("next", [])
+            next_value = item.get("next", [])
+            # ``end`` is an author-friendly marker for a terminal step. It
+            # compiles to no NEXT_STEP edge, just like an omitted ``next``.
+            next_ids = [] if next_value == "end" else next_value
             if isinstance(next_ids, (str, int)):
                 next_ids = [next_ids]
             if not isinstance(next_ids, list):

@@ -54,8 +54,7 @@ def _authored_workflow(state: dict) -> dict | None:
         successors = [t["o"] for t in state["successors"] if t["s"] == sid]
         if any(set(t) - {"s", "p", "o"} for t in state["successors"] if t["s"] == sid):
             raise ValueError(f"workflow successor from {sid!r} has attributes that workflows: cannot store")
-        if successors:
-            item["next"] = successors
+        item["next"] = successors if successors else "end"
         steps.append(item)
     result["steps"] = steps
     return result

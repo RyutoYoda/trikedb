@@ -1464,6 +1464,7 @@ def test_dedicated_workflow_yaml_compiles_to_rdf_and_roundtrips(tmp_path):
       - id: transform-records
         label: 分析用に変換
         order: 5
+        next: end
         properties:
           owner: data-platform
 """, encoding="utf-8")
@@ -1491,6 +1492,7 @@ def test_dedicated_workflow_yaml_compiles_to_rdf_and_roundtrips(tmp_path):
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     graph = doc["ontology"]
     assert graph["workflows"]["customer-refresh"]["steps"][0]["id"] == "extract-records"
+    assert graph["workflows"]["customer-refresh"]["steps"][-1]["next"] == "end"
     assert not any(t["p"] in {"HAS_STEP", "NEXT_STEP"} for t in graph.get("triples", []))
     assert TrikeDB(path).sparql(
         "ASK { t:validate-records t:NEXT_STEP t:transform-records }"
