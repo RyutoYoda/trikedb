@@ -5,11 +5,7 @@
 # 実行時の操作履歴は専用セクションではなく、通常のトリプルに at/by/state/prov を付けます。
 # R2RMLマッピングとSHACLシェイプはそれぞれ標準のTurtleファイルで管理します。
 ontology:
-  # W3C語彙の長いIRIをprefix:localNameに短縮します。
-  prefixes:
-    pplan: "http://purl.org/net/p-plan#"
-    prov: "http://www.w3.org/ns/prov#"
-
+  # 述語名は読みやすい名前にそろえ、標準語彙を使うものだけ iri に正式なIRIを書きます。
   predicates:
     HAS_STEP:
       description: ワークフローと工程を結ぶ関係
@@ -23,15 +19,20 @@ ontology:
       range: playbook
     AFFECTED_BY:
       description: 対象に影響した変更イベント
-    "pplan:correspondsToStep":
+    CORRESPONDS_TO_STEP:
+      iri: "http://purl.org/net/p-plan#correspondsToStep"
       description: 実行アクティビティと計画上の工程の対応
-    "prov:used":
+    USED:
+      iri: "http://www.w3.org/ns/prov#used"
       description: 実行アクティビティが利用した入力
-    "prov:wasAssociatedWith":
+    WAS_ASSOCIATED_WITH:
+      iri: "http://www.w3.org/ns/prov#wasAssociatedWith"
       description: 実行アクティビティを担当したエージェント
-    "prov:wasGeneratedBy":
+    WAS_GENERATED_BY:
+      iri: "http://www.w3.org/ns/prov#wasGeneratedBy"
       description: 出力を生成した実行アクティビティ
-    "prov:value":
+    VALUE:
+      iri: "http://www.w3.org/ns/prov#value"
       description: RDFリテラルとして保持する値
 
   nodes:
@@ -65,14 +66,14 @@ ontology:
       label: 月次請求レポート
       description: 照合済みのレポート。
     invoice-2042:
-      type: "prov:Entity"
+      type: "http://www.w3.org/ns/prov#Entity"
       label: 請求書 INV-2042
       iri: "https://data.example.invalid/invoices/INV-2042"
     run-2042:
-      type: "prov:Activity"
+      type: "http://www.w3.org/ns/prov#Activity"
       iri: "https://data.example.invalid/runs/run-2042"
     finance-reviewer:
-      type: "prov:Agent"
+      type: "http://www.w3.org/ns/prov#Agent"
       iri: "https://data.example.invalid/agents/finance-reviewer"
     reconciliation-event-2042:
       type: event
@@ -94,6 +95,7 @@ ontology:
       o: billing-guide
 
     # 操作・変更履歴はトリプル属性として記録します。
+    # この prov は出典メモ欄で、PROV-O の述語とは別です。
     - s: invoice-report
       p: AFFECTED_BY
       o: reconciliation-event-2042
@@ -102,23 +104,23 @@ ontology:
       state: approved
       prov: finance-close-runbook.md#reconciliation
 
-    # prefixを使うと、W3C P-Plan / PROV-O の述語も短く記述できます。
+    # p は上の述語名です。標準語彙との対応は述語定義の iri に記録します。
     - s: run-2042
-      p: "pplan:correspondsToStep"
+      p: CORRESPONDS_TO_STEP
       o: reconcile-invoices
     - s: run-2042
-      p: "prov:used"
+      p: USED
       o: invoice-2042
     - s: run-2042
-      p: "prov:wasAssociatedWith"
+      p: WAS_ASSOCIATED_WITH
       o: finance-reviewer
     - s: invoice-report
-      p: "prov:wasGeneratedBy"
+      p: WAS_GENERATED_BY
       o: run-2042
 
     # rdf_terms を使うと、言語タグやdatatypeを含むRDFリテラルを保持できます。
     - s: invoice-report
-      p: "prov:value"
+      p: VALUE
       o: 承認済み
       rdf_terms:
         o:
