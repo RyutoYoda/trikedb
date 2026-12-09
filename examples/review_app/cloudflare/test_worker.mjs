@@ -33,7 +33,9 @@ test("the Worker previews a validated YAML change and rejects stale edits", asyn
   };
   const preview = await request("/api/preview", { method: "POST", body: JSON.stringify(proposal) });
   assert.equal(preview.status, 200);
-  assert.match((await preview.json()).diff, /example-note/);
+  const diff = (await preview.json()).diff;
+  assert.match(diff, /^\+    example-note:$/m);
+  assert.doesNotMatch(diff, /^\+nodes:$/m);
   const stale = await request("/api/preview", { method: "POST", body: JSON.stringify({ ...proposal, base_sha: "0".repeat(64) }) });
   assert.equal(stale.status, 409);
   const invalid = await request("/api/preview", { method: "POST", body: JSON.stringify({ ...proposal, operations: [{ kind: "edge", action: "add", s: "missing-node", p: "USES", o: "order-form" }] }) });

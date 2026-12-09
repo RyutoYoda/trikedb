@@ -141,7 +141,7 @@ const messages = {
     addPlaybook: "+ New Playbook or Skill",
     editPlaybook: "Edit this Playbook",
     playbookScope: "Applies to",
-    playbookWorkflowScope: "Workflows connected with HAS_PLAYBOOK",
+    playbookWorkflowScope: "Workflows connected with READ_PLAYBOOK",
     playbookGlobalScope: "All tasks (global)",
     playbookPriority: "Priority (0–100)",
     invalidPlaybook: "Enter a relative .md path, a whole-number priority from 0 to 100, and a valid filename.",
@@ -332,7 +332,7 @@ const messages = {
     addPlaybook: "＋Playbook・Skillを作成",
     editPlaybook: "このPlaybookを編集",
     playbookScope: "適用範囲",
-    playbookWorkflowScope: "HAS_PLAYBOOKで接続したワークフロー",
+    playbookWorkflowScope: "READ_PLAYBOOKで接続したワークフロー",
     playbookGlobalScope: "すべてのタスク（共通）",
     playbookPriority: "優先度（0〜100）",
     skillPriorityHelp: "同じ工程に複数のSkillがある場合、高い順にエージェントへ提示します。優先度は読み取り必須条件を変えません。",
@@ -685,9 +685,13 @@ function view() {
         steps: result.workflows[change.id]?.steps || [],
       };
       if (Array.isArray(change.playbooks)) {
-        result.triples = result.triples.filter(edge => !(edge.s === change.id && edge.p === "HAS_PLAYBOOK"));
+        const predicates = ["READ_PLAYBOOK", "HAS_PLAYBOOK"];
+        result.triples = result.triples.filter(edge => !(edge.s === change.id && predicates.includes(edge.p)));
+        const predicate = Object.hasOwn(result.ontology?.predicates || {}, "READ_PLAYBOOK")
+          ? "READ_PLAYBOOK"
+          : "HAS_PLAYBOOK";
         for (const playbookId of change.playbooks)
-          result.triples.push({ s: change.id, p: "HAS_PLAYBOOK", o: playbookId });
+          result.triples.push({ s: change.id, p: predicate, o: playbookId });
       }
     } else if (change.kind === "step") {
       const steps = result.workflows[change.workflow]?.steps;
@@ -1244,6 +1248,22 @@ function render() {
     canvas.append(addEdge);
   }
 }
+function createStepId(label) {
+  const used = new Set([
+    ...Object.keys(graph.nodes || {}),
+    ...(graph.workflows[selected]?.steps || []).map((step) => step.id),
+  ]);
+  const base = String(label || "")
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || `step-${crypto.randomUUID().slice(0, 8)}`;
+  let candidate = base;
+  let suffix = 2;
+  while (used.has(candidate)) candidate = `${base}-${suffix++}`;
+  return candidate;
+}
 function openEdit(kind, action, id = "", target = "", preferredType = null) {
   const fields = $("fields");
   fields.replaceChildren();
@@ -1271,17 +1291,20 @@ function openEdit(kind, action, id = "", target = "", preferredType = null) {
     idField.name = "id";
     idField.value = id || `urn:uuid:${crypto.randomUUID()}`;
     fields.append(idField);
-  } else if (kind !== "edge") {
+  } else if (kind !== "edge" && kind !== "step") {
     idField = appendField(fields, t("id"), "id", id);
   }
   if (kind === "workflow") {
     appendField(fields, t("name"), "label", value?.label);
     appendField(fields, t("summary"), "summary", value?.summary, null, true);
     const playbooks = Object.entries(graph.nodes || {}).filter(([, node]) => node.type === "playbook" && node.scope !== "global");
-    if (graph.ontology?.predicates?.HAS_PLAYBOOK) {
+    const playbookPredicate = graph.ontology?.predicates?.READ_PLAYBOOK
+      ? "READ_PLAYBOOK"
+      : graph.ontology?.predicates?.HAS_PLAYBOOK ? "HAS_PLAYBOOK" : null;
+    if (playbookPredicate) {
       const section = item("details", "playbook-settings");
       section.append(item("summary", "", t("workflowPlaybooks")), item("p", "muted", t("workflowPlaybooksHelp")));
-      const selectedPlaybooks = new Set((graph.triples || []).filter(edge => edge.s === id && edge.p === "HAS_PLAYBOOK").map(edge => edge.o));
+      const selectedPlaybooks = new Set((graph.triples || []).filter(edge => edge.s === id && ["READ_PLAYBOOK", "HAS_PLAYBOOK"].includes(edge.p)).map(edge => edge.o));
       if (!playbooks.length) section.append(item("p", "muted", t("workflowPlaybooksEmpty")));
       for (const [playbookId, node] of playbooks) {
         const label = item("label", "playbook-choice");
@@ -1553,7 +1576,7 @@ $("edit-form").addEventListener("submit", (event) => {
   const values = Object.fromEntries(new FormData(form));
   const kind = form.dataset.kind;
   const change = { kind, action: form.dataset.action, ...values };
-  if (kind === "workflow" && graph.ontology?.predicates?.HAS_PLAYBOOK) {
+  if (kind === "workflow" && (graph.ontology?.predicates?.READ_PLAYBOOK || graph.ontology?.predicates?.HAS_PLAYBOOK)) {
     change.playbooks = [...form.querySelectorAll('input[name="playbooks"]:checked')].map(input => input.value);
   }
   if (kind === "node" && ["playbook", "skill"].includes(values.type)) {
@@ -1583,6 +1606,9 @@ $("edit-form").addEventListener("submit", (event) => {
   if (kind === "edge" && values.note?.trim()) change.note = values.note.trim();
   if (kind === "step") {
     change.workflow = selected;
+    change.id = form.dataset.action === "create"
+      ? createStepId(values.label)
+      : form.dataset.id;
   }
   const linkedNewNodeToStep = kind === "node" && form.dataset.action === "create" && Boolean(pendingNodeRelation);
   if (linkedNewNodeToStep) {
