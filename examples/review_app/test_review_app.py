@@ -116,6 +116,13 @@ class ReviewAppTests(unittest.TestCase):
             step["id"] for step in saved["ontology"]["workflows"]["daily-order-report"]["steps"]
         })
         self.assertEqual(
+            set(saved["ontology"]["workflows"]["daily-order-report"]["steps"][-1]),
+            {"id", "next"},
+        )
+        self.assertEqual(
+            saved["ontology"]["nodes"]["archive-orders"]["type"], "process_step"
+        )
+        self.assertEqual(
             (Path(__file__).parent / "demo.yaml").read_text(encoding="utf-8"),
             self.original,
         )
@@ -152,6 +159,15 @@ class ReviewAppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIn("archive_report", response.json()["diff"])
         self.assertIn("report-table", response.json()["diff"])
+        updated = module.apply_operations(
+            self.original,
+            module.Proposal(**{**self.proposal, "operations": [operation]}),
+        )
+        saved = module.yaml.load(updated)
+        self.assertEqual(
+            saved["ontology"]["nodes"]["archive-orders"]["agent"]["executor"]["tool"],
+            "archive_report",
+        )
         operation["agent"]["affects"][0]["concept"] = "missing-concept"
         response = self.client.post(
             "/api/preview", json={**self.proposal, "operations": [operation]}

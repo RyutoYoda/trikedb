@@ -695,6 +695,7 @@ function view() {
       const index = steps.findIndex((step) => step.id === change.id);
       if (change.action === "remove") {
         if (index >= 0) steps.splice(index, 1);
+        delete result.nodes[change.id];
         for (const step of steps)
           step.next = (step.next || []).filter((id) => id !== change.id);
         result.triples = result.triples.filter(
@@ -702,14 +703,18 @@ function view() {
         );
       } else {
         const next = {
-          ...(steps[index] || {}),
           id: change.id,
-          label: change.label,
-          description: change.description,
           ...(Array.isArray(change.next) ? { next: change.next } : {}),
-          ...(change.agent ? { agent: change.agent } : {}),
         };
-        if (change.agent && !Object.keys(change.agent).length) delete next.agent;
+        const node = {
+          ...(result.nodes[change.id] || {}),
+          type: "process_step",
+          label: change.label,
+          description: change.description || "",
+        };
+        if (change.agent && Object.keys(change.agent).length) node.agent = change.agent;
+        else if (change.agent) delete node.agent;
+        result.nodes[change.id] = node;
         if (index < 0) {
           if (!Array.isArray(next.next)) next.next = [];
           steps.push(next);
@@ -717,6 +722,12 @@ function view() {
       }
     }
   }
+  for (const workflow of Object.values(result.workflows))
+    for (const step of workflow.steps || []) {
+      const node = result.nodes[step.id] || {};
+      for (const key of ["label", "description", "agent"])
+        if (node[key] !== undefined) step[key] = node[key];
+    }
   return result;
 }
 function saveDraft() {
