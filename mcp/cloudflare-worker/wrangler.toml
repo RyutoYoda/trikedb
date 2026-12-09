@@ -1,7 +1,7 @@
 name = "trikedb-mcp"
 main = "src/entry.py"
 compatibility_flags = ["python_workers"]
-compatibility_date = "2026-09-01"
+compatibility_date = "2026-12-09"
 
 # Uncomment both of these when you put Cloudflare Access in front of this
 # Worker (see AUTH.md). *.workers.dev cannot sit behind Access, so leaving

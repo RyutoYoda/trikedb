@@ -16,10 +16,10 @@ pure Python all the way down.
 
 **The MCP Python SDK is out too.** It reaches for uvicorn and starlette,
 which open sockets, and Workers has no sockets to open; the import fails
-before any of your code runs. That sounds fatal and is not. Streamable
-HTTP is a single POST carrying JSON-RPC, so `handle()` below answers
-`initialize`, `tools/list` and `tools/call` directly. It is about a
-hundred lines.
+before any of your code runs. This sample implements the Streamable HTTP
+contract directly, including the stateless 2026 protocol and earlier
+handshake revisions. It serves JSON responses to POST requests and does not
+open an SSE stream for GET.
 
 **Work done at import time is free.** Cloudflare executes the entry
 module when you deploy and snapshots the WASM linear memory, so unpacking
@@ -30,6 +30,7 @@ To serve your own graph, replace the YAML files, re-run
 tools/embed_graph.py, and set GRAPH_FILE below to the entry file's name.
 """
 
+import base64
 import json
 import os
 import traceback
@@ -37,12 +38,16 @@ import traceback
 from workers import Response, WorkerEntrypoint
 
 import graphdata
-from trikedb import TrikeDB
+from trikedb import TrikeDB, __version__ as TRIKEDB_VERSION
 from graph_assets import materialize_graph
 from workflow_rpc import handle_async, workflow_owner
 from workflow_runtime import D1RunLedger
 
-PROTOCOL_VERSION = "2025-06-18"
+MODERN_PROTOCOL_VERSIONS = ("2026-07-28",)
+LEGACY_PROTOCOL_VERSIONS = ("2025-03-26", "2025-06-18", "2025-11-25")
+PROTOCOL_VERSIONS = MODERN_PROTOCOL_VERSIONS + LEGACY_PROTOCOL_VERSIONS
+PROTOCOL_VERSION = LEGACY_PROTOCOL_VERSIONS[-1]
+MODERN_PROTOCOL_VERSION = MODERN_PROTOCOL_VERSIONS[0]
 SERVER_NAME = "trikedb"
 # Pyodide's in-memory filesystem. Overridable only so the tests can
 # exercise this module without writing to the real root.
@@ -333,19 +338,70 @@ def _error(rpc_id, code, message):
     return {"jsonrpc": "2.0", "id": rpc_id, "error": {"code": code, "message": message}}
 
 
-def handle(message):
+def _unsupported_protocol_error(rpc_id, requested):
+    return {
+        "jsonrpc": "2.0", "id": rpc_id,
+        "error": {
+            "code": -32022,
+            "message": "Unsupported protocol version",
+            "data": {"supported": list(PROTOCOL_VERSIONS), "requested": requested},
+        },
+    }
+
+
+def _modern_result(response, method):
+    """Add the mandatory 2026 result envelope to a successful RPC response."""
+    if not response or "result" not in response:
+        return response
+    result = response["result"]
+    result.setdefault("resultType", "complete")
+    result.setdefault("_meta", {
+        "io.modelcontextprotocol/serverInfo": {
+            "name": SERVER_NAME,
+            "version": TRIKEDB_VERSION,
+        }
+    })
+    if method == "tools/list":
+        result.setdefault("ttlMs", 60_000)
+        result.setdefault("cacheScope", "private")
+    return response
+
+
+def _negotiated_protocol_version(params):
+    requested = params.get("protocolVersion")
+    return requested if requested in PROTOCOL_VERSIONS else PROTOCOL_VERSION
+
+
+def handle(message, protocol_version=PROTOCOL_VERSION):
     """Answer one JSON-RPC message. None means a notification: no body."""
     method = message.get("method")
     rpc_id = message.get("id")
     params = message.get("params") or {}
 
-    if method == "initialize":
-        # Echo the version the client asked for. Clients in the wild span
-        # several revisions of the spec and this server uses nothing that
-        # differs between them.
-        asked = params.get("protocolVersion")
+    if protocol_version == MODERN_PROTOCOL_VERSION and method == "server/discover":
         return _result(rpc_id, {
-            "protocolVersion": asked if isinstance(asked, str) else PROTOCOL_VERSION,
+            "resultType": "complete",
+            "supportedVersions": list(PROTOCOL_VERSIONS),
+            "capabilities": {"tools": {}},
+            "instructions": (
+                "This is a read-only knowledge graph. Use match or sparql when "
+                "you know a node name; otherwise use search and confirm candidates. "
+                "For workflow guidance, call agent_workflow and read returned "
+                "playbooks and skills. This Worker never executes external tools."
+            ),
+            "ttlMs": 60_000,
+            "cacheScope": "private",
+            "_meta": {"io.modelcontextprotocol/serverInfo": {
+                "name": SERVER_NAME, "version": TRIKEDB_VERSION,
+            }},
+        })
+
+    if method == "initialize":
+        if protocol_version == MODERN_PROTOCOL_VERSION:
+            return _error(rpc_id, -32601,
+                          "initialize is not used by this protocol version; call server/discover")
+        return _result(rpc_id, {
+            "protocolVersion": _negotiated_protocol_version(params),
             "capabilities": {"tools": {}},
             "serverInfo": {"name": SERVER_NAME, "version": "0.1.0"},
             # Instructions reach the model before any tool call. Say what
@@ -369,7 +425,8 @@ def handle(message):
             ),
         })
 
-    if method in ("notifications/initialized", "notifications/cancelled"):
+    if method in ("notifications/initialized", "notifications/cancelled",
+                  "notifications/progress", "notifications/message"):
         return None
 
     if method == "ping":
@@ -391,13 +448,15 @@ def handle(message):
                 "content": [{"type": "text", "text": f"{type(exc).__name__}: {exc}"}],
                 "isError": True,
             })
-        return _result(rpc_id, {
+        result = {
             "content": [{"type": "text",
                          "text": json.dumps(payload, ensure_ascii=False, indent=2)}],
-            "structuredContent": payload if isinstance(payload, dict) else {"result": payload},
-        })
+        }
+        if protocol_version != "2025-03-26":
+            result["structuredContent"] = payload if isinstance(payload, dict) else {"result": payload}
+        return _result(rpc_id, result)
 
-    if method in ("resources/list", "prompts/list"):
+    if protocol_version in LEGACY_PROTOCOL_VERSIONS and method in ("resources/list", "prompts/list"):
         # Clients probe for these at startup. An empty list is a cleaner
         # answer than "method not found".
         return _result(rpc_id, {method.split("/")[0]: []})
@@ -408,9 +467,72 @@ def handle(message):
 JSON_HEADERS = {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Allow-Headers": (
+        "Authorization, Content-Type, MCP-Protocol-Version, Mcp-Method, Mcp-Name"
+    ),
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 }
+
+
+def _origin_allowed(request, configured_origins=""):
+    """Reject browser origins unless same-origin or explicitly allowlisted."""
+    from urllib.parse import urlsplit
+
+    origin = request.headers.get("Origin")
+    if not origin:
+        return True
+    parsed = urlsplit(origin)
+    if (parsed.scheme not in {"http", "https"} or not parsed.netloc
+            or parsed.path not in {"", "/"} or parsed.query or parsed.fragment
+            or parsed.username or parsed.password):
+        return False
+    normalized = f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+    request_url = urlsplit(str(request.url))
+    same_origin = f"{request_url.scheme.lower()}://{request_url.netloc.lower()}"
+    allowed = {same_origin}
+    allowed.update(item.strip().rstrip("/").lower()
+                   for item in str(configured_origins or "").split(",")
+                   if item.strip())
+    return normalized in allowed
+
+
+def _decode_mcp_header(value):
+    """Decode the MCP base64 sentinel used when a name is not header-safe."""
+    if value.startswith("=?base64?") and value.endswith("?="):
+        encoded = value[len("=?base64?"):-2]
+        try:
+            return base64.b64decode(encoded, validate=True).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return None
+    return value
+
+
+def _modern_request_error(message, headers, protocol_header):
+    """Validate 2026 request metadata mirrored into HTTP headers."""
+    rpc_id = message.get("id")
+    params = message.get("params") or {}
+    if not isinstance(params, dict) or not isinstance(params.get("_meta"), dict):
+        return _error(rpc_id, -32600, "Modern MCP requests require params._meta")
+    metadata = params["_meta"]
+    body_version = metadata.get("io.modelcontextprotocol/protocolVersion")
+    if protocol_header != body_version:
+        return _error(rpc_id, -32020,
+                      "Header mismatch: MCP-Protocol-Version does not match request metadata")
+    if not isinstance(metadata.get("io.modelcontextprotocol/clientCapabilities"), dict):
+        return _error(rpc_id, -32602,
+                      "Request metadata must include clientCapabilities")
+    method = message.get("method")
+    if headers.get("Mcp-Method") != method:
+        return _error(rpc_id, -32020,
+                      "Header mismatch: Mcp-Method does not match request method")
+    if method in ("tools/call", "resources/read", "prompts/get"):
+        field = "uri" if method == "resources/read" else "name"
+        expected = params.get(field)
+        received = _decode_mcp_header(headers.get("Mcp-Name") or "")
+        if expected is None or received != expected:
+            return _error(rpc_id, -32020,
+                          f"Header mismatch: Mcp-Name does not match request {field}")
+    return None
 
 
 class Default(WorkerEntrypoint):
@@ -447,6 +569,10 @@ class Default(WorkerEntrypoint):
         return f"/{token}" in request.url
 
     async def fetch(self, request):
+        if not _origin_allowed(request, getattr(self.env, "ALLOWED_ORIGINS", "")):
+            return Response(json.dumps({"error": "forbidden origin"}),
+                            status=403, headers=JSON_HEADERS)
+
         if request.method == "OPTIONS":
             return Response("", status=204, headers=JSON_HEADERS)
 
@@ -460,7 +586,9 @@ class Default(WorkerEntrypoint):
             return Response(json.dumps({"error": "unauthorized"}),
                             status=401, headers=JSON_HEADERS)
 
-        if request.method == "GET":
+        from urllib.parse import urlsplit
+        request_path = urlsplit(str(request.url)).path.rstrip("/") or "/"
+        if request.method == "GET" and request_path == "/health":
             # A health check: enough to see the Worker is alive and the
             # graph loaded, and nothing about what is in it.
             return Response(
@@ -472,42 +600,68 @@ class Default(WorkerEntrypoint):
                 headers=JSON_HEADERS,
             )
 
+        if request.method == "GET":
+            return Response("", status=405,
+                            headers={**JSON_HEADERS, "Allow": "POST, OPTIONS"})
+        if request.method != "POST":
+            return Response("", status=405,
+                            headers={**JSON_HEADERS, "Allow": "GET, POST, OPTIONS"})
+
+        content_type = (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+        if content_type != "application/json":
+            return Response(json.dumps({"error": "content type must be application/json"}),
+                            status=415, headers=JSON_HEADERS)
+
         try:
             message = json.loads(await request.text())
         except Exception:
             return Response(json.dumps(_error(None, -32700, "parse error")),
                             status=400, headers=JSON_HEADERS)
 
+        if not isinstance(message, dict):
+            return Response(json.dumps(_error(None, -32600, "invalid request")),
+                            status=400, headers=JSON_HEADERS)
+        protocol_version = request.headers.get("MCP-Protocol-Version")
+        params = message.get("params") or {}
+        metadata = params.get("_meta") if isinstance(params, dict) else None
+        body_version = (metadata.get("io.modelcontextprotocol/protocolVersion")
+                        if isinstance(metadata, dict) else None)
+        if protocol_version and protocol_version not in PROTOCOL_VERSIONS:
+            error = _unsupported_protocol_error(message.get("id"), protocol_version)
+            return Response(json.dumps(error), status=400, headers=JSON_HEADERS)
+        if protocol_version and body_version and protocol_version != body_version:
+            error = _error(message.get("id"), -32020,
+                           "Header mismatch: MCP-Protocol-Version does not match request metadata")
+            return Response(json.dumps(error), status=400, headers=JSON_HEADERS)
+        if not protocol_version and body_version and body_version != "2025-03-26":
+            error = _error(message.get("id"), -32020,
+                           "Header mismatch: MCP-Protocol-Version is required")
+            return Response(json.dumps(error), status=400, headers=JSON_HEADERS)
+        # Preserve the compatibility path for clients from 2025-03-26,
+        # which predates the MCP-Protocol-Version request header.
+        protocol_version = protocol_version or "2025-03-26"
+        if protocol_version == MODERN_PROTOCOL_VERSION:
+            error = _modern_request_error(message, request.headers, protocol_version)
+            if error:
+                return Response(json.dumps(error), status=400, headers=JSON_HEADERS)
+
         try:
-            if isinstance(message, list):  # a batch
-                ledger = getattr(self.env, "WORKFLOW_RUNS", None)
-                owner = workflow_owner(
-                    request, getattr(self.env, "DEV_OPEN", None) == "1",
-                    getattr(self.env, "AUTH_TOKEN", None),
-                    getattr(self.env, "WORKFLOW_ID_SECRET", None),
-                )
-                out = await handle_async(
-                    message, DB, handle, D1RunLedger(ledger) if ledger else None,
-                    owner, "/tmp",
-                )
-                out = out or []
-                if not out:
-                    return Response("", status=202, headers=JSON_HEADERS)
-                body = json.dumps(out, ensure_ascii=False)
-            else:
-                ledger = getattr(self.env, "WORKFLOW_RUNS", None)
-                owner = workflow_owner(
-                    request, getattr(self.env, "DEV_OPEN", None) == "1",
-                    getattr(self.env, "AUTH_TOKEN", None),
-                    getattr(self.env, "WORKFLOW_ID_SECRET", None),
-                )
-                response = await handle_async(
-                    message, DB, handle, D1RunLedger(ledger) if ledger else None,
-                    owner, "/tmp",
-                )
-                if response is None:
-                    return Response("", status=202, headers=JSON_HEADERS)
-                body = json.dumps(response, ensure_ascii=False)
+            ledger = getattr(self.env, "WORKFLOW_RUNS", None)
+            owner = workflow_owner(
+                request, getattr(self.env, "DEV_OPEN", None) == "1",
+                getattr(self.env, "AUTH_TOKEN", None),
+                getattr(self.env, "WORKFLOW_ID_SECRET", None),
+            )
+            response = await handle_async(
+                message, DB, lambda rpc, version: handle(rpc, version),
+                D1RunLedger(ledger) if ledger else None,
+                owner, "/tmp", protocol_version,
+            )
+            if response is None:
+                return Response("", status=202, headers=JSON_HEADERS)
+            if protocol_version == MODERN_PROTOCOL_VERSION:
+                response = _modern_result(response, message.get("method"))
+            body = json.dumps(response, ensure_ascii=False)
         except Exception:
             # Truncated: a traceback is the fastest way to debug a Worker
             # you cannot attach to, but it should not become the response
@@ -516,4 +670,11 @@ class Default(WorkerEntrypoint):
                 json.dumps(_error(None, -32603, traceback.format_exc()[-800:])),
                 status=500, headers=JSON_HEADERS)
 
-        return Response(body, headers=JSON_HEADERS)
+        status = 200
+        if protocol_version == MODERN_PROTOCOL_VERSION:
+            code = response.get("error", {}).get("code")
+            if code == -32601:
+                status = 404
+            elif code in {-32020, -32021, -32022}:
+                status = 400
+        return Response(body, status=status, headers=JSON_HEADERS)

@@ -80,6 +80,22 @@ def test_worker_bundle_includes_only_graph_yaml_and_linked_nested_playbooks(tmp_
     }
 
 
+def test_worker_bundle_includes_canonical_read_playbook_links(tmp_path):
+    _graph(tmp_path)
+    graph = tmp_path / "app.yaml"
+    graph.write_text(
+        graph.read_text(encoding="utf-8").replace("HAS_PLAYBOOK", "READ_PLAYBOOK"),
+        encoding="utf-8",
+    )
+    guide = tmp_path / "playbooks" / "review" / "guide.md"
+    guide.parent.mkdir(parents=True)
+    guide.write_text("Canonical guide.", encoding="utf-8")
+
+    files = embed_graph.collect_files(tmp_path)
+
+    assert files["playbooks/review/guide.md"] == "Canonical guide."
+
+
 @pytest.mark.parametrize(
     "reference",
     ["../outside.md", "playbooks/../../outside.md", "/tmp/outside.md", "guide.txt"],
@@ -440,7 +456,7 @@ def test_json_rpc_dispatch_exposes_d1_backed_agent_workflow(tmp_path):
         }},
     }
     started_rpc = asyncio.run(handle_async(
-        start_message, graph, lambda message: None, ledger, "opaque-owner",
+        start_message, graph, lambda message, version: None, ledger, "opaque-owner",
         tmp_path / "first-request",
     ))
     assert started_rpc["id"] == 11
@@ -452,13 +468,13 @@ def test_json_rpc_dispatch_exposes_d1_backed_agent_workflow(tmp_path):
          "params": {"name": "agent_workflow", "arguments": {
              "action": "resume", "run_id": run_id,
          }}},
-        graph, lambda message: None, ledger, "opaque-owner",
+        graph, lambda message, version: None, ledger, "opaque-owner",
         tmp_path / "second-request",
     ))
     assert resume_rpc["result"]["structuredContent"]["run_id"] == run_id
 
     unavailable = asyncio.run(handle_async(
-        start_message, graph, lambda message: None, None, "opaque-owner",
+        start_message, graph, lambda message, version: None, None, "opaque-owner",
         tmp_path / "no-d1",
     ))
     assert unavailable["result"]["isError"] is True
@@ -469,6 +485,155 @@ class RequestIdentity:
     def __init__(self, headers, url="https://worker.example/mcp"):
         self.headers = headers
         self.url = url
+
+
+class MCPHttpRequest(RequestIdentity):
+    method = "POST"
+
+    def __init__(self, message, headers):
+        super().__init__(CaseInsensitiveHeaders(headers))
+        self._body = json.dumps(message)
+
+    async def text(self):
+        return self._body
+
+
+class CaseInsensitiveHeaders(dict):
+    def get(self, key, default=None):
+        key = key.lower()
+        return next((value for name, value in self.items()
+                     if name.lower() == key), default)
+
+
+def _modern_request(method, params=None, rpc_id=1):
+    params = dict(params or {})
+    params["_meta"] = {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": {"name": "test-client", "version": "1"},
+    }
+    return {"jsonrpc": "2.0", "id": rpc_id, "method": method, "params": params}
+
+
+def _modern_headers(method, name=None):
+    headers = {
+        "Content-Type": "application/json",
+        "MCP-Protocol-Version": "2026-07-28",
+        "Mcp-Method": method,
+    }
+    if name is not None:
+        headers["Mcp-Name"] = name
+    return headers
+
+
+def test_worker_serves_modern_mcp_discovery_and_cacheable_tools_list(tmp_path):
+    files = _bundle_files()
+    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    entry, _ = _load_entry_module(tmp_path, files)
+    worker = entry.Default(env=types.SimpleNamespace(DEV_OPEN="1"))
+
+    discover = _modern_request("server/discover")
+    response = asyncio.run(worker.fetch(MCPHttpRequest(
+        discover, _modern_headers("server/discover")
+    )))
+    assert response.status == 200, response.body
+    result = json.loads(response.body)["result"]
+    assert response.status == 200
+    assert result["resultType"] == "complete"
+    assert "2026-07-28" in result["supportedVersions"]
+    assert result["capabilities"] == {"tools": {}}
+    assert result["_meta"]["io.modelcontextprotocol/serverInfo"]["version"] == "2.2.4"
+
+    tool_list = _modern_request("tools/list", rpc_id=2)
+    response = asyncio.run(worker.fetch(MCPHttpRequest(
+        tool_list, _modern_headers("tools/list")
+    )))
+    result = json.loads(response.body)["result"]
+    assert response.status == 200
+    assert result["resultType"] == "complete"
+    assert result["ttlMs"] == 60_000
+    assert result["cacheScope"] == "private"
+    assert any(tool["name"] == "agent_workflow" for tool in result["tools"])
+
+
+def test_worker_validates_modern_mcp_request_headers_and_protocol_versions(tmp_path):
+    files = _bundle_files()
+    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    entry, _ = _load_entry_module(tmp_path, files)
+    worker = entry.Default(env=types.SimpleNamespace(DEV_OPEN="1"))
+    message = _modern_request("tools/list")
+
+    mismatch = _modern_headers("tools/call", "stats")
+    response = asyncio.run(worker.fetch(MCPHttpRequest(message, mismatch)))
+    assert response.status == 400
+    assert json.loads(response.body)["error"]["code"] == -32020
+
+    missing_header = _modern_headers("tools/list")
+    del missing_header["MCP-Protocol-Version"]
+    response = asyncio.run(worker.fetch(MCPHttpRequest(message, missing_header)))
+    assert response.status == 400
+    assert json.loads(response.body)["error"]["code"] == -32020
+
+    unsupported = _modern_headers("tools/list")
+    unsupported["MCP-Protocol-Version"] = "2099-01-01"
+    response = asyncio.run(worker.fetch(MCPHttpRequest(message, unsupported)))
+    error = json.loads(response.body)["error"]
+    assert response.status == 400
+    assert error["code"] == -32022
+    assert "2026-07-28" in error["data"]["supported"]
+    assert error["data"]["requested"] == "2099-01-01"
+
+
+def test_worker_modern_tool_call_result_and_method_not_found_status(tmp_path):
+    files = _bundle_files()
+    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    entry, _ = _load_entry_module(tmp_path, files)
+    worker = entry.Default(env=types.SimpleNamespace(DEV_OPEN="1"))
+
+    call = _modern_request("tools/call", {"name": "stats", "arguments": {}}, rpc_id=3)
+    response = asyncio.run(worker.fetch(MCPHttpRequest(
+        call, _modern_headers("tools/call", "stats")
+    )))
+    result = json.loads(response.body)["result"]
+    assert response.status == 200
+    assert result["resultType"] == "complete"
+    assert isinstance(result["structuredContent"], dict)
+    assert result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "trikedb"
+
+    workflow_call = _modern_request(
+        "tools/call", {"name": "agent_workflow", "arguments": {"action": "list"}},
+        rpc_id=31,
+    )
+    response = asyncio.run(worker.fetch(MCPHttpRequest(
+        workflow_call, _modern_headers("tools/call", "agent_workflow")
+    )))
+    workflow_result = json.loads(response.body)["result"]
+    assert response.status == 200
+    assert workflow_result["resultType"] == "complete"
+    assert isinstance(workflow_result["structuredContent"], dict)
+
+    unknown = _modern_request("resources/list", rpc_id=4)
+    response = asyncio.run(worker.fetch(MCPHttpRequest(
+        unknown, _modern_headers("resources/list")
+    )))
+    assert response.status == 404
+    assert json.loads(response.body)["error"]["code"] == -32601
+
+
+def test_worker_keeps_legacy_initialize_compatibility_over_http(tmp_path):
+    files = _bundle_files()
+    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    entry, _ = _load_entry_module(tmp_path, files)
+    worker = entry.Default(env=types.SimpleNamespace(DEV_OPEN="1"))
+    request = {"jsonrpc": "2.0", "id": 5, "method": "initialize",
+               "params": {"protocolVersion": "2025-11-25"}}
+    headers = {"Content-Type": "application/json",
+               "MCP-Protocol-Version": "2025-11-25"}
+    response = asyncio.run(worker.fetch(MCPHttpRequest(request, headers)))
+    result = json.loads(response.body)["result"]
+    assert response.status == 200
+    assert result["protocolVersion"] == "2025-11-25"
+    assert "resultType" not in result
 
 
 def test_worker_ledger_identity_is_hashed_and_dev_open_is_shared():
@@ -668,6 +833,40 @@ def test_worker_mcp_schema_and_instructions_expose_global_task_bootstrap(tmp_pat
         "jsonrpc": "2.0", "id": 99, "method": "initialize",
         "params": {"protocolVersion": "2025-06-18"},
     })
+    unsupported = entry.handle({
+        "jsonrpc": "2.0", "id": 100, "method": "initialize",
+        "params": {"protocolVersion": "future-version"},
+    })
+    assert initialize["result"]["protocolVersion"] == "2025-06-18"
+    assert unsupported["result"]["protocolVersion"] == "2025-11-25"
     instructions = initialize["result"]["instructions"]
     assert "prepare_task" in instructions
     assert "same task_id" in instructions
+
+
+def test_worker_origin_policy_and_tool_response_version_shape(tmp_path):
+    files = _bundle_files()
+    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    entry, _ = _load_entry_module(tmp_path, files)
+
+    assert entry._origin_allowed(RequestIdentity({"Origin": "https://worker.example"}))
+    assert not entry._origin_allowed(RequestIdentity({"Origin": "https://evil.example"}))
+    assert entry._origin_allowed(
+        RequestIdentity({"Origin": "https://client.example"}),
+        "https://client.example",
+    )
+    assert not entry._origin_allowed(
+        RequestIdentity({"Origin": "https://client.example/path"}),
+        "https://client.example",
+    )
+
+    old_result = entry.handle({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "stats", "arguments": {}},
+    }, "2025-03-26")
+    current_result = entry.handle({
+        "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+        "params": {"name": "stats", "arguments": {}},
+    }, "2025-11-25")
+    assert "structuredContent" not in old_result["result"]
+    assert "structuredContent" in current_result["result"]
