@@ -49,7 +49,7 @@ ontology:
     monthly-billing-close:
       type: workflow
       label: 月次請求レポートを作る
-      description: 請求書を照合して承認済みレポートを作成する。
+      summary: 請求書を照合して承認済みレポートを作成する。
       tags: [finance, monthly-close]
     read-invoices:
       type: process_step
