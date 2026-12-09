@@ -21,36 +21,53 @@ ontology:
       type: mcp_server
       label: Example BI MCP
       description: Open and inspect the fictional dashboard.
+    example-analytics:
+      type: workflow
+      label: Build an example analytics dashboard
+      summary: Query, transform and verify a fictional data product.
+    query-source:
+      type: process_step
+      label: Query the source
+      description: Inspect the example source before changing a model.
+      agent:
+        entry: [Read access to the example source is available]
+        outputs: [query-result]
+        gates:
+          - {id: source-test, kind: test, description: Check columns and row count}
+    build-model:
+      type: process_step
+      label: Build a model
+      agent:
+        entry: [The source query passed its checks]
+        outputs: [model]
+        gates:
+          - {id: model-tests, kind: test, description: Run model tests}
+    verify-dashboard:
+      type: process_step
+      label: Verify the dashboard
+      agent:
+        entry: [The tested model is available]
+        outputs: [dashboard]
+        gates:
+          - {id: dashboard-e2e, kind: e2e, description: Open and inspect the dashboard}
+    query-result:
+      type: document
+      label: Query result
+    model:
+      type: data_model
+      label: Built model
+    dashboard:
+      type: document
+      label: Verified dashboard
   triples:
     - {s: query-source, p: USES, o: "urn:uuid:1c8d7e7a-23b5-45c3-9f10-82a6b3e4d51a"}
     - {s: build-model, p: USES, o: "urn:uuid:2b9e8f8b-34c6-46d4-a021-93b7c4f5e62b"}
     - {s: verify-dashboard, p: USES, o: "urn:uuid:3cad9a9c-45d7-47e5-b132-a4c8d5f6a73c"}
   workflows:
     example-analytics:
-      label: Build an example analytics dashboard
-      summary: Query, transform and verify a fictional data product.
       steps:
         - id: query-source
-          label: Query the source
-          description: Inspect the example source before changing a model.
-          agent:
-            entry: [Read access to the example source is available]
-            outputs: [query-result]
-            gates:
-              - {id: source-test, kind: test, description: Check columns and row count}
           next: [build-model]
         - id: build-model
-          label: Build a model
-          agent:
-            entry: [The source query passed its checks]
-            outputs: [model]
-            gates:
-              - {id: model-tests, kind: test, description: Run model tests}
           next: [verify-dashboard]
         - id: verify-dashboard
-          label: Verify the dashboard
-          agent:
-            entry: [The tested model is available]
-            outputs: [dashboard]
-            gates:
-              - {id: dashboard-e2e, kind: e2e, description: Open and inspect the dashboard}

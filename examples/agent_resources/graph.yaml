@@ -1,11 +1,14 @@
 # Fictional agent resources example. All Markdown paths are relative to this file.
 ontology:
   predicates:
-    HAS_PLAYBOOK: workflow to Markdown guidance applied after selection
     HAS_STEP: workflow to ordered process step
     NEXT_STEP: process step to its next step
     USES: process step to a required Skill, MCP plugin, or other resource
 
+    READ_PLAYBOOK:
+      description: workflow reads this playbook before execution
+      domain: workflow
+      range: playbook
   nodes:
     shared-agent-baseline:
       type: playbook
@@ -43,34 +46,47 @@ ontology:
       label: Example report MCP
       description: The trusted reporting connection exposes tools to create, inspect, and share reports.
 
+      iri: urn:uuid:4dbe0a0d-56e8-48f6-c243-b5d9e607b84d
+    review-order-batch:
+      type: workflow
+      label: Review an order batch
+      summary: Check a fictional order batch and produce a concise review.
+    inspect-order-batch:
+      type: process_step
+      label: Inspect the order batch
+      description: Check the supplied fictional records for missing and duplicate values.
+      agent:
+        entry: [Sample order records are available]
+        outputs: [order-review]
+        gates:
+          - id: review-complete
+            kind: review
+            description: Findings identify the affected order and field
+    format-review:
+      type: process_step
+      label: Format the review
+      description: Present findings using the daily report template and a tool from the linked reporting MCP when needed.
+      agent:
+        outputs: [daily_report]
+        gates:
+          - id: report-structure
+            kind: manual
+            description: Summary and findings sections are present
+    order-review:
+      type: document
+      label: Order review
+    daily_report:
+      type: document
+      label: Daily report
   triples:
-    - {s: review-order-batch, p: HAS_PLAYBOOK, o: order-reviewer-profile}
-    - {s: review-order-batch, p: HAS_PLAYBOOK, o: order-review-checklist}
-    - {s: review-order-batch, p: HAS_PLAYBOOK, o: daily-report-template}
+    - {s: review-order-batch, p: READ_PLAYBOOK, o: order-reviewer-profile}
+    - {s: review-order-batch, p: READ_PLAYBOOK, o: order-review-checklist}
+    - {s: review-order-batch, p: READ_PLAYBOOK, o: daily-report-template}
     - {s: inspect-order-batch, p: USES, o: order-quality-skill}
     - {s: format-review, p: USES, o: "urn:uuid:4dbe0a0d-56e8-48f6-c243-b5d9e607b84d"}
   workflows:
     review-order-batch:
-      label: Review an order batch
-      summary: Check a fictional order batch and produce a concise review.
       steps:
         - id: inspect-order-batch
-          label: Inspect the order batch
-          description: Check the supplied fictional records for missing and duplicate values.
-          agent:
-            entry: [Sample order records are available]
-            outputs: [order-review]
-            gates:
-              - id: review-complete
-                kind: review
-                description: Findings identify the affected order and field
           next: [format-review]
         - id: format-review
-          label: Format the review
-          description: Present findings using the daily report template and a tool from the linked reporting MCP when needed.
-          agent:
-            outputs: [daily_report]
-            gates:
-              - id: report-structure
-                kind: manual
-                description: Summary and findings sections are present

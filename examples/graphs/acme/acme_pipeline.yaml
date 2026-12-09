@@ -47,7 +47,7 @@ ontology:
     SERVES_LAYER:
       description: "workflow step -> semantic layer"
       domain: process_step
-      range: semantic_layer
+      range: [semantic_layer, data_layer]
     READS_LAYER:
       description: "workflow step -> medallion data layer"
       domain: process_step
@@ -155,6 +155,118 @@ ontology:
       category: ELT tool
       description: scheduled customer transformation and quality checks
 
+    daily-customer-data-refresh:
+      type: workflow
+      label: 顧客データ日次更新
+      summary: Ingest CRM records, validate privacy-sensitive fields, and publish the customer table
+      tags: [domain:customer-data, cadence:daily]
+      workflow_facets:
+        - label: Data source
+          values: [CRM source]
+        - label: Owner
+          values: [Data Platform]
+    extract-customer-records:
+      type: process_step
+      label: 顧客レコード取得
+      description: Run the CRM sync and land the latest contact records.
+    land-customer-bronze-table:
+      type: process_step
+      label: Bronze層：顧客テーブル格納
+      description: Store the source records as an immutable table in the cloud DWH.
+    build-customer-model:
+      type: process_step
+      label: ELTモデル：顧客モデル
+      description: Define the version-controlled transformation model for customer data.
+    run-customer-job:
+      type: process_step
+      label: ELTジョブ：顧客変換実行
+      description: Execute the transformation job and run data-quality checks.
+    validate-customer-records:
+      type: process_step
+      label: 顧客レコード検証
+      description: Check schema, privacy constraints, and the latest CRM change event.
+    request-data-review:
+      type: process_step
+      label: データレビュー依頼
+      description: Route unresolved changes to the data-platform owner for review.
+    publish-customer-table:
+      type: process_step
+      label: 顧客テーブル公開
+      description: Make the validated table available to downstream analytics.
+    daily-ad-spend-reconciliation:
+      type: workflow
+      label: 広告費日次照合
+      summary: Collect campaign spend, reconcile the warehouse total, and flag manual backfills
+      tags: [domain:marketing-analytics, cadence:daily]
+      workflow_facets:
+        - label: Data source
+          values: [Advertising source]
+        - label: Output
+          values: [Finance reporting]
+    collect-ad-spend:
+      type: process_step
+      label: 広告費取得
+      description: Run the daily collector and land campaign-level spend.
+    reconcile-ad-spend:
+      type: process_step
+      label: 広告費合計照合
+      description: Compare the feed with the warehouse total and check unit conversion.
+    review-ad-spend:
+      type: process_step
+      label: 例外レビュー
+      description: Investigate a mismatch or manual backfill before publishing.
+    publish-ad-spend:
+      type: process_step
+      label: 広告費レポート公開
+      description: Release the reconciled daily spend to reporting consumers.
+    incident-response:
+      type: workflow
+      label: 取込障害対応
+      summary: Triage a failed ingestion job, restore service, and record the operator action
+      tags: [domain:operations, cadence:on-demand]
+      workflow_facets:
+        - label: Owner
+          values: [On-call]
+        - label: Runtime
+          values: [Lambda]
+    detect-ingestion-failure:
+      type: process_step
+      label: 取込障害検知
+      description: Identify a stalled or failed ingestion run from monitoring.
+    triage-ingestion-failure:
+      type: process_step
+      label: 障害切り分け
+      description: Check the job cursor, source API, and affected warehouse table.
+    restart-ingestion-job:
+      type: process_step
+      label: 取込ジョブ再実行
+      description: Restart the job and confirm that the next run is progressing.
+    record-incident-action:
+      type: process_step
+      label: 対応記録
+      description: Preserve the operator, timestamp, and resulting state in the graph.
+    bi-metric-serving:
+      type: workflow
+      label: BIメトリクス提供
+      summary: Gold層のデータを指標化し、利用者向けの分析ビューとして提供する
+      tags: [domain:analytics, cadence:daily]
+      workflow_facets:
+        - label: 入力
+          values: [Gold層]
+        - label: 提供先
+          values: [BIツール]
+    select-gold-data:
+      type: process_step
+      label: Gold層データ選択
+      description: Select certified customer and spend marts for analytics.
+    define-bi-metrics:
+      type: process_step
+      label: 指標定義
+      description: Define governed dimensions, measures, and business terms.
+    publish-bi-metrics:
+      type: process_step
+      label: BI指標公開
+      description: Publish the semantic model to dashboards and self-service analysis.
   triples:
   # 関係（トリプル）はここにまとめます。workflows内で定義したstepも
   # グラフ上のノードになります。以下でstep IDとジョブ・テーブルを結ぶと、
@@ -385,113 +497,42 @@ ontology:
 # 前半のtriplesで工程IDに結び付けます。
   workflows:
     daily-customer-data-refresh:
-      label: 顧客データ日次更新
-      summary: Ingest CRM records, validate privacy-sensitive fields, and publish the customer table
-      tags: [domain:customer-data, cadence:daily]
-      workflow_facets:
-        - label: Data source
-          values: [CRM source]
-        - label: Owner
-          values: [Data Platform]
       steps:
         - id: extract-customer-records
-          label: 顧客レコード取得
-          description: Run the CRM sync and land the latest contact records.
           next: [land-customer-bronze-table]
         - id: land-customer-bronze-table
-          label: Bronze層：顧客テーブル格納
-          description: Store the source records as an immutable table in the cloud DWH.
           next: [build-customer-model]
         - id: build-customer-model
-          label: ELTモデル：顧客モデル
-          description: Define the version-controlled transformation model for customer data.
           next: [run-customer-job]
         - id: run-customer-job
-          label: ELTジョブ：顧客変換実行
-          description: Execute the transformation job and run data-quality checks.
           next: [validate-customer-records]
         - id: validate-customer-records
-          label: 顧客レコード検証
-          description: Check schema, privacy constraints, and the latest CRM change event.
           next: [publish-customer-table, request-data-review]
         - id: request-data-review
-          label: データレビュー依頼
-          description: Route unresolved changes to the data-platform owner for review.
           next: [publish-customer-table]
         - id: publish-customer-table
-          label: 顧客テーブル公開
-          description: Make the validated table available to downstream analytics.
     daily-ad-spend-reconciliation:
-      label: 広告費日次照合
-      summary: Collect campaign spend, reconcile the warehouse total, and flag manual backfills
-      tags: [domain:marketing-analytics, cadence:daily]
-      workflow_facets:
-        - label: Data source
-          values: [Advertising source]
-        - label: Output
-          values: [Finance reporting]
       steps:
         - id: collect-ad-spend
-          label: 広告費取得
-          description: Run the daily collector and land campaign-level spend.
           next: [reconcile-ad-spend]
         - id: reconcile-ad-spend
-          label: 広告費合計照合
-          description: Compare the feed with the warehouse total and check unit conversion.
           next: [publish-ad-spend, review-ad-spend]
         - id: review-ad-spend
-          label: 例外レビュー
-          description: Investigate a mismatch or manual backfill before publishing.
           next: [publish-ad-spend]
         - id: publish-ad-spend
-          label: 広告費レポート公開
-          description: Release the reconciled daily spend to reporting consumers.
     incident-response:
-      label: 取込障害対応
-      summary: Triage a failed ingestion job, restore service, and record the operator action
-      tags: [domain:operations, cadence:on-demand]
-      workflow_facets:
-        - label: Owner
-          values: [On-call]
-        - label: Runtime
-          values: [Lambda]
       steps:
         - id: detect-ingestion-failure
-          label: 取込障害検知
-          description: Identify a stalled or failed ingestion run from monitoring.
           next: [triage-ingestion-failure]
         - id: triage-ingestion-failure
-          label: 障害切り分け
-          description: Check the job cursor, source API, and affected warehouse table.
           next: [restart-ingestion-job]
         - id: restart-ingestion-job
-          label: 取込ジョブ再実行
-          description: Restart the job and confirm that the next run is progressing.
           next: [record-incident-action]
         - id: record-incident-action
-          label: 対応記録
-          description: Preserve the operator, timestamp, and resulting state in the graph.
     bi-metric-serving:
-      label: BIメトリクス提供
-      summary: Gold層のデータを指標化し、利用者向けの分析ビューとして提供する
-      tags: [domain:analytics, cadence:daily]
-      workflow_facets:
-        - label: 入力
-          values: [Gold層]
-        - label: 提供先
-          values: [BIツール]
       steps:
         - id: select-gold-data
-          label: Gold層データ選択
-          description: Select certified customer and spend marts for analytics.
           next: [define-bi-metrics]
         - id: define-bi-metrics
-          label: 指標定義
-          description: Define governed dimensions, measures, and business terms.
           next: [publish-bi-metrics]
         - id: publish-bi-metrics
-          label: BI指標公開
-          description: Publish the semantic model to dashboards and self-service analysis.
-
-# ノードの属性です。typeはグラフ表示の色分けや種別フィルターに使われます。
-# それ以外の属性も詳細欄に表示され、SPARQLから検索できます。
