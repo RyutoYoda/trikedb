@@ -74,7 +74,7 @@ def _graph_sections(document: dict) -> tuple[dict, bool]:
 def _editor_graph(document: dict) -> dict:
     """Keep the browser JSON contract flat while YAML stays ontology-rooted."""
     sections, _ = _graph_sections(document)
-    return {
+    graph = {
         "ontology": {"predicates": sections.get("predicates", {})}
         if sections is not document
         else document.get("ontology", {}),
@@ -82,6 +82,15 @@ def _editor_graph(document: dict) -> dict:
         "triples": sections.get("triples", []),
         "workflows": sections.get("workflows", {}),
     }
+    # The browser editor displays step labels/descriptions beside the workflow
+    # references. In YAML, those fields live on the declared ontology nodes.
+    for workflow in graph["workflows"].values():
+        for step in workflow.get("steps", []):
+            node = graph["nodes"].get(step.get("id"), {})
+            for key in ("label", "description", "agent"):
+                if key in node:
+                    step[key] = node[key]
+    return graph
 
 
 def _nest_graph_document(document: dict) -> dict:
@@ -653,12 +662,27 @@ def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str
             if action == "create":
                 if found:
                     raise HTTPException(409, "Step already exists")
+                if step_id in nodes:
+                    raise HTTPException(409, "Step node already exists")
                 after = operation.get("after")
                 prior = next((step for step in steps if step.get("id") == after), None)
                 if steps and prior is None:
                     raise HTTPException(400, "Choose an existing step to insert after")
                 inherited_next = list(prior.get("next", [])) if prior else []
                 steps.append({"id": step_id})
+                # Workflow steps are ontology nodes too. Keep the editor's
+                # operation contract compact while ensuring nested YAML has an
+                # explicit declaration for every referenced step.
+                node = {
+                    "type": "process_step",
+                    "label": _text(operation.get("label"), "step label"),
+                    "description": str(operation.get("description") or "")[:4000],
+                }
+                if operation.get("agent"):
+                    if not isinstance(operation["agent"], dict):
+                        raise HTTPException(400, "Invalid agent action")
+                    node["agent"] = operation["agent"]
+                nodes[step_id] = node
                 found = [len(steps) - 1]
                 if prior is not None:
                     prior["next"] = [step_id]
@@ -674,17 +698,20 @@ def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str
                     for edge in triples
                     if edge.get("s") != step_id and edge.get("o") != step_id
                 ]
+                nodes.pop(step_id, None)
             else:
                 step = steps[found[0]]
-                step["label"] = _text(operation.get("label"), "step label")
-                step["description"] = str(operation.get("description") or "")[:4000]
+                if step_id not in nodes:
+                    raise HTTPException(409, "Step node is missing")
+                nodes[step_id]["label"] = _text(operation.get("label"), "step label")
+                nodes[step_id]["description"] = str(operation.get("description") or "")[:4000]
                 if "agent" in operation:
                     if not isinstance(operation["agent"], dict):
                         raise HTTPException(400, "Invalid agent action")
                     if operation["agent"]:
-                        step["agent"] = operation["agent"]
+                        nodes[step_id]["agent"] = operation["agent"]
                     else:
-                        step.pop("agent", None)
+                        nodes[step_id].pop("agent", None)
                 next_ids = operation.get("next", [])
                 if action == "create" and not next_ids:
                     next_ids = inherited_next
