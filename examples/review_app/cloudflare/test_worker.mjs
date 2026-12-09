@@ -5,6 +5,7 @@ import worker from "./worker.js";
 
 const root = "https://example.test";
 const data = JSON.parse(await readFile(new URL("./dist/demo-data.json", import.meta.url), "utf8"));
+const accounting = data.workspaces.accounting;
 const editorModule = await readFile(new URL("./dist/editor_domain.js", import.meta.url), "utf8");
 assert.match(editorModule, /COMMON_NODE_TYPES/);
 const env = {
@@ -14,19 +15,26 @@ const env = {
 };
 const request = (path, options) => worker.fetch(new Request(root + path, options), env);
 
-test("the Worker serves only fictional state without publishing", async () => {
+test("the Worker serves workspace-scoped state without publishing", async () => {
   const state = await (await request("/api/state")).json();
   assert.equal(state.demo, true);
   assert.equal(state.publishing, false);
-  assert.equal(state.file, "demo.yaml");
+  assert.equal(state.file, accounting.file);
+  assert.equal(state.workspace, "accounting");
+  assert.equal(state.workspaces.length, 7);
+  const design = await (await request("/api/state?workspace=product-design")).json();
+  assert.equal(design.file, data.workspaces["product-design"].file);
+  assert.ok(design.graph.workflows["design-discovery"]);
+  assert.equal((await request("/api/state?workspace=unknown")).status, 400);
   const publish = await request("/api/pr", { method: "POST" });
   assert.equal(publish.status, 503);
   assert.equal((await request("/api/setup/status")).status, 200);
 });
 
-test("the Worker previews a validated YAML change and rejects stale edits", async () => {
+test("the Worker previews a validated workspace YAML change and rejects stale edits", async () => {
   const proposal = {
-    base_sha: data.sha,
+    base_sha: accounting.sha,
+    workspace: "accounting",
     source: "Example guide",
     reason: "Document a fictional process",
     operations: [{ kind: "node", action: "create", id: "example-note", type: "document", label: "Example note", description: "Fictional" }],
@@ -34,6 +42,7 @@ test("the Worker previews a validated YAML change and rejects stale edits", asyn
   const preview = await request("/api/preview", { method: "POST", body: JSON.stringify(proposal) });
   assert.equal(preview.status, 200);
   const diff = (await preview.json()).diff;
+  assert.match(diff, /workspace_split\/accounting\.yaml/);
   assert.match(diff, /^\+    example-note:$/m);
   assert.doesNotMatch(diff, /^\+nodes:$/m);
   const stale = await request("/api/preview", { method: "POST", body: JSON.stringify({ ...proposal, base_sha: "0".repeat(64) }) });
@@ -45,7 +54,8 @@ test("the Worker previews a validated YAML change and rejects stale edits", asyn
 test("the Worker preserves generated node IDs and resource metadata in previews", async () => {
   const id = "urn:uuid:123e4567-e89b-12d3-a456-426614174000";
   const mcp = {
-    base_sha: data.sha,
+    base_sha: accounting.sha,
+    workspace: "accounting",
     source: "Example guide",
     reason: "Add a fictional MCP plugin",
     operations: [{ kind: "node", action: "create", id, type: "mcp_server", label: "Reports MCP", description: "Creates and checks reports." }],
@@ -55,7 +65,8 @@ test("the Worker preserves generated node IDs and resource metadata in previews"
   assert.match((await mcpPreview.json()).diff, new RegExp(id.replaceAll(":", "\\:")));
 
   const playbook = {
-    base_sha: data.sha,
+    base_sha: accounting.sha,
+    workspace: "accounting",
     source: "Example guide",
     reason: "Add a fictional workflow playbook",
     operations: [{ kind: "node", action: "create", id: "new-playbook", type: "playbook", label: "New playbook", description: "Review guidance.", path: "playbooks/new-playbook.md", priority: 70, scope: "global", content: "# New playbook\n\nCheck the source.\n" }],
@@ -70,14 +81,14 @@ test("the Worker preserves generated node IDs and resource metadata in previews"
 });
 
 test("the Worker retains an optional step action contract", async () => {
-  const step = {kind: "step", action: "create", workflow: "daily-order-report",
-    id: "archive-orders", after: "publish-report", label: "Archive orders",
+  const step = {kind: "step", action: "create", workflow: "monthly-finance-close",
+    id: "archive-close", after: "approve-close", label: "Archive close",
     description: "Keep a fictional copy", next: [], agent: {
-      affects: [{concept: "report-table", operation: "create"}],
+      affects: [{concept: "close-report", operation: "update"}],
       executor: {kind: "mcp", server: "example-service", tool: "archive_report",
         parameter_map: {id: "report_id"}},
     }};
-  const proposal = {base_sha: data.sha, source: "Example guide",
+  const proposal = {base_sha: accounting.sha, workspace: "accounting", source: "Example guide",
     reason: "Keep an audit copy", operations: [step]};
   const preview = await request("/api/preview", {method: "POST", body: JSON.stringify(proposal)});
   assert.equal(preview.status, 200);

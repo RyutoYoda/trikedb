@@ -74,13 +74,14 @@ page distinguishes supported W3C features from planned ones.
 
 ## Install
 
-Want a local visual editor with YAML diff review? See the fictional
-[Docker ontology editor example](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md). GitHub App
-draft PR publishing is optional.
+Want a deployable visual editor with workspace selection and YAML diff review?
+See the fictional [ontology editor example](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md).
+It includes a stateless Cloudflare Worker preview and a container backend with
+optional GitHub App draft PR publishing for ECS or another container platform.
 
 <p align="center">
   <a href="https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/edit_ontology.png" width="1000" alt="TrikeDB ontology editor showing a branching workflow with connected steps and a local demo graph" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/edit_ontology.png" width="1000" alt="TrikeDB ontology editor showing a branching workflow with connected steps" />
   </a>
 </p>
 

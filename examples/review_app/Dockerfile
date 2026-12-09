@@ -7,6 +7,7 @@ COPY examples/review_app/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir . -r requirements.txt && useradd --create-home --uid 10001 appuser \
     && mkdir /state && chown appuser:appuser /state
 COPY --chown=appuser:appuser examples/review_app ./examples/review_app
+COPY --chown=appuser:appuser examples/workspace_split ./examples/workspace_split
 USER appuser
 EXPOSE 8000
 CMD ["uvicorn", "examples.review_app.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
