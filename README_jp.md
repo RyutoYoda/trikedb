@@ -67,12 +67,15 @@ git で普通に差分が出て、人間が読めて、エージェントは本�
 
 ワークスペース選択とYAML差分確認ができるデプロイ可能な編集画面は、架空データを使う
 [オントロジーエディターの例](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md)を参照。
-Cloudflare Workerのプレビューと、ECSなどに配置できるコンテナ版を用意しています。GitHub AppによるドラフトPR作成はコンテナ版で設定できます。
+下の[Cloudflare Worker公開デモ](https://trikedb-ontology-editor-demo.r-libra6788.workers.dev/)で、架空のNorthstar Airデータを編集し、YAML差分を確認できます。GitHubへのPR保存には認証設定が必要なため、この公開デモでは無効です。
 
 <p align="center">
   <a href="https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md">
     <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/edit_ontology.png" width="1000" alt="分岐するワークフローと工程間の矢印を表示した TrikeDB オントロジー編集画面" />
   </a>
+</p>
+<p align="center">
+  <a href="https://trikedb-ontology-editor-demo.r-libra6788.workers.dev/">Cloudflare Workerの編集UIを開く ↗</a>
 </p>
 
 ```bash
