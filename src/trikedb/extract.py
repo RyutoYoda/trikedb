@@ -124,14 +124,14 @@ def extract(text: str, *, llm: Callable[[str], str], db=None, **kwargs) -> List[
     """Document in, candidate triples out, using the `llm` you pass.
 
     `llm` takes the prompt and returns the model's text. Any SDK wraps to
-    that in three lines; see examples/extract_providers.py. There is no
+    that in three lines; see examples/advanced/extract_providers.py. There is no
     default, on purpose — a library that can call a paid API without
     being handed one is a library that can call it by accident.
     """
     if not callable(llm):
         raise TypeError(
             "extract() needs llm=<callable taking the prompt, returning text>; "
-            "see examples/extract_providers.py"
+            "see examples/advanced/extract_providers.py"
         )
     prompt = (prompt_for(db, text, **kwargs) if db is not None
               else build_prompt(text, **kwargs))

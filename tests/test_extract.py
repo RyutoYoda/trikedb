@@ -381,14 +381,14 @@ def _doc(graph) -> str:
 
 
 def test_the_provider_examples_still_run(capsys):
-    """examples/extract_providers.py is the documentation for `llm=`.
+    """examples/advanced/extract_providers.py is the documentation for `llm=`.
 
     Its demo needs no key and no network, so there is no reason for it to
     be the one file that quietly stops working.
     """
     import importlib.util
 
-    path = Path(__file__).resolve().parent.parent / "examples" / "extract_providers.py"
+    path = Path(__file__).resolve().parent.parent / "examples" / "advanced" / "extract_providers.py"
     spec = importlib.util.spec_from_file_location("extract_providers", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

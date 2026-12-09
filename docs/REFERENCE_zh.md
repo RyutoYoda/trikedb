@@ -414,7 +414,7 @@ db.preview(db.read_file("answer.md"))      # 对手头的文件做同样的判�
 
 `llm` 是任何"接提示词、返回文本"的 callable —— 不管哪家 SDK 都能三行包住，
 其中五家写在
-[examples/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/extract_providers.py)
+[examples/advanced/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/advanced/extract_providers.py)
 里。或者把前后两半放到 shell 里跑，中间夹一个人或者一个聊天窗口：
 
 ```bash
@@ -767,7 +767,7 @@ Markdown，并在步骤完成前确认已传递。工作流通过 `READ_PLAYBOOK
 读取前不能执行或完成步骤。这只能证明内容经 MCP 传递，不能证明 agent 遵从了指示；
 强制条件应放入机器验证的 workflow gate。文件需为 UTF-8 且不超过 200 KB；拒绝目录
 外路径和越界符号链接。不从 URL 获取文件，也不运行 Markdown 中引用的脚本。参见
-[虚构的定义](../examples/agent_playbook.yaml)和[Markdown 示例](../examples/playbooks/sample-review.md)。
+[虚构的定义](../examples/advanced/agent_playbook.yaml)和[Markdown 示例](../examples/advanced/playbooks/sample-review.md)。
 
 若要在选择工作流前向所有任务提供共享指南，请不要将其连接到某个工作流，而是声明
 `type: playbook` 节点并设置 `scope: global` 和图目录内的相对 `.md` `path`。
@@ -779,7 +779,7 @@ Agent 首先调用 `prepare_task(query)`，获得 Markdown 正文和短期 `task
 `start` 仅接受使用同一 task ID 返回的候选工作流，并在执行记录中保存已传递文件的哈希。每个文件需为
 UTF-8 且不超过 200 KB，合计不超过 1 MB。这只能证明 MCP 在开始执行前传递了指南，
 不能证明模型实际阅读、理解或遵从；单凭 MCP 指令也无法强制主机对每个输入都调用 TrikeDB。
-关键要求应放入机器校验的 workflow gate。参见[虚构示例](../examples/agent_global_playbook.yaml)。
+关键要求应放入机器校验的 workflow gate。参见[虚构示例](../examples/advanced/agent_global_playbook.yaml)。
 未配置全局 playbook 时，`prepare_task` 返回空列表和 `task_id: null`，现有
 `list` / `select` / `recommend` / `start` 调用保持原样。
 
@@ -798,7 +798,7 @@ Cloudflare Worker 示例也支持此流程。请应用 D1 任务上下文和工�
 `repository` 与 `subject_artifact` 中的提交 SHA，并要求运行成功完成。私有仓库的
 令牌只放在运行环境的 `TRIKEDB_GITHUB_TOKEN`，不写入 YAML。可选的 `execute_step`
 仅通过宿主显式配置的可信 MCP 执行器调用声明的工具；标准服务器未配置时拒绝执行。
-`agent.affects` 声明预期影响，不能单凭工具返回值证明实际效果。参见[虚构的分支示例](../examples/agent_workflow_decision.yaml)。执行记录保存在
+`agent.affects` 声明预期影响，不能单凭工具返回值证明实际效果。参见[虚构的分支示例](../examples/advanced/agent_workflow_decision.yaml)。执行记录保存在
 本地 SQLite 中，不写入本体 YAML。在容器中应将
 `TRIKEDB_AGENT_WORKFLOW_STATE_DIR` 指向持久卷。OAuth 调用方只能恢复自己的
 执行。多个主机共享执行需要另行实现共享存储。只读 Cloudflare Worker 示例也提供此工具：

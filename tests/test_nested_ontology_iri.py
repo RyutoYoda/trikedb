@@ -185,13 +185,13 @@ def test_validate_nested_requires_agent_output_and_affected_nodes(tmp_path):
 
 
 @pytest.mark.parametrize("relative", [
-    "agent_global_playbook.yaml",
-    "agent_playbook.yaml",
-    "agent_workflow.yaml",
-    "agent_workflow_decision.yaml",
-    "agent_resources/graph.yaml",
+    "advanced/agent_global_playbook.yaml",
+    "advanced/agent_playbook.yaml",
+    "advanced/agent_workflow.yaml",
+    "advanced/agent_workflow_decision.yaml",
+    "advanced/agent_resources/graph.yaml",
     "graphs/acme/acme_pipeline.yaml",
-    "provenance_workflow.yaml",
+    "advanced/provenance_workflow.yaml",
     "review_app/demo.yaml",
 ])
 def test_workflow_examples_use_explicit_nodes_and_load_strictly(relative):

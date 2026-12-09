@@ -119,7 +119,7 @@ def test_shipped_example_can_run_through_mcp(tmp_path):
     pytest.importorskip("mcp")
     from trikedb.mcp_server import build_server
 
-    path = Path(__file__).resolve().parents[1] / "examples" / "agent_workflow.yaml"
+    path = Path(__file__).resolve().parents[1] / "examples" / "advanced" / "agent_workflow.yaml"
     server = build_server(path, workflow_state_dir=tmp_path)
     run = _call(server, "start", workflow_id="example-analytics")
     assert [step["id"] for step in run["ready"]] == ["query-source"]

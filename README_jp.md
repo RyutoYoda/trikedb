@@ -45,16 +45,8 @@ git で普通に差分が出て、人間が読めて、エージェントは本�
 が実行する——か、単にファイルを開いて読めばいい。
 
 <p align="center">
-  <a href="https://ryutoyoda.github.io/trikedb/workspace.html">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-sample.png" alt="ライトテーマの TrikeDB グラフ画面 — Freebase の事実とノード詳細パネルを表示" />
-  </a>
-</p>
-
-<p align="center">
   <b>ライブデモ</b> —
-  <a href="https://ryutoyoda.github.io/trikedb/">会社を5つのグラフで表したもの</a>
-  &nbsp;·&nbsp; <a href="https://ryutoyoda.github.io/trikedb/pipeline.html">アクションログ付きのデータ基盤</a>
-  &nbsp;·&nbsp; <a href="https://ryutoyoda.github.io/trikedb/workspace.html">実データ600件・フィルタ可能・ブラウザ内 SPARQL コンソール付き</a>
+  <a href="https://ryutoyoda.github.io/trikedb/">5つのグラフをまたいで会社の業務を見る</a>
 </p>
 
 ## インストール
@@ -280,11 +272,11 @@ trikedb import graph.yaml answer.md                 # 何が起きたか
 **すでに従量課金のモデルがあって、スクリプトに組み込みたいなら**、あいだの一回を
 自分で呼べばいい。`llm` はプロンプトを受け取ってテキストを返すだけの callable で、
 使っている SDK を3行で包めば済む。5つの実例が
-[examples/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/extract_providers.py)
+[examples/advanced/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/advanced/extract_providers.py)
 にある:
 
 ```python
-from extract_providers import anthropic      # examples/extract_providers.py
+from examples.advanced.extract_providers import anthropic
 
 rows = db.extract(open("press-release.md").read(), llm=anthropic())
 ```
@@ -380,8 +372,8 @@ MIT. Copyright (c) 2026 Ryuto Yoda.
 同梱してある第三者データセットは1つ、してないものが1つある:
 
 - **Freebase** — `examples/graphs/freebase/*.yaml` は Freebase ダンプからの小さな抜粋で、
-  [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/) ライセンス。デモページを
-  元データから作り直せるように、リポジトリに入れてある。
+  [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/) ライセンス。任意の
+  複数グラフデータセット例として同梱しており、ライブデモの実行には不要。
 - **WebQSP** — ベンチマークの質問と正解は
   [The Value of Semantic Parse Labeling for KBQA](https://aclanthology.org/P16-2033/)
   (Yih et al., 2016) より、`rmanluo/RoG-webqsp` の再配布版を経由して使っている。

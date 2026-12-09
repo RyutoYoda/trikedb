@@ -54,16 +54,8 @@ The [standards compatibility](https://github.com/RyutoYoda/trikedb/blob/main/doc
 page distinguishes supported W3C features from planned ones.
 
 <p align="center">
-  <a href="https://ryutoyoda.github.io/trikedb/workspace.html">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-sample.png" alt="TrikeDB light graph view with related Freebase facts and a node detail panel open" />
-  </a>
-</p>
-
-<p align="center">
-  <b>Live demos</b> —
-  <a href="https://ryutoyoda.github.io/trikedb/">a company as five graphs</a>
-  &nbsp;·&nbsp; <a href="https://ryutoyoda.github.io/trikedb/pipeline.html">a data platform with an action log</a>
-  &nbsp;·&nbsp; <a href="https://ryutoyoda.github.io/trikedb/workspace.html">600 real facts, filterable, with an in-browser SPARQL console</a>
+  <b>Live demo</b> —
+  <a href="https://ryutoyoda.github.io/trikedb/">explore one company across five connected graphs</a>
 </p>
 
 ## Install
@@ -293,10 +285,10 @@ model is already sitting in front of you; there is nothing to set up.
 **If you already pay for a model and want this inside a script**, make that one
 call yourself. `llm` is any callable taking the prompt and returning text —
 three lines around whichever SDK you use, and five of them are written out in
-[examples/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/extract_providers.py):
+[examples/advanced/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/advanced/extract_providers.py):
 
 ```python
-from extract_providers import anthropic      # examples/extract_providers.py
+from examples.advanced.extract_providers import anthropic
 
 rows = db.extract(open("press-release.md").read(), llm=anthropic())
 ```
@@ -396,7 +388,7 @@ One third-party dataset is shipped, and one is not:
 
 - **Freebase** — the `examples/graphs/freebase/*.yaml` graphs are a small extract of the
   Freebase dump, licensed [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/).
-  They are in the repository so the demo pages can be rebuilt from their source.
+  They remain as an optional multi-graph dataset example; they are not needed for the live demo.
 - **WebQSP** — the benchmark questions and gold answers come from
   [The Value of Semantic Parse Labeling for KBQA](https://aclanthology.org/P16-2033/)
   (Yih et al., 2016), via the `rmanluo/RoG-webqsp` repack. No dataset content is

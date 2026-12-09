@@ -83,9 +83,8 @@ def run():
             n => n.options.scaling?.label?.drawThreshold === 0)""")
         assert not errors, errors
 
-        # GitHub Pages serves committed HTML, not the current Python template.
-        # Check the published artifact as well as freshly generated pages.
-        published = Path(__file__).resolve().parents[1] / "docs" / "workspace.html"
+        # GitHub Pages serves the single curated live demo from docs/index.html.
+        published = Path(__file__).resolve().parents[1] / "docs" / "index.html"
         page.goto(published.as_uri() + "?lang=ja", wait_until="domcontentloaded")
         page.wait_for_selector("canvas")
         assert page.locator("#btn-language").is_visible()

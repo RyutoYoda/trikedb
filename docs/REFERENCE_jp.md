@@ -429,7 +429,7 @@ db.preview(db.read_file("answer.md"))      # 手元のファイルにも同じ�
 
 `llm` はプロンプトを受け取ってテキストを返すcallableなら何でもいい。どのSDKでも
 3行で包める。5種類を
-[examples/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/extract_providers.py)
+[examples/advanced/extract_providers.py](https://github.com/RyutoYoda/trikedb/blob/main/examples/advanced/extract_providers.py)
 に書き出してある。あるいは前半と後半をシェルから走らせて、あいだに人か
 チャット画面を挟んでもいい:
 
@@ -849,8 +849,8 @@ TrikeDBの連携仕様です。それ以外の述語は、エージェントが�
 渡した証明であり、エージェントが指示に従った保証ではない。必須条件は機械検証する
 workflow gateに置く。MarkdownはUTF-8、200 KB以下で、グラフのディレクトリ外へ
 出るパスやシンボリックリンクを拒否する。URLからの取得や参照スクリプトの実行はしない。
-[架空のサンプル定義](../examples/agent_playbook.yaml)と
-[Markdown](../examples/playbooks/sample-review.md)を参照。
+[架空のサンプル定義](../examples/advanced/agent_playbook.yaml)と
+[Markdown](../examples/advanced/playbooks/sample-review.md)を参照。
 
 ワークフロー選択より前に全タスクへ渡す共通ガイドは、workflowへリンクせず
 `type: playbook` ノードに `scope: global` とグラフ内の相対 `.md` `path` を設定します。
@@ -866,7 +866,7 @@ workflow gateに置く。MarkdownはUTF-8、200 KB以下で、グラフのディ
 ファイルはUTF-8で各200 KB以下、合計1 MB以下です。記録が示すのはMCPがガイドを
 配布したことだけで、モデルが実際に読んだことや従ったことまでは検証しません。またMCPの指示文だけで
 ホストが全ての依頼にTrikeDBを呼ぶよう強制はできません。重要な条件は機械検証する
-workflow gateに置いてください。[架空のサンプル](../examples/agent_global_playbook.yaml)。
+workflow gateに置いてください。[架空のサンプル](../examples/advanced/agent_global_playbook.yaml)。
 共通Playbookがなければ、`prepare_task` は空配列と `task_id: null` を返し、既存の
 `list` / `select` / `recommend` / `start` の動作は変わりません。
 
@@ -897,7 +897,7 @@ Cloudflare Workerサンプルでも利用できます。D1のタスクコンテ�
 接続先の許可と結果の検証はホスト側の責任で、認証情報は YAML に書かない。
 これは RDF の述語ではなく実行 API。計画は P-Plan、実行事実は別途 PROV-O で
 表現できるが、SQLite の実行記録は自動で PROV-O に変換されない。
-架空の[分岐サンプル](../examples/agent_workflow_decision.yaml)を参照。
+架空の[分岐サンプル](../examples/advanced/agent_workflow_decision.yaml)を参照。
 厳格なゲートでは `workflow_id` と `required_jobs` を併記する。指定ワークフローの
 同じ実行回で、列挙したジョブがすべて成功した場合だけ完了を認める。
 実行記録は YAML と分けたローカル SQLite に保存し、コンテナでは
