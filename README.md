@@ -115,177 +115,65 @@ trikedb fmt graph.yaml                            # expand long inline YAML entr
 
 ## Model an ordered workflow in YAML
 
-The `ontology.workflows:` section is a concise way to author a business or data process.
-It is the editable source form for a **regular knowledge graph**, not a separate
-workflow database: TrikeDB compiles it into RDF nodes and triples that can be
-saved, diffed, and queried with SPARQL through PyOxigraph.
-
-```yaml
-ontology:
-  predicates: {}
-  workflows:
-    customer-refresh:
-      label: Refresh customer data
-      summary: Validate CRM records and publish them for analytics
-      tags: [domain:customer-data, cadence:daily]
-      workflow_facets:
-        - label: Data source
-          values: [CRM]
-        - label: Transform tool
-          values: [dbt]
-      steps:
-        - id: extract-records
-          label: Extract from CRM
-          next: [validate-records]
-        - id: validate-records
-          label: Validate records
-          next: [publish-records, request-review]
-        - id: publish-records
-          label: Publish for analytics
-        - id: request-review
-          label: Request data review
-          next: [publish-records]
-```
-
-Each workflow and step has a stable ID. A step's `next` field names its
-immediate successor or successors; multiple targets express a branch, and
-multiple incoming links express a rejoin. This makes the direction explicit:
-the example says extraction comes before validation, then either review or
-publication, with review rejoining at publication. Labels, YAML list position,
-and tags do not infer or change the sequence.
-Write `next: end` on a terminal step to make the end explicit. It creates no
-`NEXT_STEP` edge. Omitting `next` means the same thing, but examples use `end`
-so readers can see where the workflow finishes.
-
-On load, TrikeDB creates a `workflow` node, a `process_step` node for each
-step, one `HAS_STEP` relation per step (with its order), and a directed
-`NEXT_STEP` relation for each `next` target. These are ordinary RDF facts, so
-the workflow can be queried alongside the rest of the graph. Saving keeps the
-authored `ontology.workflows:` form and its comments; editing graph nodes or step links
-updates that form. `nodes:` and `triples:` remain available for other facts.
-`trikedb fmt` is opt-in: it makes long inline mappings and lists multiline,
-retains comments, and does not change the graph facts. Ordinary saves preserve
-the existing YAML layout instead of reformatting the entire file.
-For an older graph that stores workflow steps as explicit nodes and triples,
-`trikedb fmt graph.yaml --workflows` writes representable plans under `ontology.workflows:`
-while preserving the same RDF graph. Review that one-time source change in Git.
-
-RDF queries and Turtle/JSON-LD exports also expose the same process using
-[P-Plan 1.3](https://vocab.linkeddata.es/p-plan/index.html): workflow and step nodes are
-`p-plan:Plan` and `p-plan:Step`; `step p-plan:isStepOfPlan workflow` expresses
-membership; and `later p-plan:isPrecededBy earlier` expresses order. These
-are derived RDF statements, not duplicate YAML records. The original
-`HAS_STEP` / `NEXT_STEP` facts remain available to existing agents and the UI.
-Tool links and agent gates remain TrikeDB extensions; they are not P-Plan
-input variables. P-Plan 1.3 spells this predicate `isPrecededBy` (the older
-1.1 release used `isPreceededBy`).
-You can also describe a real execution and its revisions with W3C PROV-O
-IRIs in the **same YAML file**. See the [fictional plan and execution](https://github.com/RyutoYoda/trikedb/blob/main/examples/provenance_workflow.yaml).
-Use full IRIs in YAML; `prov:` and `pplan:` are pre-bound in SPARQL. Existing
-`prov:` edge attributes are source notes, not PROV-O predicates, and TrikeDB
-does not reinterpret every change event as a revision. The MCP run ledger
-remains separate from the canonical graph unless you explicitly record an
-execution there.
-
-The loader checks the workflow structure: IDs must be unique, every `next`
-target must exist in that workflow, and the step graph must be connected and
-acyclic. Explicit `order` values must increase along each `NEXT_STEP` edge;
-when omitted, order follows the step list. Branches and rejoins are valid.
-Put decision conditions in a step's `description` or `properties`; the
-sequence graph records order. An explicit `next_mode: choose_one` lets an
-agent select one successor and record why. Without it, successors remain
-parallel required work.
-
-### Guide an agent through the workflow
-
-Install `trikedb[mcp]` and serve the graph as MCP. The new `agent_workflow`
-tool searches or lists workflows, starts a run, returns steps on active routes,
-records a branch choice or a declared optional skip with a reason, checks
-supported evidence, and resumes after a restart. An optional `execute_step`
-action dispatches a declared MCP binding only when the embedding host supplies
-a trusted executor; the standard server fails closed without one. A step may have
-an `agent:` mapping with `tools`, `entry`, `outputs`, `gates`, `affects` and `executor`; declared
-outputs and passing test/E2E gate references are required to complete it.
-JUnit reports and GitHub Actions runs can be checked when a gate declares a
-verifier; ordinary references remain agent-reported.
-See the [fictional example](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_workflow.yaml) and the
-[MCP contract](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md#agent-workflow-mcp).
-For shared guidance that applies before workflow selection, declare a `type: playbook` node with `scope: global` and a graph-local Markdown path. Optional priorities from 0 to 100 control delivery order. When one is configured, the MCP server gates `prepare_task` → `recommend`/`select`/`list` → `start` and ties selection to the same short-lived task context. The ledger records delivery digests, not Markdown bodies; delivery does not prove the model read or followed the guidance, and MCP alone cannot force every host prompt through TrikeDB. Put enforceable requirements in workflow gates. See the [fictional example](https://github.com/RyutoYoda/trikedb/blob/main/examples/agent_global_playbook.yaml) and [architecture](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE.md).
-
-### Open and explore a workflow
-
-The built-in `HAS_STEP` and `NEXT_STEP` predicates enable the workflow picker
-automatically in the HTML workbench:
-
-```python
-from trikedb import TrikeDB
-
-db = TrikeDB("graph.yaml")
-db.to_html("graph.html")
-```
-
-For a page that opens from `file://` without network access, use
-`db.to_html("graph.html", offline=True)` or
-`trike ui generate graph.yaml --offline -o graph.html`. This embeds pinned
-vis-network and Oxigraph JS/WASM assets and makes the HTML larger.
-
-Or generate it from the command line with `trikedb ui graph.yaml`. The picker
-searches workflow names and filters by one `tags` value. Select a workflow to
-see its ordered process, then use **全体表示** to return to the whole graph.
-Graphs with a custom vocabulary can pass `workflow_predicates` and
-`workflow_membership_predicate` to `to_html()` or the corresponding CLI
-options.
-
-The HTML workbench opens with the whole graph visible. Its header embeds the
-TrikeDB logo beside a graph title configurable with `--title` or
-`to_html(title=...)`. The left explorer holds search, workspace and node-type
-filters, workflow selection, and the node-focus range;
-the selected node's facts open on the right. The menu button collapses the
-explorer without changing the graph. Selecting a node or workflow keeps the
-rest of the graph in muted gray; **Back to whole graph** clears that focus.
-New visitors start in light mode; the theme button remembers an explicit choice,
-and `?theme=light` or `?theme=dark` overrides it for a given URL.
-Relation filters contain a separate button for their definitions; advanced
-SPARQL actions explain what they do, and search-to-SPARQL is available only
-after entering a search term.
-Running a SPARQL `SELECT` with graph nodes shows the results and neighbors
-within the explorer's hop range. Set the range to 0 for exact result nodes.
-The result table stays open above the graph, and
-**Back to whole graph** restores the overview. `ASK` and results without graph
-nodes leave the overview unchanged.
-For graphs over 500 nodes, the overview keeps every node and connection but
-omits edge labels, arrows, and shadows until a focus is selected. It also
-pauses edge drawing during drag and zoom. Node focus starts at two hops on
-these graphs; clearing the hop field restores unlimited traversal.
-
-Predicate descriptions from `ontology.predicates` appear beside relation
-names in the detail panel and below relation names in the explorer filter.
-Write descriptions in the language your readers use:
+A workflow is part of the same knowledge graph as its services, data, and documents. The recommended form declares every workflow and step once under `ontology.nodes`; `ontology.workflows` then contains only their order. Related resources are connected with ordinary `ontology.triples`.
 
 ```yaml
 ontology:
   predicates:
-    NEXT_STEP: 次の工程へ進む
-    AFFECTED_BY: 変更イベントの影響を受けた
+    HAS_STEP: {description: Workflow membership}
+    NEXT_STEP: {description: Step order}
+    USES: {description: A step uses a service or tool}
+    READ_PLAYBOOK:
+      description: Read this playbook before the workflow
+      domain: workflow
+      range: playbook
+  nodes:
+    customer-refresh:
+      type: workflow
+      label: Refresh customer data
+      summary: Validate CRM records and publish them for analytics
+      tags: [customer-data, daily]
+    extract-records:
+      type: process_step
+      label: Extract from CRM
+    validate-records:
+      type: process_step
+      label: Validate records
+      agent:
+        outputs: [validation-report]
+    publish-records:
+      type: process_step
+      label: Publish for analytics
+    request-review:
+      type: process_step
+      label: Request data review
+    crm-system:
+      type: service
+      label: CRM
+    validation-report:
+      type: document
+      label: Validation report
+    review-playbook:
+      type: playbook
+      label: Customer data review guide
+      path: playbooks/customer-review.md
+  triples:
+    - {s: extract-records, p: USES, o: crm-system}
+    - {s: customer-refresh, p: READ_PLAYBOOK, o: review-playbook}
+  workflows:
+    customer-refresh:
+      steps:
+        - {id: extract-records, next: validate-records}
+        - {id: validate-records, next: [publish-records, request-review]}
+        - {id: publish-records, next: end}
+        - {id: request-review, next: publish-records}
 ```
 
-Long event `note` values are collapsed in the panel and can be expanded.
+`type` tells TrikeDB how to group each node. `label`, `summary`, `description`, and `tags` are display metadata. `iri` is optional; use it when a node needs a stable external RDF identifier. The short YAML key remains the graph's readable reference.
 
-### Keep workflow order separate from context
+Workflow and step IDs in `workflows` must already exist under `nodes`, with types `workflow` and `process_step`. `next: end` marks the final step without creating an outgoing edge. `agent.outputs` and triple subjects, predicates, and node objects must refer to declared graph items; `trikedb validate-nested FILE` checks this authoring contract. It is separate from SHACL, which validates the RDF graph projection. Standard predicates can have a readable local name plus their full `iri` in the predicate declaration.
 
-Only process steps belong in the `NEXT_STEP` sequence. Model tools, platforms,
-dbt models, and specific data objects as their own graph nodes, then connect
-them to the relevant step with relations such as `IMPLEMENTED_BY`, `USES`,
-`RUNS_ON`, `READS_FROM`, or `WRITES_TO`. The workbench displays this related
-context in separate lanes; it does not turn those nodes into steps or let them
-change the process order. Record the concrete model or object when it is known.
-
-Use `tags` to classify and filter workflows (for example, by domain or
-cadence). Use `workflow_facets` for descriptive values shown on workflow
-cards, such as a data source or tool category. Neither replaces graph nodes
-and relations that identify the actual systems and data used. For the complete
-field list, RDF form, and custom-predicate options, see the
-[workflow and HTML workbench reference](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md#the-html-workbench).
+On load, TrikeDB projects `workflows` into ordinary `HAS_STEP` and `NEXT_STEP` facts, so SPARQL, the HTML workflow UI, and `agent_workflow` keep their existing graph interface. The older inline workflow shorthand remains readable for compatibility; use the declared-node form for new examples and reviewed graphs.
 
 ## The four you actually need
 

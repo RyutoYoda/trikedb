@@ -22,13 +22,13 @@ PROV = "http://www.w3.org/ns/prov#"
 XSD = "http://www.w3.org/2001/XMLSchema#"
 
 
-def _binding_value(term, base: str, typed: bool):
+def _binding_value(db, term, base: str, typed: bool):
     """Keep RDF literal datatypes when returning a SELECT binding."""
     # rdflib terms are str subclasses; Oxigraph terms expose their lexical
     # value separately and stringify to N-Triples syntax.
     lexical = str(term) if isinstance(term, str) else getattr(term, "value", term)
     if not typed:
-        return _shorten(lexical, base)
+        return _internal_name(db, _shorten(lexical, base), predicates=False)
     datatype = getattr(term, "datatype", None)
     datatype = str(getattr(datatype, "value", datatype))
     if datatype == XSD + "boolean":
@@ -51,7 +51,8 @@ def _binding_value(term, base: str, typed: bool):
             return float(lexical)
         except ValueError:
             pass
-    return _shorten(lexical, base)
+    shortened = _shorten(lexical, base)
+    return _internal_name(db, shortened)
 
 
 def to_rdflib(db, base: str = "urn:trikedb:", node_props: bool = True,
@@ -96,10 +97,10 @@ def statements(db, base: str, node_props: bool = True,
     """One typed RDF projection shared by every exporter and engine."""
     from rdflib import BNode, Literal, RDF, URIRef
     # User blank nodes and synthetic statement nodes must not collide.
-    used = {str(term) for t in db._triples for term in t.as_rdf(base)
+    used = {str(term) for t in db._triples for term in _triple_terms(db, t, base)
             if isinstance(term, BNode)}
     for i, t in enumerate(db._triples):
-        s, p, o = t.as_rdf(base)
+        s, p, o = _triple_terms(db, t, base)
         yield s, p, o
         if edge_attrs and t.attrs:
             name = f"trikedb-statement-{i}"
@@ -116,10 +117,69 @@ def statements(db, base: str, node_props: bool = True,
     if node_props:
         for name, props in db.nodes_meta.items():
             for key, value in props.items():
-                yield URIRef(_iri_node(name, base)), URIRef(_iri_node(str(key), base)), Literal(value)
+                if key == "iri":
+                    continue
+                yield _node_ref(db, name, base), URIRef(_iri_node(str(key), base)), Literal(value)
                 if key == "type" and isinstance(value, str) and value:
-                    yield URIRef(_iri_node(name, base)), RDF.type, URIRef(_iri_node(value, base))
+                    yield _node_ref(db, name, base), RDF.type, _node_ref(db, value, base)
     yield from _pplan_statements(db, base, node_props)
+
+
+def _node_ref(db, name: str, base: str):
+    from rdflib import URIRef
+    iri = (db.nodes_meta.get(name) or {}).get("iri")
+    iri = iri or db.predicate_iris.get(name)
+    return URIRef(str(iri)) if iri else URIRef(_iri_node(name, base))
+
+
+def _predicate_ref(db, name: str, base: str):
+    from rdflib import URIRef
+    return URIRef(db.predicate_iris.get(name, _iri_node(name, base)))
+
+
+def _triple_terms(db, triple: Triple, base: str):
+    """Project short authored IDs through canonical node/predicate IRIs."""
+    from rdflib import BNode, Literal, URIRef
+    result = []
+    for key, text in zip(("s", "p", "o"), triple.spo()):
+        spec = triple.rdf_terms.get(key)
+        if spec:
+            value = spec.get("value", text)
+            if spec["kind"] == "literal":
+                term = Literal(value, lang=spec.get("language"),
+                               datatype=spec.get("datatype"), normalize=False)
+            elif spec["kind"] == "bnode":
+                term = BNode(value)
+            else:
+                term = URIRef(value if "value" in spec else _iri_node(text, base))
+        elif key == "p":
+            term = _predicate_ref(db, text, base)
+        elif key == "o" and any(c.isspace() for c in text):
+            term = Literal(text)
+        else:
+            term = _node_ref(db, text, base)
+        result.append(term)
+    return tuple(result)
+
+
+def _internal_name(db, term: str, *, predicates: bool = False) -> str:
+    predicate_map = {iri: name for name, iri in getattr(db, "predicate_iris", {}).items()}
+    node_map = {str(props.get("iri")): name for name, props in db.nodes_meta.items()
+                if isinstance(props, dict) and props.get("iri")}
+    return (predicate_map if predicates else node_map).get(
+        term, predicate_map.get(term, node_map.get(term, term)))
+
+
+def _expand_authored_terms(db, query: str) -> str:
+    """Let existing t:short-id SPARQL address explicit canonical IRIs."""
+    aliases = {**{name: iri for name, iri in db.predicate_iris.items()},
+               **{name: str(props["iri"]) for name, props in db.nodes_meta.items()
+                  if isinstance(props, dict) and props.get("iri")}}
+    if not aliases:
+        return query
+    pattern = re.compile(r"(?<![A-Za-z0-9_])t:([A-Za-z_][A-Za-z0-9_.-]*)")
+    return pattern.sub(lambda match: f"<{aliases[match.group(1)]}>"
+                       if match.group(1) in aliases else match.group(0), query)
 
 
 def _pplan_statements(db, base: str, node_props: bool):
@@ -143,17 +203,17 @@ def _pplan_statements(db, base: str, node_props: bool):
                 or triple.o not in step_ids):
             continue
         owners.setdefault(triple.o, set()).add(triple.s)
-        yield (URIRef(_iri_node(triple.o, base)), URIRef(PPLAN + "isStepOfPlan"),
-               URIRef(_iri_node(triple.s, base)))
+        yield (_node_ref(db, triple.o, base), URIRef(PPLAN + "isStepOfPlan"),
+               _node_ref(db, triple.s, base))
     if node_props:
         for workflow in workflow_ids:
-            yield URIRef(_iri_node(workflow, base)), RDF.type, URIRef(PPLAN + "Plan")
+            yield _node_ref(db, workflow, base), RDF.type, URIRef(PPLAN + "Plan")
         for step in owners:
-            yield URIRef(_iri_node(step, base)), RDF.type, URIRef(PPLAN + "Step")
+            yield _node_ref(db, step, base), RDF.type, URIRef(PPLAN + "Step")
     for triple in db._triples:
         if triple.p == "NEXT_STEP" and owners.get(triple.s, set()) & owners.get(triple.o, set()):
-            yield (URIRef(_iri_node(triple.o, base)), URIRef(PPLAN + "isPrecededBy"),
-                   URIRef(_iri_node(triple.s, base)))
+            yield (_node_ref(db, triple.o, base), URIRef(PPLAN + "isPrecededBy"),
+                   _node_ref(db, triple.s, base))
 
 
 def oxigraph_store(db, base: str):
@@ -217,6 +277,7 @@ def sparql(db, query: str, base: str = "urn:trikedb:", *, typed: bool = True):
         else:
             return db.update(query, base=base)
 
+    query = _expand_authored_terms(db, query)
     prefixed = (
         f"PREFIX t: <{base}>\n"
         f"PREFIX pplan: <{PPLAN}>\n"
@@ -236,15 +297,17 @@ def sparql(db, query: str, base: str = "urn:trikedb:", *, typed: bool = True):
         # These answer with triples, not bindings, so `result.vars` is
         # None and the binding loop below raised TypeError on it. Give
         # them the same shape a triple has everywhere else in the API.
-        return [{"s": _shorten(s, base), "p": _shorten(p, base),
-                 "o": _shorten(o, base)} for s, p, o in result.graph]
+        return [{"s": _internal_name(db, _shorten(s, base)),
+                 "p": _internal_name(db, _shorten(p, base), predicates=True),
+                 "o": _internal_name(db, _shorten(o, base))}
+                for s, p, o in result.graph]
 
     rows = []
     for binding in result:
         row = {}
         for var, value in zip(result.vars, binding):
             if value is not None:
-                row[str(var)] = _binding_value(value, base, typed)
+                row[str(var)] = _binding_value(db, value, base, typed)
         rows.append(row)
     return rows
 
@@ -279,7 +342,7 @@ def query_oxigraph(db, prefixed: str, base: str, *, typed: bool = True):
         row = {}
         for name, value in zip(names, solution):
             if value is not None:
-                row[name] = _binding_value(value, base, typed)
+                row[name] = _binding_value(db, value, base, typed)
         rows.append(row)
     return rows
 
@@ -294,6 +357,7 @@ def update(db, query: str, base: str = "urn:trikedb:") -> int:
     db._guard_writable()
     from rdflib.plugins.sparql.parser import parseUpdate
     from rdflib.plugins.sparql.algebra import translateUpdate
+    query = _expand_authored_terms(db, query)
     prefixed = (f"PREFIX t: <{base}>\n"
                 f"PREFIX pplan: <{PPLAN}>\n"
                 f"PREFIX prov: <{PROV}>\n"
@@ -315,17 +379,20 @@ def update(db, query: str, base: str = "urn:trikedb:") -> int:
                 raise ValueError("named graphs are not supported")
     g = db.to_rdflib(base)
     before_full = set(g)
-    facts = {t.as_rdf(base) for t in db._triples}
+    facts = {_triple_terms(db, t, base) for t in db._triples}
     g.update(parsed)
     after_full = set(g)
     # Synthetic metadata is readable in WHERE but not writable through RDF.
     if (before_full - after_full) - facts:
         raise ValueError("update deletes projected metadata; use set_node or edge attributes")
     wanted = (facts - (before_full - after_full)) | (after_full - before_full)
-    kept = [t for t in db._triples if t.as_rdf(base) in wanted]
-    existing = {t.as_rdf(base) for t in kept}
+    kept = [t for t in db._triples if _triple_terms(db, t, base) in wanted]
+    existing = {_triple_terms(db, t, base) for t in kept}
     for triple in sorted(wanted - existing, key=lambda row: tuple(t.n3() for t in row)):
         row = Triple.from_rdf(*triple, base=base)
+        row.s = _internal_name(db, row.s)
+        row.p = _internal_name(db, row.p, predicates=True)
+        row.o = _internal_name(db, row.o)
         if db.ontology and row.p not in db.ontology and not row.p.startswith(("http://", "https://")):
             raise OntologyError(f"update inserts predicate {row.p!r} not in the ontology")
         db._check_link(row.s, row.p, row.o)

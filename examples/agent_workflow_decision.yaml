@@ -3,31 +3,44 @@ ontology:
   predicates:
     HAS_STEP: workflow to process step
     NEXT_STEP: process step to next step
-  workflows:
+  nodes:
     example-order-report:
+      type: workflow
       label: Prepare an example order report
       summary: Check fictional orders, then publish or request corrections.
+    inspect-orders:
+      type: process_step
+      label: Inspect example orders
+      agent:
+        outputs: [checked-orders]
+        gates:
+          - id: order-tests
+            kind: test
+            description: Check the example orders
+            verifier: junit
+      next_mode: choose_one
+    publish-report:
+      type: process_step
+      label: Publish report
+    request-corrections:
+      type: process_step
+      label: Request corrections
+    close-request:
+      type: process_step
+      label: Close the example request
+      agent:
+        skippable: true
+    checked-orders:
+      type: document
+      label: Checked orders
+  triples: []
+  workflows:
+    example-order-report:
       steps:
         - id: inspect-orders
-          label: Inspect example orders
-          agent:
-            outputs: [checked-orders]
-            gates:
-              - id: order-tests
-                kind: test
-                description: Check the example orders
-                verifier: junit
           next: [publish-report, request-corrections]
-          next_mode: choose_one
         - id: publish-report
-          label: Publish report
           next: [close-request]
         - id: request-corrections
-          label: Request corrections
           next: [close-request]
         - id: close-request
-          label: Close the example request
-          agent:
-            skippable: true
-  nodes: {}
-  triples: []

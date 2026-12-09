@@ -1,33 +1,59 @@
-# A fictional plan and one execution record in the same graph document.
-# The workflow is authored with TrikeDB's shorthand; execution provenance
-# uses the published P-Plan and W3C PROV-O IRIs directly.
+# A fictional workflow plan and execution record in one graph.
+# Local predicate names stay readable in YAML and map to standard RDF IRIs.
 ontology:
   predicates:
-    HAS_STEP: workflow membership
-    NEXT_STEP: step order
-    "http://purl.org/net/p-plan#correspondsToStep": execution to planned step
-    "http://www.w3.org/ns/prov#used": activity to input
-    "http://www.w3.org/ns/prov#wasAssociatedWith": activity to responsible agent
-    "http://www.w3.org/ns/prov#wasGeneratedBy": output to activity
-    "http://www.w3.org/ns/prov#wasRevisionOf": newer output to older output
+    HAS_STEP: {description: Workflow membership}
+    NEXT_STEP: {description: Step order}
+    CORRESPONDS_TO_STEP:
+      iri: "http://purl.org/net/p-plan#correspondsToStep"
+      description: Execution activity to planned step
+    USED:
+      iri: "http://www.w3.org/ns/prov#used"
+      description: Activity to input
+    WAS_ASSOCIATED_WITH:
+      iri: "http://www.w3.org/ns/prov#wasAssociatedWith"
+      description: Activity to responsible agent
+    WAS_GENERATED_BY:
+      iri: "http://www.w3.org/ns/prov#wasGeneratedBy"
+      description: Output to activity
+    WAS_REVISION_OF:
+      iri: "http://www.w3.org/ns/prov#wasRevisionOf"
+      description: Newer output to older output
   nodes:
-    run-001: {type: "http://www.w3.org/ns/prov#Activity"}
-    example-operator: {type: "http://www.w3.org/ns/prov#Agent"}
-    sample-input: {type: "http://www.w3.org/ns/prov#Entity"}
-    report-v1: {type: "http://www.w3.org/ns/prov#Entity"}
-    report-v2: {type: "http://www.w3.org/ns/prov#Entity"}
+    sample-report:
+      type: workflow
+      label: Prepare a sample report
+    gather-input:
+      type: process_step
+      label: Gather sample input
+    build-report:
+      type: process_step
+      label: Build a sample report
+    run-001:
+      type: "http://www.w3.org/ns/prov#Activity"
+      iri: "https://data.example.invalid/runs/run-001"
+    example-operator:
+      type: "http://www.w3.org/ns/prov#Agent"
+      iri: "https://data.example.invalid/agents/example-operator"
+    sample-input:
+      type: "http://www.w3.org/ns/prov#Entity"
+      iri: "https://data.example.invalid/inputs/sample-input"
+    report-v1:
+      type: "http://www.w3.org/ns/prov#Entity"
+      iri: "https://data.example.invalid/reports/report-v1"
+    report-v2:
+      type: "http://www.w3.org/ns/prov#Entity"
+      iri: "https://data.example.invalid/reports/report-v2"
   triples:
-    - {s: run-001, p: "http://purl.org/net/p-plan#correspondsToStep", o: build-report}
-    - {s: run-001, p: "http://www.w3.org/ns/prov#used", o: sample-input}
-    - s: run-001
-      p: "http://www.w3.org/ns/prov#wasAssociatedWith"
-      o: example-operator
-    - {s: report-v2, p: "http://www.w3.org/ns/prov#wasGeneratedBy", o: run-001}
-    - {s: report-v2, p: "http://www.w3.org/ns/prov#wasRevisionOf", o: report-v1}
+    - {s: run-001, p: CORRESPONDS_TO_STEP, o: build-report}
+    - {s: run-001, p: USED, o: sample-input}
+    - {s: run-001, p: WAS_ASSOCIATED_WITH, o: example-operator}
+    - {s: report-v2, p: WAS_GENERATED_BY, o: run-001}
+    - {s: report-v2, p: WAS_REVISION_OF, o: report-v1}
   workflows:
     sample-report:
-      label: Prepare a sample report
       steps:
         - id: gather-input
           next: build-report
         - id: build-report
+          next: end

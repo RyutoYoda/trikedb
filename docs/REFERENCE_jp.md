@@ -341,6 +341,7 @@ autosaveのまま1件ずつ入れると二次で、分単位かかる。`batch()
 | `to_networkx(multigraph=True)` | プロパティグラフ投影(`[networkx]` extra): ノードのプロパティ＋エッジのlabel/属性を保持。同じファイルでnetworkxのアルゴリズム(最短経路・中心性)が使える |
 | `TrikeDB(path, read_only=True)` | 読み取り専用で開く。全ての変更が例外になる。`reload()` 後も維持される |
 | `TrikeDB(path, validate_on_load=True)` | 手編集YAMLの未宣言述語を含むauditエラーを拒否。既定のloadは修復可能なまま |
+| `trikedb validate-nested FILE` | ネスト形式のトリプル・workflow・agent出力の参照先が宣言済みノード／述語かを検査。audit・SHACLとは別 |
 | `TrikeDB(path, sparql_engine="rdflib")` | SPARQLエンジンを固定する。既定は `[oxigraph]` が入っていれば oxigraph |
 | `save(path=)` | YAML書き込み(ローカル/リモートURL)。`autosave=True` なら変更のたびに自動 |
 | `.workspace` / `.read_only` / `.ontology` / `.path` | 状態属性 |
@@ -821,7 +822,8 @@ JS/WASMとライセンス表示を埋め込む。ファイルは大きくなる�
 
 ワークフロー単位のMarkdown playbookは、`type: playbook` ノードにグラフの
 ディレクトリ内にある相対 `.md` `path` と、任意の整数 `priority`（0〜100）を設定し、
-通常の `HAS_PLAYBOOK` トリプルでworkflowへ接続する。`recommend(query)` は工程と
+`READ_PLAYBOOK` トリプルでworkflowへ接続する。既存グラフの `HAS_PLAYBOOK` も
+互換のため引き続き読める。`recommend(query)` は工程と
 関連playbookのラベル・説明・Markdown本文を検索し、一致語・理由・優先度を返す。優先度は関連度が
 同点の候補間だけに使い、実行は開始しない。workflowを選んで `start` した後、
 各playbookを `read_playbook(run_id, playbook_id)` で読み込む。本文ではなく内容の
@@ -855,7 +857,7 @@ Cloudflare Workerサンプルでも利用できます。D1のタスクコンテ�
 設定エラーになります。Workerがbundleするのはグラフから参照されたMarkdownだけで、リモートskillの
 取得や外部MCPツールの実行はしません。詳細は[Worker README](../mcp/cloudflare-worker/README.md)。
 
-共通Playbookはワークフロー選択前に使うため、意図的に未接続のrootノードです。`HAS_PLAYBOOK`で
+共通Playbookはワークフロー選択前に使うため、意図的に未接続のrootノードです。`READ_PLAYBOOK`で
 無理に接続しないでください。2.2.2では`audit`が`orphan-node`警告を出すことがありますが、エラーではなく
 読み込みを妨げません。
 

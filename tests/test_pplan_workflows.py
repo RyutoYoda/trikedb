@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from rdflib import Graph, Namespace, RDF
+from rdflib import Graph, Namespace, RDF, URIRef
 
 from trikedb import TrikeDB
 
@@ -86,7 +86,8 @@ def test_prov_execution_and_plan_can_share_one_yaml_and_round_trip(tmp_path):
     assert db.sparql("ASK { t:report-v2 prov:wasRevisionOf t:report-v1 }")
     assert db.sparql("ASK { t:build-report pplan:isPrecededBy t:gather-input }")
     graph = db.to_rdflib()
-    assert (T["run-001"], RDF.type, Namespace("http://www.w3.org/ns/prov#").Activity) in graph
+    assert (URIRef("https://data.example.invalid/runs/run-001"), RDF.type,
+            Namespace("http://www.w3.org/ns/prov#").Activity) in graph
     copy = tmp_path / "copy.yaml"
     copy.write_bytes(source.read_bytes())
     TrikeDB(copy).save()

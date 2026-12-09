@@ -76,7 +76,10 @@ def infer(db, apply: bool = False, base: str = "urn:trikedb:") -> list:
     g = db.to_rdflib(base, node_props=False, edge_attrs=False)
     before = set(g)
     DeductiveClosure(OWLRL_Semantics).expand(g)
-    existing = {t.as_rdf(base) for t in db}
+    existing = set(before)
+    node_iris = {str(props["iri"]): name for name, props in db.nodes_meta.items()
+                 if isinstance(props, dict) and props.get("iri")}
+    predicate_iris = {str(iri): name for name, iri in db.predicate_iris.items()}
     new = []
     inferred_rows = []
     for s, p, o in set(g) - before:
@@ -84,28 +87,38 @@ def infer(db, apply: bool = False, base: str = "urn:trikedb:") -> list:
         # also emits mountains of rdf/owl bookkeeping (x rdf:type owl:Thing,
         # x subClassOf rdfs:Resource, bnodes …) — those have a non-base subject
         # or object and are dropped.
-        if not (isinstance(s, URIRef) and str(s).startswith(base)):
+        s_text = str(s)
+        if not (isinstance(s, URIRef)
+                and (s_text.startswith(base) or s_text in node_iris
+                     or s_text in predicate_iris)):
             continue
         p_text = str(p)
         p_is_base = p_text.startswith(base)
+        p_is_declared = p_is_base or p_text in predicate_iris
         # predicate must be one of the user's own, or an RDFS classification /
         # hierarchy predicate (rdf:type, rdfs:subClassOf, rdfs:subPropertyOf)
-        if not (p_is_base or p_text in SURFACEABLE_PREDICATES):
+        if not (p_is_declared or p_text in SURFACEABLE_PREDICATES):
             continue
         if isinstance(o, Literal):
             o_out = str(o)
-        elif isinstance(o, URIRef) and str(o).startswith(base):
-            o_out = _shorten(o, base)
+        elif isinstance(o, URIRef) and (str(o).startswith(base) or str(o) in node_iris):
+            o_out = node_iris.get(str(o), _shorten(o, base))
         else:
             continue  # object is rdfs:Resource / owl:Thing / a bnode → noise
-        s_out = _shorten(s, base)
-        if s_out == o_out and not p_is_base:
+        s_out = node_iris.get(s_text, _shorten(s, base))
+        if s_out == o_out and not p_is_declared:
             continue  # reflexive classification noise (X subClassOf X, X type X)
-        p_out = _shorten(p, base) if p_is_base else p_text
+        p_out = predicate_iris.get(p_text, _shorten(p, base) if p_is_base else p_text)
         row = (s_out, p_out, o_out)
         if (s, p, o) not in existing:
             new.append(row)
-            inferred_rows.append(Triple.from_rdf(s, p, o, base))
+            inferred = Triple.from_rdf(s, p, o, base)
+            inferred.s, inferred.p, inferred.o = s_out, p_out, o_out
+            for key, term, alias in (("s", s, s_out), ("p", p, p_out), ("o", o, o_out)):
+                mapping = node_iris if key != "p" else predicate_iris
+                if str(term) in mapping and mapping[str(term)] == alias:
+                    inferred.rdf_terms[key] = {"kind": "iri", "value": str(term)}
+            inferred_rows.append(inferred)
     new = sorted(set(new))
     if apply:
         with db.batch():

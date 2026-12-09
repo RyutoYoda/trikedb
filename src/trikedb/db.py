@@ -99,6 +99,8 @@ class TrikeDB:
         #: repairable: an old or hand-edited file can still be opened and
         #: fixed through the public API before CI turns this gate on.
         self.validate_on_load = bool(validate_on_load)
+        #: Set by workspace loading when every member uses nested YAML sections.
+        self._workspace_nested_members: Optional[bool] = None
         #: True for workspace unions and for read_only=True — mutations are
         #: refused. A reader that cannot write is the point when the graph is
         #: shared: an app serving a graph has no business
@@ -116,6 +118,8 @@ class TrikeDB:
         #: inside it so a description stays a plain string for everything
         #: that reads one, and so a graph that declares nothing pays nothing.
         self.predicate_rules: dict = {}
+        #: Authored predicate name -> canonical RDF IRI, when explicitly set.
+        self.predicate_iris: dict = {}
         self._triples: list = []
         #: Round-trip YAML tree; authored workflows remain the editable source.
         self._source_document = None
@@ -401,6 +405,7 @@ class TrikeDB:
             # guarantee at a thousandth of the cost.
             snapshot = (list(self._triples), dict(self.nodes_meta),
                         dict(self.ontology), dict(self.predicate_rules),
+                        dict(self.predicate_iris),
                         dict(self.predicate_descriptions_ja))
             undo: list = []
             self._batch_undo.append(undo)
@@ -416,7 +421,8 @@ class TrikeDB:
                 for triple, before in reversed(undo):
                     triple.attrs = before
                 (self._triples, self.nodes_meta, self.ontology,
-                 self.predicate_rules, self.predicate_descriptions_ja) = snapshot
+                 self.predicate_rules, self.predicate_iris,
+                 self.predicate_descriptions_ja) = snapshot
                 self._index = self._pidx = self._eidx = self._rdf_cache = None
                 raise
             finally:
@@ -859,8 +865,10 @@ class TrikeDB:
     def validate(self, shapes, base: str = "urn:trikedb:"):
         """Validate the graph against SHACL shapes (requires [shacl] extra).
 
-        shapes: a Turtle string, or a path/URL to a .ttl file, using the
-        urn:trikedb: namespace. Returns (conforms: bool, report: str).
+        shapes: a Turtle string, or a path/URL to a .ttl file. Use a node's
+        declared `iri` and a predicate's declared `iri` where present; the
+        `base` applies to names without an explicit IRI. Returns
+        (conforms: bool, report: str).
         """
         return reasoning.validate(self, shapes, base=base)
 
@@ -891,6 +899,8 @@ class TrikeDB:
                             for p, rule in self.predicate_rules.items()}
         if self.predicate_descriptions_ja:
             doc["predicate_descriptions_ja"] = self.predicate_descriptions_ja
+        if self.predicate_iris:
+            doc["predicate_iris"] = self.predicate_iris
         return hashlib.sha256(
             _json.dumps(doc, sort_keys=True, ensure_ascii=False).encode()
         ).hexdigest()[:16]

@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 import yaml
 
 from . import rules
-from .model import Triple, _parse_document, _plain, _YamlDumper
+from .model import Triple, _IRI_SCHEME, _parse_document, _plain, _YamlDumper
 from .storage import check_scheme as _check_scheme
 from .storage import exists as _exists
 from .storage import is_remote as _is_remote
@@ -79,8 +79,9 @@ def reload(db) -> TrikeDB:
     # Parsing can fail when a person is halfway through an edit. Keep the
     # old snapshot and its token in that case, so reads never see an empty
     # graph and a later write still conflicts with the changed file.
-    for name in ("nodes_meta", "ontology", "predicate_descriptions_ja",
+    for name in ("nodes_meta", "ontology", "predicate_descriptions_ja", "predicate_iris",
                  "predicate_rules", "_triples", "workspace", "read_only",
+                 "_workspace_nested_members",
                  "_version", "_rdf_cache", "_index", "_index_len",
                  "_pidx", "_eidx", "_pidx_len", "_pending"):
         setattr(db, name, getattr(fresh, name))
@@ -211,6 +212,84 @@ def load(db) -> None:
         db._workflow_states = {str(wid): _workflow_state(db, str(wid)) for wid in workflows}
     db._loaded_content_hash = db.content_hash()
     return
+
+
+def _validate_nested_references(path, sections: dict, triples: list[dict]) -> None:
+    """Fail closed for the canonical nested format when strict loading is on."""
+    node_ids = {str(name) for name in (sections.get("nodes") or {})}
+    predicates = {str(name) for name in (sections.get("predicates") or {})}
+    errors = []
+    for group, declarations in (("nodes", sections.get("nodes") or {}),
+                                ("predicates", sections.get("predicates") or {})):
+        seen = {}
+        for name, declaration in declarations.items():
+            iri = declaration.get("iri") if isinstance(declaration, dict) else None
+            if not iri:
+                continue
+            iri = str(iri)
+            if not _IRI_SCHEME.match(iri) or any(char.isspace() for char in iri):
+                errors.append(f"{group}.{name}.iri must be an absolute IRI")
+            elif iri in seen:
+                errors.append(f"{group}.{name}.iri duplicates {group}.{seen[iri]}.iri")
+            else:
+                seen[iri] = name
+    for index, raw in enumerate(triples):
+        try:
+            row = Triple.from_dict(raw)
+        except (TypeError, ValueError) as exc:
+            errors.append(f"triples[{index}]: {exc}")
+            continue
+        if row.s not in node_ids:
+            errors.append(f"triples[{index}].s {row.s!r} is not declared under ontology.nodes")
+        literal_object = (raw.get("rdf_terms", {}).get("o", {}).get("kind") == "literal"
+                          if isinstance(raw, dict) else False)
+        if row.o not in node_ids and not literal_object and not any(c.isspace() for c in row.o):
+            errors.append(f"triples[{index}].o {row.o!r} is not declared under ontology.nodes")
+        if row.p not in predicates:
+            errors.append(f"triples[{index}].p {row.p!r} is not declared under ontology.predicates")
+    for node_id, metadata in (sections.get("nodes") or {}).items():
+        if not isinstance(metadata, dict):
+            continue
+        agent = metadata.get("agent")
+        if not isinstance(agent, dict):
+            continue
+        for output in agent.get("outputs", []) or []:
+            if str(output) not in node_ids:
+                errors.append(f"ontology.nodes.{node_id}.agent.outputs references undeclared node {output!r}")
+        for affected in agent.get("affects", []) or []:
+            if isinstance(affected, dict) and str(affected.get("concept", "")) not in node_ids:
+                errors.append(f"ontology.nodes.{node_id}.agent.affects references undeclared node {affected.get('concept')!r}")
+    if errors:
+        raise ValueError(f"{path}: nested ontology references must be declared:\n- "
+                         + "\n- ".join(errors[:30]))
+
+
+def validate_nested(db) -> None:
+    """Validate the authoring structure independently from audit and SHACL."""
+    if db.workspace:
+        if db._workspace_nested_members is not True:
+            raise ValueError(
+                f"{db.path}: strict nested validation requires every workspace "
+                "member to declare ontology.nodes and ontology.predicates"
+            )
+        sections = {
+            "nodes": db.nodes_meta,
+            "predicates": {p: rules.declaration(db, p) for p in db.ontology},
+        }
+    else:
+        source = db._source_document
+        if not isinstance(source, str):
+            raise ValueError(f"{db.path}: nested YAML source is required")
+        sections, nested = _source_sections(parse_source(source))
+        if (not nested or "nodes" not in sections
+                or "predicates" not in sections):
+            raise ValueError(
+                f"{db.path}: strict nested validation requires ontology.nodes "
+                "and ontology.predicates"
+            )
+    _validate_nested_references(
+        db.path, sections, [triple.to_dict() for triple in db._triples]
+    )
 
 
 def format_for_review(db, *, width: int = 80, workflows: bool = False):
@@ -353,6 +432,54 @@ def _compile_workflows(path, workflows: dict, existing_nodes: dict):
         if not isinstance(raw, dict):
             fail(where, "must be a mapping")
             continue
+        # Reference mode is the canonical nested YAML form: workflow and step
+        # metadata live in nodes, while this section only declares sequence.
+        steps = raw.get("steps")
+        if wid in existing_nodes and isinstance(steps, list):
+            if (existing_nodes[wid] or {}).get("type") != "workflow":
+                fail(where, f"node {wid!r} must have type: workflow")
+            step_ids = []
+            normalized = []
+            for index, item in enumerate(steps):
+                step_where = f"{where}.steps[{index}]"
+                if not isinstance(item, dict) or "id" not in item:
+                    fail(step_where, "must be a mapping with an id")
+                    continue
+                sid = str(item["id"])
+                if sid not in existing_nodes:
+                    fail(step_where, f"step {sid!r} must be declared under ontology.nodes")
+                    continue
+                if (existing_nodes[sid] or {}).get("type") != "process_step":
+                    fail(step_where, f"node {sid!r} must have type: process_step")
+                if sid in step_ids:
+                    fail(step_where, f"step id {sid!r} is listed more than once")
+                unknown = set(item) - {"id", "order", "next"}
+                if unknown:
+                    fail(step_where, "workflow references accept only id/order/next; move node metadata to ontology.nodes")
+                step_ids.append(sid)
+                normalized.append((sid, item))
+            if not normalized:
+                fail(where, "'steps:' must reference at least one declared process_step node")
+            for index, (sid, item) in enumerate(normalized, start=1):
+                triples.append({"s": wid, "p": "HAS_STEP", "o": sid,
+                                "order": item.get("order", index)})
+                next_value = item.get("next", "end" if index == len(normalized) else [])
+                targets = [] if next_value == "end" else ([next_value] if isinstance(next_value, (str, int)) else next_value)
+                if not isinstance(targets, list):
+                    fail(f"{where}.steps[{index - 1}].next", "must be a node id, list, or 'end'")
+                    continue
+                next_mode = (existing_nodes.get(sid) or {}).get("next_mode")
+                if next_mode not in (None, "choose_one"):
+                    fail(f"ontology.nodes.{sid}.next_mode", "must be choose_one")
+                if next_mode == "choose_one" and len(targets) < 2:
+                    fail(f"{where}.steps[{index - 1}]", "choose_one requires at least two next steps")
+                for target in targets:
+                    target_id = str(target)
+                    if target_id not in step_ids and target_id not in {str(x.get("id")) for x in steps if isinstance(x, dict)}:
+                        fail(f"{where}.steps[{index - 1}].next", f"unknown step id {target_id!r}")
+                    else:
+                        triples.append({"s": sid, "p": "NEXT_STEP", "o": target_id})
+            continue
         allowed = {"label", "summary", "description", "tags", "workflow_facets",
                    "properties", "steps"}
         extra = set(raw) - allowed
@@ -472,6 +599,7 @@ def load_workspace(db, graphs: dict) -> None:
     db.workspace = {str(k): str(v) for k, v in graphs.items()}
     db.read_only = True
     base_dir = None if _is_remote(db.path) else Path(db.path).parent
+    complete_nested_members = True
     for name, gpath in db.workspace.items():
         if not _is_remote(gpath) and base_dir is not None and not Path(gpath).is_absolute():
             gpath = str(base_dir / gpath)
@@ -491,10 +619,19 @@ def load_workspace(db, graphs: dict) -> None:
         # ask the instance rather than importing the class back — the one
         # place this module would otherwise have to know about db.py.
         sub = type(db)(gpath)
+        if not isinstance(sub._source_document, str):
+            complete_nested_members = False
+        else:
+            member_sections, is_nested = _source_sections(parse_source(sub._source_document))
+            if (not is_nested or "nodes" not in member_sections
+                    or "predicates" not in member_sections):
+                complete_nested_members = False
         for k, v in sub.ontology.items():
             db.ontology.setdefault(k, v)
         for k, v in sub.predicate_descriptions_ja.items():
             db.predicate_descriptions_ja.setdefault(k, v)
+        for k, v in sub.predicate_iris.items():
+            db.predicate_iris.setdefault(k, v)
         for k, rule in sub.predicate_rules.items():
             db.predicate_rules.setdefault(k, rule)
         for n, props in sub.nodes_meta.items():
@@ -503,6 +640,7 @@ def load_workspace(db, graphs: dict) -> None:
                 merged.setdefault(k, v)
         for t in sub:
             db._triples.append(Triple(t.s, t.p, t.o, {**t.attrs, "graph": name}, t.rdf_terms))
+    db._workspace_nested_members = complete_nested_members
     db._index = db._pidx = db._eidx = None
 
 
@@ -593,6 +731,24 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
         for wid_key, original in (source_sections.get("workflows") or {}).items():
             wid = str(wid_key)
             state = _workflow_state(db, wid)
+            reference_form = (
+                wid in (source_sections.get("nodes") or {})
+                and isinstance(original, dict)
+                and set(original) == {"steps"}
+                and isinstance(original.get("steps"), list)
+                and all(isinstance(step, dict)
+                        and set(step).issubset({"id", "order", "next"})
+                        for step in original["steps"])
+            )
+            if reference_form:
+                authored[wid_key] = _authored_workflow_refs(state)
+                steps = {link["o"] for link in state["membership"]}
+                hidden_memberships.update((t["s"], t["p"], t["o"])
+                                          for t in state["membership"])
+                hidden_successors.update((t["s"], t["p"], t["o"])
+                                         for t in state["successors"]
+                                         if t["s"] in steps and t["o"] in steps)
+                continue
             workflow = _authored_workflow(state)
             if workflow is None:
                 continue
@@ -701,3 +857,20 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
                                for wid in sections.get("workflows", {}) if str(wid) in db.nodes_meta}
     db._loaded_content_hash = db.content_hash()
     return target
+
+
+def _authored_workflow_refs(state: dict) -> dict:
+    """Serialize workflow structure while leaving declared node metadata intact."""
+    successors = {}
+    for link in state["successors"]:
+        successors.setdefault(link["s"], []).append(link["o"])
+    steps = []
+    for member in state["membership"]:
+        sid = member["o"]
+        step = {"id": sid}
+        if member.get("order") is not None:
+            step["order"] = member["order"]
+        targets = successors.get(sid, [])
+        step["next"] = targets[0] if len(targets) == 1 else targets or "end"
+        steps.append(step)
+    return {"steps": steps}

@@ -1,7 +1,6 @@
 # Fictional example data. Replace this file with your own reviewed graph.
 ontology:
   predicates:
-    HAS_PLAYBOOK: {description: "workflow -> Markdown Playbook applied to the workflow"}
     HAS_STEP: {description: "workflow -> step in that workflow"}
     NEXT_STEP: {description: "step -> next step"}
     USES:
@@ -10,6 +9,10 @@ ontology:
     WRITES_TO: {description: "workflow step -> data object written or updated by the step"}
     DOCUMENTED_IN: {description: "entity -> document describing it"}
     HAS_CONVENTION: {description: "entity -> operational or naming convention that applies to it"}
+    READ_PLAYBOOK:
+      description: workflow reads this playbook before execution
+      domain: workflow
+      range: playbook
   nodes:
     order-form: {type: document, label: Order form, description: A fictional intake form}
     review-guide:
@@ -55,40 +58,62 @@ ontology:
       description: Output structure used by the report publishing step.
       path: playbooks/template/daily-report.md
       priority: 20
+    daily-order-report:
+      type: workflow
+      label: Daily order report
+      summary: Check orders, publish complete ones, and request corrections for incomplete ones.
+    intake-orders:
+      type: process_step
+      label: Receive orders
+      description: Collect the form responses
+    check-orders:
+      type: process_step
+      label: Check orders
+      description: Send complete orders to reporting and return incomplete ones for correction
+    publish-report:
+      type: process_step
+      label: Publish report
+      description: Share the approved report
+      agent:
+        outputs: [report_id]
+        affects:
+          - {concept: report-table, operation: update, fields: [report_id]}
+    request-corrections:
+      type: process_step
+      label: Request corrections
+      description: Ask the requester to complete missing fields
+    weekly-catalog-review:
+      type: workflow
+      label: Weekly catalog review
+      summary: Review the example catalog and record corrections.
+    inspect-catalog:
+      type: process_step
+      label: Inspect catalog
+    record-changes:
+      type: process_step
+      label: Record changes
+    report_id:
+      type: document
+      label: Report identifier
   triples:
-    - {s: daily-order-report, p: HAS_PLAYBOOK, o: order-review-playbook}
-    - {s: daily-order-report, p: HAS_PLAYBOOK, o: order-review-agent}
-    - {s: daily-order-report, p: HAS_PLAYBOOK, o: report-format-playbook}
+    - {s: daily-order-report, p: READ_PLAYBOOK, o: order-review-playbook}
+    - {s: daily-order-report, p: READ_PLAYBOOK, o: order-review-agent}
+    - {s: daily-order-report, p: READ_PLAYBOOK, o: report-format-playbook}
     - {s: intake-orders, p: USES, o: order-form, prov: Example guide}
     - {s: check-orders, p: DOCUMENTED_IN, o: review-guide, prov: Example guide}
     - {s: check-orders, p: USES, o: order-quality-skill, prov: Example guide}
     - {s: publish-report, p: USES, o: example-report-mcp, prov: Example guide}
   workflows:
     daily-order-report:
-      label: Daily order report
-      summary: Check orders, publish complete ones, and request corrections for incomplete ones.
       steps:
         - id: intake-orders
-          label: Receive orders
-          description: Collect the form responses
           next: [check-orders]
         - id: check-orders
-          label: Check orders
-          description: Send complete orders to reporting and return incomplete ones for correction
           next: [publish-report, request-corrections]
         - id: publish-report
-          label: Publish report
-          description: Share the approved report
-          agent:
-            outputs: [report_id]
-            affects:
-              - {concept: report-table, operation: update, fields: [report_id]}
         - id: request-corrections
-          label: Request corrections
-          description: Ask the requester to complete missing fields
     weekly-catalog-review:
-      label: Weekly catalog review
-      summary: Review the example catalog and record corrections.
       steps:
-        - {id: inspect-catalog, label: Inspect catalog, next: [record-changes]}
-        - {id: record-changes, label: Record changes}
+        - id: inspect-catalog
+          next: [record-changes]
+        - id: record-changes

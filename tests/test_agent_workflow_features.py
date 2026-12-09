@@ -81,10 +81,12 @@ def test_select_returns_ranked_explainable_candidates_without_starting_run(tmp_p
     assert call(localized, "select", query="注文レポート")["candidates"][0]["id"] == "publish-report"
 
 
-def test_recommend_ranks_linked_playbooks_and_explains_the_match(tmp_path):
+@pytest.mark.parametrize("playbook_predicate", ["READ_PLAYBOOK", "HAS_PLAYBOOK"])
+def test_recommend_ranks_linked_playbooks_and_explains_the_match(
+        tmp_path, playbook_predicate):
     source = FLOW.replace(
         "    NEXT_STEP: step to next step",
-        "    NEXT_STEP: step to next step\n    HAS_PLAYBOOK: workflow to playbook",
+        f"    NEXT_STEP: step to next step\n    {playbook_predicate}: workflow to playbook",
     ).replace(
         "workflows:\n  publish-report:",
         "nodes:\n  report-playbook:\n    type: playbook\n    label: Report publishing guide\n"
@@ -92,7 +94,7 @@ def test_recommend_ranks_linked_playbooks_and_explains_the_match(tmp_path):
         "    path: playbooks/report.md\n    priority: 4\nworkflows:\n  publish-report:",
     ).replace(
         "workflows:\n  publish-report:",
-        "triples:\n  - {s: publish-report, p: HAS_PLAYBOOK, o: report-playbook}\n"
+        f"triples:\n  - {{s: publish-report, p: {playbook_predicate}, o: report-playbook}}\n"
         "workflows:\n  publish-report:",
     )
     path = tmp_path / "graph.yaml"

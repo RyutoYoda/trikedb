@@ -1,5 +1,29 @@
 ontology:
-  predicates: {}
+  predicates:
+    biology.breed_origin.breeds_originating_here: {}
+    broadcast.artist.content: {}
+    distilled_spirits.spirit_producing_region.distilleries: {}
+    education.academic.research_areas: {}
+    education.education.institution: {}
+    education.education.student: {}
+    food.beer_country_region.beers_from_here: {}
+    government.governmental_jurisdiction.agencies: {}
+    government.governmental_jurisdiction.governing_officials: {}
+    law.inventor.inventions: {}
+    medicine.disease.notable_people_with_this_condition: {}
+    medicine.notable_person_with_medical_condition.condition: {}
+    meteorology.cyclone_affected_area.cyclones: {}
+    military.military_combatant.military_conflicts: {}
+    olympics.olympic_athlete.medals_won: {}
+    olympics.olympic_medal_honor.medalist: {}
+    opera.opera_character.operas_appears_in: {}
+    organization.organization_founder.organizations_founded: {}
+    organization.organization_member.member_of: {}
+    periodicals.newspaper_circulation_area.newspapers: {}
+    royalty.chivalric_order_member.belongs_to_order: {}
+    symbols.name_source.namesakes: {}
+    symbols.namesake.named_after: {}
+    time.event.locations: {}
   nodes:
     Mysophobia: {type: medicine}
     Soviet occupation of the Baltic states: {type: location}
@@ -56,6 +80,24 @@ ontology:
     Northern Crusades: {type: location}
     Occupation of the Baltic states: {type: location}
     Túpac Amaru II: {type: symbols}
+    m.047_3yr: {}
+    m.04ddtry: {}
+    m.04yys71: {}
+    m.04yyxwj: {}
+    m.05kyq97: {}
+    m.07j9c3r: {}
+    m.07ygz5n: {}
+    m.08ssbfd: {}
+    m.09j37lx: {}
+    m.0h_h0_4: {}
+    m.0hc8n1r: {}
+    m.0hzjtlk: {}
+    m.0n0m72r: {}
+    m.0n11mw9: {}
+    m.0nf_wp2: {}
+    m.0rypt2m: {}
+    m.0zbg4_p: {}
+    m.0zbg51c: {}
   triples:
     - {s: Operation Bagration, p: time.event.locations, o: Baltic states}
     - {s: Baltic Offensive, p: time.event.locations, o: Baltic states}
