@@ -59,7 +59,7 @@ git で普通に差分が出て、人間が読めて、エージェントは本�
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-dark.png" width="1200" alt="公開Freebaseサンプルを表示するTrikeDBグラフUI" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="5つの関連グラフにまたがる会社の業務を表示するTrikeDBグラフUI" />
   </a>
 </p>
 

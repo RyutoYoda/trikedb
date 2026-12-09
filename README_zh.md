@@ -57,7 +57,7 @@ ontology:
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-dark.png" width="1200" alt="使用公开 Freebase 示例图谱的 TrikeDB 图形界面" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="展示五个关联图中公司业务的 TrikeDB 图谱界面" />
   </a>
 </p>
 

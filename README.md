@@ -68,7 +68,7 @@ page distinguishes supported W3C features from planned ones.
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-dark.png" width="1200" alt="TrikeDB graph UI exploring a public Freebase sample graph" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="TrikeDB graph UI exploring a company across five connected graphs" />
   </a>
 </p>
 
