@@ -6,9 +6,13 @@ import { parse } from "yaml";
 const dist = fileURLToPath(new URL("./dist/", import.meta.url));
 const workspaceRoot = new URL("../../workspace_split/", import.meta.url);
 await mkdir(dist, { recursive: true });
-for (const file of ["index.html", "app.css", "app.js", "editor_domain.js"]) {
+for (const file of ["index.html", "app.css", "app.js"]) {
   await copyFile(new URL(`../${file}`, import.meta.url), new URL(`./dist/${file}`, import.meta.url));
 }
+await copyFile(
+  new URL("../editor_domain.js", import.meta.url),
+  new URL("./dist/editor-domain.js", import.meta.url),
+);
 await copyFile(new URL("../../../src/trikedb/trikedb-horizontal.png", import.meta.url), new URL("./dist/logo.png", import.meta.url));
 
 const manifest = parse(await readFile(new URL("workspace.yaml", workspaceRoot), "utf8"));
