@@ -55,6 +55,12 @@ ontology:
   <a href="https://ryutoyoda.github.io/trikedb/">跨五张关联图探索一家公司的业务</a>
 </p>
 
+<p align="center">
+  <a href="https://ryutoyoda.github.io/trikedb/">
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-dark.png" width="1200" alt="使用公开 Freebase 示例图谱的 TrikeDB 图形界面" />
+  </a>
+</p>
+
 ## 安装
 
 如需在本地通过图形界面编辑并检查 YAML 差异，请参考只包含虚构数据的

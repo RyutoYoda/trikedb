@@ -66,6 +66,12 @@ page distinguishes supported W3C features from planned ones.
   <a href="https://ryutoyoda.github.io/trikedb/">explore one company across five connected graphs</a>
 </p>
 
+<p align="center">
+  <a href="https://ryutoyoda.github.io/trikedb/">
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-dark.png" width="1200" alt="TrikeDB graph UI exploring a public Freebase sample graph" />
+  </a>
+</p>
+
 ## Install
 
 Want a local visual editor with YAML diff review? See the fictional

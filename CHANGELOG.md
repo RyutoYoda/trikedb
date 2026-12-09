@@ -5,6 +5,11 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.2.5
+
+- Restore the graph-workbench screenshot in the PyPI project description using
+  TrikeDB's public Freebase demo graph. No private customer or company data is included.
+
 ## 2.2.4
 
 - Support both stateless MCP `2026-07-28` and the earlier handshake-based

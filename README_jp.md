@@ -57,6 +57,12 @@ git で普通に差分が出て、人間が読めて、エージェントは本�
   <a href="https://ryutoyoda.github.io/trikedb/">5つのグラフをまたいで会社の業務を見る</a>
 </p>
 
+<p align="center">
+  <a href="https://ryutoyoda.github.io/trikedb/">
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-dark.png" width="1200" alt="公開Freebaseサンプルを表示するTrikeDBグラフUI" />
+  </a>
+</p>
+
 ## インストール
 
 YAML差分を確認できるローカルの編集画面は、架空データだけを使う
