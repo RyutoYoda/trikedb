@@ -5,6 +5,11 @@
 # 実行時の操作履歴は専用セクションではなく、通常のトリプルに at/by/state/prov を付けます。
 # R2RMLマッピングとSHACLシェイプはそれぞれ標準のTurtleファイルで管理します。
 ontology:
+  # W3C語彙の長いIRIをprefix:localNameに短縮します。
+  prefixes:
+    pplan: "http://purl.org/net/p-plan#"
+    prov: "http://www.w3.org/ns/prov#"
+
   predicates:
     HAS_STEP:
       description: ワークフローと工程を結ぶ関係
@@ -18,20 +23,22 @@ ontology:
       range: playbook
     AFFECTED_BY:
       description: 対象に影響した変更イベント
-    "http://purl.org/net/p-plan#correspondsToStep":
+    "pplan:correspondsToStep":
       description: 実行アクティビティと計画上の工程の対応
-    "http://www.w3.org/ns/prov#used":
+    "prov:used":
       description: 実行アクティビティが利用した入力
-    "http://www.w3.org/ns/prov#wasAssociatedWith":
+    "prov:wasAssociatedWith":
       description: 実行アクティビティを担当したエージェント
-    "http://www.w3.org/ns/prov#wasGeneratedBy":
+    "prov:wasGeneratedBy":
       description: 出力を生成した実行アクティビティ
-    "http://www.w3.org/ns/prov#value":
+    "prov:value":
       description: RDFリテラルとして保持する値
 
   nodes:
-    # ノードの短い名前と、RDF上の識別子IRIを分けて書く案です。
-    # iri の読み込み・保存対応は、このサンプル形式に合意した後に全体へ適用します。
+    # type はグラフの色分け・ノード種別フィルターと詳細欄の種類表示に使います。
+    # label はグラフ上の表示名と詳細欄の見出しに使います（省略時はID）。
+    # description は詳細欄に表示されます。ここでは type → label → description の順にします。
+    # 記法案: YAML内では短い名前で参照し、iri にRDF上の正規識別子を書きます。
     accounts-payable-task:
       type: task
       label: 請求データを照合する業務
@@ -58,19 +65,19 @@ ontology:
       label: 月次請求レポート
       description: 照合済みのレポート。
     invoice-2042:
-      iri: "https://data.example.invalid/invoices/INV-2042"
-      type: "http://www.w3.org/ns/prov#Entity"
+      type: "prov:Entity"
       label: 請求書 INV-2042
+      iri: "https://data.example.invalid/invoices/INV-2042"
     run-2042:
+      type: "prov:Activity"
       iri: "https://data.example.invalid/runs/run-2042"
-      type: "http://www.w3.org/ns/prov#Activity"
     finance-reviewer:
+      type: "prov:Agent"
       iri: "https://data.example.invalid/agents/finance-reviewer"
-      type: "http://www.w3.org/ns/prov#Agent"
     reconciliation-event-2042:
-      iri: "https://data.example.invalid/events/reconciliation-2042"
       type: event
       label: 2026年12月の照合完了
+      iri: "https://data.example.invalid/events/reconciliation-2042"
 
   triples:
     # ノード同士の関係。ワークフローの工程との関係も通常のトリプルです。
@@ -95,23 +102,23 @@ ontology:
       state: approved
       prov: finance-close-runbook.md#reconciliation
 
-    # W3C P-Plan / PROV-O の述語や型は、絶対IRIでそのまま記述できます。
+    # prefixを使うと、W3C P-Plan / PROV-O の述語も短く記述できます。
     - s: run-2042
-      p: "http://purl.org/net/p-plan#correspondsToStep"
+      p: "pplan:correspondsToStep"
       o: reconcile-invoices
     - s: run-2042
-      p: "http://www.w3.org/ns/prov#used"
+      p: "prov:used"
       o: invoice-2042
     - s: run-2042
-      p: "http://www.w3.org/ns/prov#wasAssociatedWith"
+      p: "prov:wasAssociatedWith"
       o: finance-reviewer
     - s: invoice-report
-      p: "http://www.w3.org/ns/prov#wasGeneratedBy"
+      p: "prov:wasGeneratedBy"
       o: run-2042
 
     # rdf_terms を使うと、言語タグやdatatypeを含むRDFリテラルを保持できます。
     - s: invoice-report
-      p: "http://www.w3.org/ns/prov#value"
+      p: "prov:value"
       o: 承認済み
       rdf_terms:
         o:
@@ -126,6 +133,7 @@ ontology:
     monthly-billing-close:
       label: 月次請求レポートを作る
       summary: 請求書を照合して承認済みレポートを作成する。
+      # workflow の tags は、ワークフロー選択画面の「分類タグ」フィルターに使われます。
       tags: [finance, monthly-close]
       steps:
         - id: read-invoices
