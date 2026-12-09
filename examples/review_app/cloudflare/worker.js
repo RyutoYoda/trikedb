@@ -157,7 +157,7 @@ function validateGraph(graph) {
   for (const workflow of Object.values(graph.workflows)) {
     const local = new Set((workflow.steps || []).map((step) => step.id));
     for (const step of workflow.steps || []) {
-      if ((step.next || []).some((next) => !local.has(next))) throw new Error("Next step is missing");
+      if ((step.next || []).some((next) => next !== "end" && !local.has(next))) throw new Error("Next step is missing");
       const agent = step.agent;
       if (!agent) continue;
       if (!Array.isArray(agent.affects || [])) throw new Error("Invalid affects declaration");
@@ -207,6 +207,21 @@ async function demo(env, request) {
   return asset.json();
 }
 
+function selectedWorkspace(data, id) {
+  const workspace = id || data.default_workspace;
+  const selected = data.workspaces?.[workspace];
+  if (!selected) throw new Error("Unknown workspace");
+  return {
+    id: workspace,
+    ...selected,
+    workspaces: Object.entries(data.workspaces).map(([key, value]) => ({
+      id: key,
+      label: key.replaceAll("-", " ").replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase()),
+      file: value.file,
+    })),
+  };
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
@@ -216,21 +231,44 @@ export default {
       if (request.method === "GET" && path === "/api/history") return json({ commits: [] });
       const data = await demo(env, request);
       if (request.method === "GET" && path === "/api/meta") return json({ version: data.version });
-      if (request.method === "GET" && path === "/api/state") return json({ sha: data.sha, graph: data.graph, markdown_files: data.markdown_files || {}, publishing: false, demo: true, file: "demo.yaml" });
-      if (request.method === "POST" && path === "/api/pr") return fail(503, "GitHub publishing is available in the Docker example, not this public demo");
+      if (request.method === "GET" && path === "/api/state") {
+        let selected;
+        try {
+          selected = selectedWorkspace(data, new URL(request.url).searchParams.get("workspace"));
+        } catch {
+          return fail(400, "Unknown workspace");
+        }
+        return json({
+          sha: selected.sha,
+          graph: selected.graph,
+          markdown_files: selected.markdown_files,
+          publishing: false,
+          demo: true,
+          file: selected.file,
+          workspace: selected.id,
+          workspaces: selected.workspaces,
+        });
+      }
+      if (request.method === "POST" && path === "/api/pr") return fail(503, "GitHub PR publishing requires the self-hosted editor backend");
       if (request.method === "POST" && path === "/api/preview") {
         const raw = await request.text();
         if (raw.length > 65536) return fail(413, "Proposal is too large");
         const proposal = JSON.parse(raw);
-        if (proposal.base_sha !== data.sha) return fail(409, "Canonical YAML changed. Reload before editing.");
+        let selected;
+        try {
+          selected = selectedWorkspace(data, proposal.workspace);
+        } catch {
+          return fail(400, "Unknown workspace");
+        }
+        if (proposal.base_sha !== selected.sha) return fail(409, "Canonical YAML changed. Reload before editing.");
         const source = validText(proposal.source, "source", 1000);
         const reason = validText(proposal.reason, "reason", 2000);
         if (reason.length < 5 || !Array.isArray(proposal.operations) || proposal.operations.length < 1 || proposal.operations.length > 30) throw new Error("A source, reason, and 1-30 changes are required");
-        const updatedGraph = applyOperations(data.graph, proposal.operations, source);
+        const updatedGraph = applyOperations(selected.graph, proposal.operations, source);
         // The editor API uses a flattened graph object internally, but the
         // persisted authoring format keeps every section under ontology:.
         const updated = stringify(toNestedYaml(updatedGraph));
-        const files = { ...(data.markdown_files || {}) };
+        const files = { ...(selected.markdown_files || {}) };
         const changedFiles = {};
         for (const operation of proposal.operations) {
           if (operation.kind !== "node" || !["playbook", "skill"].includes(operation.type) || !Object.hasOwn(operation, "content")) continue;
@@ -242,10 +280,11 @@ export default {
           files[file] = operation.content;
         }
         const diffs = [];
-        if (data.yaml !== updated) diffs.push(createTwoFilesPatch("a/demo.yaml", "b/demo.yaml", data.yaml, updated));
-        for (const [file, content] of Object.entries(changedFiles)) diffs.push(createTwoFilesPatch(`a/${file}`, `b/${file}`, (data.markdown_files || {})[file] || "", content));
+        if (selected.yaml !== updated) diffs.push(createTwoFilesPatch(`a/${selected.file}`, `b/${selected.file}`, selected.yaml, updated));
+        const workspaceRoot = selected.file.slice(0, selected.file.lastIndexOf("/"));
+        for (const [file, content] of Object.entries(changedFiles)) diffs.push(createTwoFilesPatch(`a/${workspaceRoot}/${file}`, `b/${workspaceRoot}/${file}`, (selected.markdown_files || {})[file] || "", content));
         if (!diffs.length) throw new Error("No change");
-        return json({ base_sha: data.sha, preview_hash: await digest(data.sha + updated + JSON.stringify(changedFiles) + source + reason), diff: diffs.join("\n") });
+        return json({ base_sha: selected.sha, preview_hash: await digest(selected.id + selected.sha + updated + JSON.stringify(changedFiles) + source + reason), diff: diffs.join("\n") });
       }
       return fail(404, "Not found");
     } catch (error) {

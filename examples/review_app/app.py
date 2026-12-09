@@ -88,6 +88,8 @@ def _editor_graph(document: dict) -> dict:
     # references. In YAML, those fields live on the declared ontology nodes.
     for workflow in graph["workflows"].values():
         for step in workflow.get("steps", []):
+            if isinstance(step.get("next"), str):
+                step["next"] = [step["next"]]
             node = graph["nodes"].get(step.get("id"), {})
             for key in ("label", "description", "agent"):
                 if key in node:

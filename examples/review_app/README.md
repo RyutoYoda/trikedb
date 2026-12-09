@@ -1,30 +1,18 @@
 # TrikeDB ontology editor example
 
 This fictional browser app edits a TrikeDB graph and its linked Markdown files.
-It keeps edits as a local draft, shows a diff, and can optionally open a draft
-pull request through a GitHub App. It contains no company graph or credentials.
+The sample includes a workspace selector over Northstar Air's team graphs.
+Deploy the stateless UI preview to Cloudflare Workers, or deploy the full
+GitHub App-backed container to ECS or another container platform. It contains
+no company data or credentials.
 
 ![TrikeDB ontology editor with a fictional branching workflow](../../docs/edit_ontology.png)
 
-## Run the local example
-
-From the repository root:
-
-```sh
-docker compose -f examples/review_app/compose.yaml up --build -d
-```
-
-Open <http://127.0.0.1:8765/>. The local editor reads the multi-team
-`examples/workspace_split/workspace.yaml` manifest. Choose a workspace in the
-left sidebar to edit that team's YAML. Without GitHub configuration, changes
-remain in the browser; **Review changes** shows the proposed YAML and Markdown
-diff but cannot publish a pull request.
-
-Stop the app when finished:
-
-```sh
-docker compose -f examples/review_app/compose.yaml down
-```
+The container reads the multi-team `examples/workspace_split/workspace.yaml`
+manifest. Choose a workspace in the left sidebar to edit that team's YAML.
+The image supports GitHub App draft PR publishing and can run as an ECS service
+with the app credentials configured as secrets and persistent `/state` storage.
+The Compose file is used by CI; it is not required for a deployment.
 
 ## How the editor maps to YAML
 
@@ -55,9 +43,10 @@ The TrikeDB graph viewer explores the graph and filters node types and
 relationships. The editor changes the same YAML and its linked Markdown files.
 Use the viewer for graph-wide exploration and the editor for reviewed changes.
 
-The local Northstar Air sample includes multiple teams, workflows, Playbooks,
+The Northstar Air sample includes multiple teams, workflows, Playbooks,
 Skills, MCP server nodes, and shared agent resources. The Cloudflare read-only
-preview continues to use the compact `demo.yaml` sample.
+preview bundles those team graphs and supports workspace selection and diff
+preview.
 
 ## Optional GitHub App publishing
 
@@ -93,24 +82,23 @@ multiuser deployment, add authenticated access control and TLS in front of the
 service, scope each user's authorization, and record the authenticated identity
 in the PR. Do not expose the sample as an anonymous editor.
 
-## Cloudflare Workers preview
+## Cloudflare Workers deployment
 
-The Worker serves the same fictional editor as a public, stateless demo. It
-bundles the graph, linked Markdown, and editor assets; it validates changes and
-shows YAML/Markdown diffs. It has no GitHub App flow, persistent server drafts,
-or PR publishing. Do not include private names, data, or secrets in a graph
-deployed as Worker assets.
+The Worker serves the workspace-aware editor as a stateless, deployable preview.
+It bundles the fictional team graphs and linked Markdown, validates edits, and
+shows diffs for the selected workspace. It does not publish GitHub PRs; use the
+container backend for that. Do not include private names, data, or secrets in
+graph assets deployed to a public Worker.
 
 ```sh
 cd examples/review_app/cloudflare
 npm ci
 npx wrangler login   # once per Cloudflare account
-npm run dev          # local Worker at http://localhost:8787
 npm run deploy       # deploy to your workers.dev subdomain
 ```
 
 Choose an available Worker name in `wrangler.jsonc` before deploying. The
-build copies `index.html`, `app.css`, `app.js`, `editor_domain.js`, the logo,
-the fictional graph, and its linked Markdown into `dist/`. `dist/`,
+build bundles the workspace manifest's YAML files, Markdown resources, editor
+assets, and logo into `dist/`. `dist/`,
 `node_modules/`, Wrangler state, and local environment files are ignored by
 Git.
