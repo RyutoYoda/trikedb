@@ -528,7 +528,7 @@ def _modern_headers(method, name=None):
 
 def test_worker_serves_modern_mcp_discovery_and_cacheable_tools_list(tmp_path):
     files = _bundle_files()
-    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    files["workspace.yaml"] = files.pop("app.yaml")
     entry, _ = _load_entry_module(tmp_path, files)
     worker = entry.Default(env=types.SimpleNamespace(DEV_OPEN="1"))
 
@@ -558,7 +558,7 @@ def test_worker_serves_modern_mcp_discovery_and_cacheable_tools_list(tmp_path):
 
 def test_worker_validates_modern_mcp_request_headers_and_protocol_versions(tmp_path):
     files = _bundle_files()
-    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    files["workspace.yaml"] = files.pop("app.yaml")
     entry, _ = _load_entry_module(tmp_path, files)
     worker = entry.Default(env=types.SimpleNamespace(DEV_OPEN="1"))
     message = _modern_request("tools/list")
@@ -586,7 +586,7 @@ def test_worker_validates_modern_mcp_request_headers_and_protocol_versions(tmp_p
 
 def test_worker_modern_tool_call_result_and_method_not_found_status(tmp_path):
     files = _bundle_files()
-    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    files["workspace.yaml"] = files.pop("app.yaml")
     entry, _ = _load_entry_module(tmp_path, files)
     worker = entry.Default(env=types.SimpleNamespace(DEV_OPEN="1"))
 
@@ -622,7 +622,7 @@ def test_worker_modern_tool_call_result_and_method_not_found_status(tmp_path):
 
 def test_worker_keeps_legacy_initialize_compatibility_over_http(tmp_path):
     files = _bundle_files()
-    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    files["workspace.yaml"] = files.pop("app.yaml")
     entry, _ = _load_entry_module(tmp_path, files)
     worker = entry.Default(env=types.SimpleNamespace(DEV_OPEN="1"))
     request = {"jsonrpc": "2.0", "id": 5, "method": "initialize",
@@ -799,7 +799,7 @@ def _load_entry_module(tmp_path, files):
 def test_worker_entry_restores_bundle_assets_lost_with_the_snapshot(tmp_path):
     """_ensure_assets() must put the files back before a request reads them."""
     files = _bundle_files()
-    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    files["workspace.yaml"] = files.pop("app.yaml")
     entry, graph_dir = _load_entry_module(tmp_path, files)
 
     assert (graph_dir / "playbooks" / "guide.md").is_file()
@@ -808,7 +808,7 @@ def test_worker_entry_restores_bundle_assets_lost_with_the_snapshot(tmp_path):
 
     entry._ensure_assets()
 
-    assert (graph_dir / "trike_workspace.yaml").is_file()
+    assert (graph_dir / "workspace.yaml").is_file()
     assert (graph_dir / "playbooks" / "guide.md").read_text(
         encoding="utf-8") == files["playbooks/guide.md"]
 
@@ -823,7 +823,7 @@ def test_worker_entry_refuses_a_graph_file_that_is_not_in_the_bundle(tmp_path):
 
 def test_worker_mcp_schema_and_instructions_expose_global_task_bootstrap(tmp_path):
     files = _bundle_files()
-    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    files["workspace.yaml"] = files.pop("app.yaml")
     entry, _ = _load_entry_module(tmp_path, files)
     tool = next(tool for tool in entry.TOOLS if tool["name"] == "agent_workflow")
 
@@ -846,7 +846,7 @@ def test_worker_mcp_schema_and_instructions_expose_global_task_bootstrap(tmp_pat
 
 def test_worker_origin_policy_and_tool_response_version_shape(tmp_path):
     files = _bundle_files()
-    files["trike_workspace.yaml"] = files.pop("app.yaml")
+    files["workspace.yaml"] = files.pop("app.yaml")
     entry, _ = _load_entry_module(tmp_path, files)
 
     assert entry._origin_allowed(RequestIdentity({"Origin": "https://worker.example"}))

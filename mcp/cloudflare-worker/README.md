@@ -26,13 +26,13 @@ Needs a Cloudflare account, [`uv`](https://docs.astral.sh/uv/), and
 `npx`. From this directory:
 
 ```bash
-python3 tools/embed_graph.py     # bundles examples/graphs/trike by default
+python3 tools/embed_graph.py     # bundles examples/workspace_split by default
 uv run pywrangler deploy
 npx wrangler secret put AUTH_TOKEN     # reads from stdin
 ```
 
-That publishes the demo graph — a fictional homeware retailer, 567
-triples across five member graphs — at
+That publishes the demo graph — a fictional airline with separate
+Accounting, Data, Application Engineering, Sales, People and Crew Operations, and Product Design graphs — at
 `https://trikedb-mcp.<your-subdomain>.workers.dev`. MCP uses `POST /`.
 `GET /` returns 405 because this server does not provide an SSE stream;
 `GET /health` returns a health check with the triple count. If a browser-based
@@ -114,7 +114,7 @@ it does not implement resources, prompts, subscriptions, server-initiated
 streams, or external MCP tool execution.
 
 To serve your own graph instead, point the embed script at it and
-redeploy. If your entry file is not named `trike_workspace.yaml`, change
+redeploy. If your entry file is not named `workspace.yaml`, change
 `GRAPH_FILE` in `src/entry.py` to match, and update the `instructions` in
 both `server/discover` (modern clients) and `initialize` (legacy clients) —
 that text is the first thing a model reads about your graph.

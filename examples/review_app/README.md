@@ -54,8 +54,9 @@ Use the viewer for graph-wide exploration and the editor for reviewed changes.
 The fictional sample includes a global baseline, workflow Playbooks, a
 agent role profile, a required Skill, an output template, and an MCP
 server node. Its model preference is advisory; TrikeDB does not switch models.
-The MCP server is not connected by this sample. See
-[`../advanced/agent_resources/`](../advanced/agent_resources/) for the corresponding workflow example.
+The MCP server is not connected by this sample. See the [Northstar Air
+workspace](../workspace_split/workspace.yaml) for the complete multi-team
+workflow and agent-resource example.
 
 ## Optional GitHub App publishing
 

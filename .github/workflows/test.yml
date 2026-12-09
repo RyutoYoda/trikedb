@@ -65,7 +65,7 @@ jobs:
           python-version: "3.13"
       - run: pip install -e "."
       - run: |
-          python -m trikedb.cli check examples/graphs/trike/trike_workspace.yaml --html docs/index.html
+          python -m trikedb.cli check examples/workspace_split/workspace.yaml --html docs/index.html
 
   browser-smoke:
     runs-on: ubuntu-latest

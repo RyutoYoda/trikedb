@@ -52,12 +52,12 @@ ontology:
 
 <p align="center">
   <b>在线演示</b> —
-  <a href="https://ryutoyoda.github.io/trikedb/">跨五张关联图探索一家公司的业务</a>
+  <a href="https://ryutoyoda.github.io/trikedb/">探索六个团队及其共享的公司知识图谱</a>
 </p>
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="展示五个关联图中公司业务的 TrikeDB 图谱界面" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="展示财务、数据、应用开发、销售、人事和设计六个团队的 TrikeDB 图谱界面" />
   </a>
 </p>
 
@@ -356,7 +356,7 @@ Google Docs 可以直接导出 Markdown（文件 → 下载 → Markdown），�
 - [docs/REFERENCE_zh.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_zh.md) — 每个功能、文件格式，以及兼容性与安全性约定 · [English](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md) · [日本語](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_jp.md)
 - [docs/ARCHITECTURE_zh.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE_zh.md) — 分层结构，以及新代码该放在哪里
 - [docs/SCALING.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/SCALING.md) — 1k / 10k / 100k 三元组下的实测边界
-- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — 从[完整 YAML 模板](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml)、[Quickstart notebook](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)或[拆分 YAML 的 Workspace 示例](https://github.com/RyutoYoda/trikedb/tree/main/examples/workspace_split)开始
+- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — 先从同时作为在线演示的 [Northstar Air Workspace](https://github.com/RyutoYoda/trikedb/tree/main/examples/workspace_split) 开始，再查看[完整 YAML 模板](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml)或 [Quickstart notebook](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)
 - [evals/](https://github.com/RyutoYoda/trikedb/tree/main/evals) — 抽取案例、评分器，以及用来对照的基线
 - [CONTRIBUTING.md](https://github.com/RyutoYoda/trikedb/blob/main/CONTRIBUTING.md) — 如何跑测试，以及一个好的 pull request 长什么样
 

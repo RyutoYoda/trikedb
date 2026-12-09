@@ -1,0 +1,24 @@
+# Shared agent guidance. priority 100 makes this global Playbook run first.
+ontology:
+  predicates:
+    APPLIES_TO:
+      description: global guidance applies to this organization
+      domain: playbook
+      range: company
+    READ_PLAYBOOK:
+      description: workflow reads a Markdown playbook before execution
+      domain: workflow
+      range: playbook
+  nodes:
+    northstar-air:
+      type: company
+      label: Northstar Air
+    company-wide-agent-baseline:
+      type: playbook
+      scope: global
+      label: Company-wide agent baseline
+      description: Shared privacy, evidence, and change-safety rules for every workflow.
+      path: resources/playbooks/company-agent-baseline.md
+      priority: 100
+  triples:
+    - {s: company-wide-agent-baseline, p: APPLIES_TO, o: northstar-air}
