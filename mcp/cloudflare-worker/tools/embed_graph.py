@@ -15,8 +15,8 @@ commit it. Re-run this whenever the graph changes, then deploy:
 
 Every top-level *.yaml is embedded, which is what a workspace needs. Markdown
 files are included for global playbooks (``scope: global``), workflow-linked
-playbooks (``HAS_PLAYBOOK``), and locally linked skills (``USES``); unrelated
-documents are not silently shipped.
+playbooks (``READ_PLAYBOOK``; legacy ``HAS_PLAYBOOK`` is also read), and
+locally linked skills (``USES``); unrelated documents are not silently shipped.
 """
 
 import pathlib
@@ -51,7 +51,8 @@ def _playbook_paths(source: pathlib.Path, graph_path: pathlib.Path) -> set[pathl
         raise ValueError(f"{graph_path}: triples must be a list")
     linked_playbooks = {
         triple.get("o") for triple in triples
-        if isinstance(triple, dict) and triple.get("p") == "HAS_PLAYBOOK"
+        if isinstance(triple, dict)
+        and triple.get("p") in {"READ_PLAYBOOK", "HAS_PLAYBOOK"}
     }
     linked_skills = {
         triple.get("o") for triple in triples

@@ -33,8 +33,12 @@ npx wrangler secret put AUTH_TOKEN     # reads from stdin
 
 That publishes the demo graph — a fictional homeware retailer, 567
 triples across five member graphs — at
-`https://trikedb-mcp.<your-subdomain>.workers.dev`. `GET /` returns a
-health check with the triple count; MCP itself is the `POST`.
+`https://trikedb-mcp.<your-subdomain>.workers.dev`. MCP uses `POST /`.
+`GET /` returns 405 because this server does not provide an SSE stream;
+`GET /health` returns a health check with the triple count. If a browser-based
+MCP client sends an `Origin` header, allow its exact origin with the Worker
+variable `ALLOWED_ORIGINS` (comma-separated for multiple origins). Requests
+without `Origin` and same-origin requests need no allowlist entry.
 
 The token is not an optional third step. With neither `AUTH_TOKEN` nor
 `DEV_OPEN` set, every request is refused with 401, health check included
@@ -89,23 +93,31 @@ authenticated email gets a separate ledger scope. A shared bearer token gives
 its holders a shared scope. Do not use
 `DEV_OPEN` for private workflows or a public route with D1 enabled.
 
-This Worker uses the published `trikedb` package. Before deploying this
-feature, publish a TrikeDB release that contains the workflow snapshot and
-restore API, then regenerate the Worker dependency lock to that release.
+This Worker uses the published `trikedb` package. After TrikeDB 2.2.4 is
+published, regenerate the Worker dependency lock so its Pyodide lock resolves
+that release before deploying this feature.
 
-A shared token is the right size for a graph you would not mind losing,
-and it is the wrong size twice over: a secret in a header is fine, but
-ChatGPT's custom connectors will not accept one at all — they require
-OAuth 2.1 with dynamic client registration. For a graph with anything
-private in it, or any client that insists on OAuth, see
-[AUTH.md](AUTH.md), which puts Cloudflare Access in front of this Worker
-and leaves authorization out of the code entirely. It is still free.
+A shared token is suitable only when every caller can securely store and
+send the same secret. ChatGPT's custom MCP setup now offers authentication
+choices; the exact methods supported by its UI can change, so do not treat
+this bearer-token quick start as a universal ChatGPT setup. For per-user
+OAuth through Cloudflare Access, see [AUTH.md](AUTH.md); it records a dated
+deployment walkthrough and links to Cloudflare's current MCP authorization
+guide.
+
+**Protocol support is dual-era.** The Worker supports the stateless
+`2026-07-28` protocol, including `server/discover`, per-request metadata,
+request-header validation, cache hints, and modern result envelopes. It also
+retains handshake compatibility for `2025-03-26`, `2025-06-18`, and
+`2025-11-25` clients. It advertises only its implemented tools capability;
+it does not implement resources, prompts, subscriptions, server-initiated
+streams, or external MCP tool execution.
 
 To serve your own graph instead, point the embed script at it and
 redeploy. If your entry file is not named `trike_workspace.yaml`, change
-`GRAPH_FILE` in `src/entry.py` to match, and replace the `instructions`
-string in `initialize` — that text is the first thing a model reads about
-your graph.
+`GRAPH_FILE` in `src/entry.py` to match, and update the `instructions` in
+both `server/discover` (modern clients) and `initialize` (legacy clients) —
+that text is the first thing a model reads about your graph.
 
 ```bash
 python3 tools/embed_graph.py path/to/your/graphs
@@ -153,17 +165,19 @@ that's the `override-dependencies` line in `pyproject.toml`. What's left
 Three more decisions follow from the host:
 
 **No MCP SDK.** It pulls in uvicorn and starlette, which want sockets
-Workers does not have; the import fails before your code runs. Streamable
-HTTP is one POST carrying JSON-RPC, so `handle()` answers `initialize`,
-`tools/list` and `tools/call` itself, in about a hundred lines. The cost
-is that the tool table is written out by hand instead of derived from
-decorated functions.
+Workers does not have; the import fails before your code runs. This sample
+implements the stateless `2026-07-28` Streamable HTTP protocol and the earlier
+handshake-based `2025-03-26`, `2025-06-18`, and `2025-11-25` revisions. Each
+request is handled independently; GET returns 405 because the Worker does not
+provide an SSE stream. The cost is that the tool table is written out by hand
+instead of derived from decorated functions.
 
 **The graph is a Python module, not a file.** Workers ships code, not
 files. Pyodide does provide an in-memory filesystem, so `entry.py` writes
 the embedded strings out at import time and opens them normally. Every
 top-level YAML is embedded together. Markdown is included when its
-`type: playbook` node is global (`scope: global`) or linked by `HAS_PLAYBOOK`,
+`type: playbook` node is global (`scope: global`) or linked by `READ_PLAYBOOK`
+(`HAS_PLAYBOOK` remains a legacy alias),
 or when its local `type: skill` node is linked by `USES`; unrelated documents
 are excluded. Relative paths are preserved for the workflow reader. Remote URL
 skills are not supported in this Worker.

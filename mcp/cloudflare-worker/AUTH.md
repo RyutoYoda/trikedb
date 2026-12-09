@@ -5,12 +5,12 @@ enough for a graph you would not mind losing. It is not enough for two
 situations that arrive quickly: a graph with anything private in it, and a
 client that refuses shared tokens outright.
 
-The second one is not a quality problem you can implement your way out of.
-**ChatGPT's custom connectors require OAuth 2.1 with dynamic client
-registration (RFC 7591) for any authenticated remote MCP server. There is
-no field for a static bearer token.** A server that only speaks bearer
-tokens cannot be connected from that client at all, no matter how carefully
-the token is handled.
+Some clients need OAuth instead of a shared token. Client authentication and
+registration support varies by client and changes over time. The exact
+client-registration method is not a stable setup contract: the Cloudflare
+Access behavior below was measured before later MCP authorization changes.
+Do not treat old observations about dynamic client registration (DCR) as
+current requirements.
 
 This page is the other route: put Cloudflare Access in front of the Worker
 and turn on its Managed OAuth, so the proxy is the OAuth authorization
@@ -29,9 +29,15 @@ Server cost stays zero. Zero Trust is free up to 50 users and Managed OAuth
 is included. The one unavoidable cost is a domain name, for the reason in
 step 1.
 
-Everything below was run against a live deployment on 2026-10-03. Cloudflare
-calls Managed OAuth a beta, so treat the specifics as a snapshot rather than
-a contract — the shapes will outlive the details.
+Everything below was run against a live deployment on 2026-10-03. It is a
+historical walkthrough of Cloudflare Access Managed OAuth, not a current
+Cloudflare product contract. Cloudflare's separate Workers OAuth Provider
+reached v1 in October 2026 and supports the MCP `2026-07-28` authorization
+revision, client ID metadata documents, and optional DCR for older clients.
+See [Cloudflare's current MCP authorization guide](https://developers.cloudflare.com/agents/model-context-protocol/protocol/authorization/)
+and [Workers OAuth Provider v1 announcement](https://developers.cloudflare.com/changelog/post/2026-10-01-workers-oauth-provider-1x/)
+before choosing a new deployment. The detailed dashboard steps and API fields
+below are retained as dated observations and may have changed.
 
 ## Why not a shared token
 
@@ -47,9 +53,10 @@ if header == f"Bearer {token}":
 return f"/{token}" in request.url    # token in the path
 ```
 
-**Major clients will not speak it.** The incompatibility above. This one is
-decisive, because it is a specification mismatch and not something better
-code fixes.
+**It is not OAuth.** A client that supports only an OAuth connection cannot
+use a shared bearer token. Use an OAuth authorization server for that client;
+the current Cloudflare Workers OAuth Provider is a separate option from the
+historical Access Managed OAuth walkthrough below.
 
 **A secret in the path cannot be kept.** The path branch exists because some
 connector UIs cannot attach a header, and it puts the secret into access
@@ -386,13 +393,13 @@ claude mcp add --transport http my-graph https://mcp.example.com/mcp
 npx -y mcp-remote@latest https://mcp.example.com/mcp   # for clients without OAuth
 ```
 
-In ChatGPT's custom connector: the URL, authentication "OAuth", client
-registration "Dynamic client registration (DCR)". Leave the header field
-empty.
-
-> ChatGPT also offers CIMD (client identifier metadata document), which is
-> greyed out unless the server advertises support. Cloudflare's Managed
-> OAuth does not, so DCR is the choice.
+The following is only the ChatGPT client-registration choice observed during
+the 2026-10-03 deployment: OAuth with Dynamic Client Registration (DCR).
+Client setup options and Cloudflare's authorization products have changed
+since then. Do not treat that observation as a current setup requirement.
+Check the [current ChatGPT custom MCP instructions](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+and [Cloudflare's current MCP authorization guide](https://developers.cloudflare.com/agents/model-context-protocol/protocol/authorization/)
+when configuring a new connection.
 
 Creating ChatGPT connectors needs a paid plan. The server does not care —
 VS Code's built-in MCP client, Claude Code, and `mcp-remote` all speak OAuth
@@ -405,15 +412,15 @@ next step, and the structural point is that **it changes nothing above the
 proxy**:
 
 ```
-MCP client ──OAuth 2.1 + DCR──▶ Access ──▶ this Worker
+MCP client ──OAuth──▶ Access ──▶ this Worker
                                    │
                                    ▼  only this layer is swappable
                                  IdP: one-time PIN, Google, GitHub, SAML, OIDC…
 ```
 
-Dynamic registration, discovery, the allowlist and the Worker's code are all
-unchanged. Existing connectors do not need to be recreated. Only the
-sign-in screen differs.
+The identity-provider change affects sign-in. Client registration and
+discovery behavior depend on the OAuth product and MCP client; the deployment
+observations on this page are historical.
 
 1. Google Cloud Console → OAuth 2.0 client, Application type **Web application**
 2. Authorized redirect URI:

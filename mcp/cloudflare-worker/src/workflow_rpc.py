@@ -14,13 +14,14 @@ def _result(rpc_id, payload):
 
 
 async def handle_async(message, graph, base_handler, ledger=None, owner="",
-                       state_root=None):
+                       state_root=None, protocol_version="2025-11-25"):
     """Dispatch workflow calls asynchronously; delegate other RPC to the host."""
     if isinstance(message, list):
         responses = []
         for item in message:
             response = await handle_async(
-                item, graph, base_handler, ledger, owner, state_root
+                item, graph, base_handler, ledger, owner, state_root,
+                protocol_version,
             )
             if response is not None:
                 responses.append(response)
@@ -32,18 +33,20 @@ async def handle_async(message, graph, base_handler, ledger=None, owner="",
             payload = await handle_agent_workflow(
                 graph, ledger, params.get("arguments") or {}, owner, state_root
             )
-            return _result(message.get("id"), {
+            result = {
                 "content": [{"type": "text", "text": json.dumps(
                     payload, ensure_ascii=False, indent=2
                 )}],
-                "structuredContent": payload if isinstance(payload, dict) else {"result": payload},
-            })
+            }
+            if protocol_version != "2025-03-26":
+                result["structuredContent"] = payload if isinstance(payload, dict) else {"result": payload}
+            return _result(message.get("id"), result)
         except Exception as exc:
             return _result(message.get("id"), {
                 "content": [{"type": "text", "text": f"{type(exc).__name__}: {exc}"}],
                 "isError": True,
             })
-    return base_handler(message)
+    return base_handler(message, protocol_version)
 
 
 def workflow_owner(request, dev_open=False, configured_token=None,
