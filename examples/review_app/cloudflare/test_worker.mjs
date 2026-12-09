@@ -15,7 +15,8 @@ assert.match(editorModule, /COMMON_NODE_TYPES/);
 assert.equal(relationLabel("READ_PLAYBOOK", "ja", {
   predicates: { READ_PLAYBOOK: { description: "workflow must read this Markdown playbook" } },
 }), "READ_PLAYBOOK");
-assert.equal(relationLabel("READ", "ja"), "読む");
+assert.equal(relationLabel("READ", "ja"), "READ");
+assert.equal(relationLabel("WRITES_TO", "en"), "WRITES_TO");
 const env = {
   ASSETS: {
     async fetch() { return Response.json(data); },

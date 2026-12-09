@@ -5,17 +5,6 @@ const COMMON_NODE_TYPES = [
   "rule", "workflow", "mcp_server", "playbook", "skill",
 ];
 
-const RELATION_LABELS = {
-  USES: { en: "Uses", ja: "使う" },
-  READ: { en: "Reads", ja: "読む" },
-  READS: { en: "Reads", ja: "読む" },
-  READS_FROM: { en: "Reads from", ja: "読む" },
-  WRITES_TO: { en: "Writes to", ja: "書き込む" },
-  DOCUMENTED_IN: { en: "Reference", ja: "参考にする" },
-  HAS_CONVENTION: { en: "Follows procedure", ja: "規約・手順に従う" },
-  USES_MECHANISM: { en: "Uses as a mechanism", ja: "仕組みとして使う" },
-};
-
 // Relationships that make sense when attaching an item to a workflow step.
 // Other ontology predicates (events, ownership, pipeline flow, etc.) remain
 // available in the general graph editor, not in this focused picker.
@@ -41,11 +30,9 @@ export function suggestedNodeType(predicate) {
   })[predicate] || "concept";
 }
 
-export function relationLabel(predicate, language = "en", ontology = {}) {
-  const known = RELATION_LABELS[predicate]?.[language];
-  if (known) return known;
-  // Descriptions explain a predicate; they are not edge labels. Keep the map
-  // compact by showing the declared predicate name (or the local IRI term).
+export function relationLabel(predicate) {
+  // Keep edge labels compact and consistent. Predicate descriptions belong in
+  // the details panel, while every edge displays its declared name.
   const name = String(predicate || "").split(/[\/#:]/).filter(Boolean).at(-1) || "";
   return name.toUpperCase();
 }
@@ -56,7 +43,7 @@ export function relationChoices(graph, language = "en") {
     .filter((predicate) => Object.hasOwn(declared, predicate))
     .map((predicate) => ({
       value: predicate,
-      label: relationLabel(predicate, language, graph?.ontology),
+      label: relationLabel(predicate),
     }));
 }
 

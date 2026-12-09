@@ -47,9 +47,9 @@ def main():
         assert dialog.locator(".step-related").is_visible()
         dialog.locator(".step-related button").last.click()
         relationship_labels = dialog.locator('[name="p"] option').all_text_contents()
-        assert "読む" in relationship_labels
-        assert "書き込む" in relationship_labels
-        assert not any(label.startswith("データを") for label in relationship_labels)
+        assert "READ" in relationship_labels
+        assert "WRITES_TO" in relationship_labels
+        assert all(label == label.upper() for label in relationship_labels)
         page.locator("#edit-dialog .icon-close").click()
 
         # New steps get an internal ID from their display name; people do not
