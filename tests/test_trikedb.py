@@ -665,8 +665,14 @@ def test_a_condition_can_span_more_than_one_step(tmp_path):
 
     # and a hand-edited file, where the write path never ran at all, is read
     # back the same way — audit asks db._unmet the very same question
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write("- {s: Bo, p: REVIEWED, o: Mug, at: '2025-05-01', by: Bo}\n")
+    from trikedb.yaml_source import _roundtrip_yaml
+    parser = _roundtrip_yaml()
+    document = parser.load(path.read_text(encoding="utf-8"))
+    document["ontology"]["triples"].append(
+        {"s": "Bo", "p": "REVIEWED", "o": "Mug", "at": "2025-05-01", "by": "Bo"}
+    )
+    with path.open("w", encoding="utf-8") as fh:
+        parser.dump(document, fh)
     unmet = [f for f in TrikeDB(path).audit() if f["kind"] == "precondition-unmet"]
     assert len(unmet) == 1 and "Bo REVIEWED Mug" in unmet[0]["detail"]
 
@@ -756,6 +762,7 @@ def test_examples_load_and_query():
     examples = Path(__file__).resolve().parent.parent / "examples" / "graphs"
     acme = TrikeDB(examples / "acme" / "acme_pipeline.yaml")
     assert set(acme.ontology) == {
+        "HAS_STEP", "NEXT_STEP",
         "PROVIDES", "INGESTS_TO", "AFFECTED_BY", "RESTARTED",
         "SUPPLEMENTS", "MIGRATED_TO", "USES_JOB", "WRITES_TABLE",
         "REVIEWS_TABLE", "USES_PLATFORM", "IMPLEMENTS_MODEL",

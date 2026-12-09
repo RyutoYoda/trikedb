@@ -213,7 +213,7 @@ def load(db) -> None:
     return
 
 
-def format_for_review(db, *, width: int = 100, workflows: bool = False):
+def format_for_review(db, *, width: int = 80, workflows: bool = False):
     """Make source YAML readable without changing its graph facts."""
     if db._source_document is None or _serialization(db.path) == "json":
         raise ValueError("format requires an existing YAML graph file")
@@ -547,13 +547,15 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
         target = path if _is_remote(path) else Path(path)
     if target is None:
         raise ValueError("no path given and TrikeDB was created without one")
+    original_source_text = db._source_document
     if (width is None and target == db.path
-            and isinstance(db._source_document, str)
-            and _source_sections(_source_tree(db))[1]
+            and isinstance(original_source_text, str)
+            and _source_sections(parse_source(original_source_text))[1]
             and db._loaded_content_hash == db.content_hash()):
         # A round-trip YAML parser may change indentation or fold long lines
         # even when the graph did not change. Keep the original bytes exactly.
-        db._version = _write_text(target, db._source_document, expect=db._version)
+        db._version = _write_text(target, original_source_text, expect=db._version)
+        db._source_document = original_source_text
         return target
     doc: dict = {}
     if db.ontology:
@@ -656,11 +658,14 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
         if text is None:
             formatter = _roundtrip_yaml()
             formatter.allow_unicode = True
-            formatter.width = width if width is not None else 4096
+            # Keep scalar IDs and IRIs on one line. The review width controls
+            # when flow collections expand; wrapping a long plain key can
+            # silently turn a valid node ID into invalid YAML.
+            formatter.width = 4096
             formatter.indent(mapping=2, sequence=4, offset=2)
             output = StringIO()
             formatter.dump(source, output)
-            text = output.getvalue()
+            text = "\n".join(line.rstrip() for line in output.getvalue().splitlines()) + "\n"
     else:
         yaml_doc = {
             "ontology": {
