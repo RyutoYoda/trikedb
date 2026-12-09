@@ -1,0 +1,5 @@
+# A read-only union of independently maintained graph files.
+# Paths are relative to this manifest.
+graphs:
+  billing: billing.yaml
+  data-platform: data-platform.yaml
