@@ -190,10 +190,12 @@ def _local_playbook_path(reference: str, graph_path) -> Path:
 
 def _workflow_playbooks(db, workflow_id: str) -> list[dict]:
     playbooks = []
-    for edge in db.triples(s=workflow_id, p="HAS_PLAYBOOK"):
+    edges = [*db.triples(s=workflow_id, p="HAS_PLAYBOOK"),
+             *db.triples(s=workflow_id, p="READ_PLAYBOOK")]
+    for edge in edges:
         source = db.node(edge.o)
         if source.get("type") != "playbook":
-            raise ValueError(f"playbook {edge.o!r}: HAS_PLAYBOOK target must have type playbook")
+            raise ValueError(f"playbook {edge.o!r}: HAS_PLAYBOOK/READ_PLAYBOOK target must have type playbook")
         if "path" not in source or "url" in source:
             raise ValueError(f"playbook {edge.o!r}: declare exactly one local path")
         priority = source.get("priority", 0)
@@ -332,7 +334,8 @@ def _select_workflows(db, query: str, *, include_playbooks: bool = False) -> lis
     # so NFKC normalization and Japanese partial matches remain consistent.
     playbook_pattern = """
           OPTIONAL {
-            ?workflow t:HAS_PLAYBOOK ?playbook .
+            ?workflow ?playbookPredicate ?playbook .
+            VALUES ?playbookPredicate { t:HAS_PLAYBOOK t:READ_PLAYBOOK }
             ?playbook t:type "playbook" .
             OPTIONAL { ?playbook t:label ?playbookLabel }
             OPTIONAL { ?playbook t:description ?playbookDescription }

@@ -126,6 +126,14 @@ def declare_predicate(db, name: str, value: Any, *,
     """
     if keep_existing and name in db.ontology:
         return
+    iri = value.get("iri") if isinstance(value, dict) else None
+    if iri:
+        iri = str(iri)
+        if not _IRI_SCHEME.match(iri) or any(char.isspace() for char in iri):
+            raise OntologyError(f"{name} iri must be an absolute IRI")
+        db.predicate_iris[name] = iri
+    else:
+        db.predicate_iris.pop(name, None)
     if not isinstance(value, dict):
         db.ontology[name] = str(value or "")
         db.predicate_descriptions_ja.pop(name, None)
@@ -169,13 +177,16 @@ def declaration(db, name: str) -> Any:
     """What this predicate looks like in the file: a string, or a shape."""
     rule = db.predicate_rules.get(name)
     ja = db.predicate_descriptions_ja.get(name)
-    if not rule and not ja:
+    iri = getattr(db, "predicate_iris", {}).get(name)
+    if not rule and not ja and not iri:
         return db.ontology[name]
     out: dict = {}
     if db.ontology[name]:
         out["description"] = db.ontology[name]
     if ja:
         out["description_ja"] = ja
+    if iri:
+        out["iri"] = iri
     for key in RULE_KEYS:
         want = (rule or {}).get(key)
         if want:
