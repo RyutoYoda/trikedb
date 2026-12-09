@@ -1292,35 +1292,19 @@ same core, gets the same ontology check, and produces the same document:
 | MCP `add_triple` / `set_node` | an agent is writing — the usual case |
 | `db.infer(apply=True)` | let OWL-RL materialize what already follows |
 | editing the YAML by hand | reviewing or correcting a small graph; a text editor is a legitimate client |
-| `examples/streamlit_app.py` | someone who knows the business and will never open a diff |
 
 The ontology guard applies to all of them equally, so "an agent wrote it"
 and "a human wrote it" cannot diverge in vocabulary. That is the point of
 having a controlled predicate list at the write boundary rather than a
 linter after the fact.
 
-### Curating it through a screen
+### Browser-based editing
 
-The second-to-last row — *editing the YAML by hand* — is honest for
-whoever wrote the ontology and useless for everyone else.
-`examples/streamlit_app.py` is the other end of it: one form, two object
-slots and a relationship between them, in English and Japanese, for
-people who know the business and will never open a diff.
-
-It is short because the guard does the work. There is no validation code
-in it: every write goes through `db.add` / `db.act` / `db.declare_link`,
-and an `OntologyError` is shown as the refusal it already is. The
-screen's only real job is to show what is already declared, so that a
-person picks rather than invents.
-
-It ships as an example rather than as `trikedb.ui.write` deliberately. A
-write surface is where a team's vocabulary shows — the labels, the two or
-three predicates that actually matter, which fields are required, what
-the Japanese should read like — and that belongs to whoever runs the
-graph. A copied file can be edited; a library screen can only be
-configured.
-
-The example edits a YAML file in a repository and shows its diff before a pull request. Object storage can hold the same file, but review still belongs in the repository workflow.
+For a browser-based graph viewer and reviewed YAML editor, see the
+[`examples/review_app/`](../examples/review_app/) sample. It keeps changes in a
+draft and previews the YAML and Markdown diff before optionally opening a pull
+request. The editor is an example application, not a write API built into the
+library.
 
 ## Where the HTML workbench goes
 
