@@ -1,6 +1,9 @@
 # TrikeDB の主要な記述パターンを一つにまとめた架空の請求レポート例です。
 # ontology が文書全体の親で、述語・ノード・トリプル・ワークフローをその下に置きます。
 # 項目の順序は必須ではありません。ここでは「語彙 → 登録物 → 関係 → 業務の流れ」です。
+# 述語はこのグラフで使う語彙として利用者が定義します。READなどの関係もエージェントは
+# グラフ検索で取得して判断材料にできます。TrikeDBとの連携名はHAS_STEP/NEXT_STEP(工程構造)、
+# USES(Skill/MCPの関連付け)、READ_PLAYBOOK(Markdown手順書の読取管理)です。
 #
 # 実行時の操作履歴は専用セクションではなく、通常のトリプルに at/by/state/prov を付けます。
 # R2RMLマッピングとSHACLシェイプはそれぞれ標準のTurtleファイルで管理します。
@@ -13,6 +16,12 @@ ontology:
       description: 工程の順序を表す関係
     USES:
       description: 工程が利用するサービス、MCPプラグイン、Skillなど
+    WRITES_TO:
+      description: 工程が作成または更新するデータや文書
+    REFERENCES:
+      description: 工程が判断材料として参照する資料
+    FOLLOWS:
+      description: 工程が従う規約やルール
     READ_PLAYBOOK:
       description: ワークフロー開始前に必ず読む手順書
       domain: workflow
@@ -99,6 +108,14 @@ ontology:
       type: document
       label: 月次請求レポート
       description: 照合済みのレポート。
+    invoice-format-spec:
+      type: document
+      label: 請求書フォーマット仕様
+      description: 請求書の必須項目と金額表記を定める架空の資料。
+    reconciliation-policy:
+      type: rule
+      label: 請求照合ルール
+      description: 合計金額の一致と差異の記録を求める架空の規約。
     invoice-2042:
       type: "http://www.w3.org/ns/prov#Entity"
       label: 請求書 INV-2042
@@ -124,15 +141,26 @@ ontology:
     - s: publish-report
       p: USES
       o: reporting-mcp
-    # READ_PLAYBOOK は実行前に読む必須手順書。内部では既存の HAS_PLAYBOOK として扱います。
+    # READ_PLAYBOOK は TrikeDB がMarkdownを配布し、読取前の実行を止める手順書です。
+    # 旧名 HAS_PLAYBOOK も読み込み互換用に認識します。
     - s: monthly-billing-close
       p: READ_PLAYBOOK
       o: billing-guide
 
-    # READ は工程が参照する入力を表します。実際に読んだ証跡は実行記録で別に残します。
-    - s: reconcile-invoices
+    # READ / WRITES_TO / REFERENCES / FOLLOWS は通常の関係です。
+    # エージェントはグラフから参照できますが、述語だけで実際の読書きや遵守を強制しません。
+    - s: read-invoices
       p: READ
       o: invoice-2042
+    - s: publish-report
+      p: WRITES_TO
+      o: invoice-report
+    - s: reconcile-invoices
+      p: REFERENCES
+      o: invoice-format-spec
+    - s: reconcile-invoices
+      p: FOLLOWS
+      o: reconciliation-policy
 
     # 操作・変更履歴はトリプル属性として記録します。
     # この prov は出典メモ欄で、PROV-O の述語とは別です。
