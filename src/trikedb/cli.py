@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import persistence
 from .db import OntologyError, TrikeDB
 from .storage import ConcurrentWriteError
 
@@ -267,6 +268,12 @@ def main(argv=None) -> int:
     p_validate.add_argument("shapes", help="path to a Turtle (.ttl) shapes file")
     p_validate.add_argument("--base", default="urn:trikedb:",
                             help="base IRI for native node and predicate names")
+
+    p_validate_nested = sub.add_parser(
+        "validate-nested",
+        help="check nested YAML declarations and references (separate from SHACL)",
+    )
+    p_validate_nested.add_argument("file")
 
     p_infer = sub.add_parser(
         "infer", help="materialize OWL-RL inferences (requires trikedb[owl])"
@@ -844,6 +851,13 @@ def _cmd_validate(args) -> int:
     return 0 if conforms else 1
 
 
+def _cmd_validate_nested(args) -> int:
+    db = TrikeDB(args.file)
+    persistence.validate_nested(db)
+    print(f"nested YAML OK: {args.file}")
+    return 0
+
+
 def _cmd_infer(args) -> int:
     db = TrikeDB(args.file)
     new = db.infer(apply=args.apply)
@@ -944,6 +958,7 @@ _COMMANDS = {
     "check": _cmd_check,
     "audit": _cmd_audit,
     "validate": _cmd_validate,
+    "validate-nested": _cmd_validate_nested,
     "infer": _cmd_infer,
     "mcp": _cmd_mcp,
     "serve": _cmd_serve,

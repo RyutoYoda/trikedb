@@ -81,6 +81,7 @@ def reload(db) -> TrikeDB:
     # graph and a later write still conflicts with the changed file.
     for name in ("nodes_meta", "ontology", "predicate_descriptions_ja", "predicate_iris",
                  "predicate_rules", "_triples", "workspace", "read_only",
+                 "_workspace_nested_members",
                  "_version", "_rdf_cache", "_index", "_index_len",
                  "_pidx", "_eidx", "_pidx_len", "_pending"):
         setattr(db, name, getattr(fresh, name))
@@ -193,9 +194,6 @@ def load(db) -> None:
     triples = list(sections.get("triples") or []) + workflow_triples
     for item in triples:
         db._triples.append(Triple.from_dict(item))
-    if (nested and db.validate_on_load and sections.get("predicates")
-            and sections.get("nodes")):
-        _validate_nested_references(db.path, sections, triples)
     if workflows:
         # The shorthand has a stricter contract than arbitrary graph triples:
         # reject a malformed process at the point it enters the RDF store.
@@ -249,9 +247,49 @@ def _validate_nested_references(path, sections: dict, triples: list[dict]) -> No
             errors.append(f"triples[{index}].o {row.o!r} is not declared under ontology.nodes")
         if row.p not in predicates:
             errors.append(f"triples[{index}].p {row.p!r} is not declared under ontology.predicates")
+    for node_id, metadata in (sections.get("nodes") or {}).items():
+        if not isinstance(metadata, dict):
+            continue
+        agent = metadata.get("agent")
+        if not isinstance(agent, dict):
+            continue
+        for output in agent.get("outputs", []) or []:
+            if str(output) not in node_ids:
+                errors.append(f"ontology.nodes.{node_id}.agent.outputs references undeclared node {output!r}")
+        for affected in agent.get("affects", []) or []:
+            if isinstance(affected, dict) and str(affected.get("concept", "")) not in node_ids:
+                errors.append(f"ontology.nodes.{node_id}.agent.affects references undeclared node {affected.get('concept')!r}")
     if errors:
         raise ValueError(f"{path}: nested ontology references must be declared:\n- "
                          + "\n- ".join(errors[:30]))
+
+
+def validate_nested(db) -> None:
+    """Validate the authoring structure independently from audit and SHACL."""
+    if db.workspace:
+        if db._workspace_nested_members is not True:
+            raise ValueError(
+                f"{db.path}: strict nested validation requires every workspace "
+                "member to declare ontology.nodes and ontology.predicates"
+            )
+        sections = {
+            "nodes": db.nodes_meta,
+            "predicates": {p: rules.declaration(db, p) for p in db.ontology},
+        }
+    else:
+        source = db._source_document
+        if not isinstance(source, str):
+            raise ValueError(f"{db.path}: nested YAML source is required")
+        sections, nested = _source_sections(parse_source(source))
+        if (not nested or "nodes" not in sections
+                or "predicates" not in sections):
+            raise ValueError(
+                f"{db.path}: strict nested validation requires ontology.nodes "
+                "and ontology.predicates"
+            )
+    _validate_nested_references(
+        db.path, sections, [triple.to_dict() for triple in db._triples]
+    )
 
 
 def format_for_review(db, *, width: int = 80, workflows: bool = False):
@@ -561,6 +599,7 @@ def load_workspace(db, graphs: dict) -> None:
     db.workspace = {str(k): str(v) for k, v in graphs.items()}
     db.read_only = True
     base_dir = None if _is_remote(db.path) else Path(db.path).parent
+    complete_nested_members = True
     for name, gpath in db.workspace.items():
         if not _is_remote(gpath) and base_dir is not None and not Path(gpath).is_absolute():
             gpath = str(base_dir / gpath)
@@ -580,6 +619,13 @@ def load_workspace(db, graphs: dict) -> None:
         # ask the instance rather than importing the class back — the one
         # place this module would otherwise have to know about db.py.
         sub = type(db)(gpath)
+        if not isinstance(sub._source_document, str):
+            complete_nested_members = False
+        else:
+            member_sections, is_nested = _source_sections(parse_source(sub._source_document))
+            if (not is_nested or "nodes" not in member_sections
+                    or "predicates" not in member_sections):
+                complete_nested_members = False
         for k, v in sub.ontology.items():
             db.ontology.setdefault(k, v)
         for k, v in sub.predicate_descriptions_ja.items():
@@ -594,6 +640,7 @@ def load_workspace(db, graphs: dict) -> None:
                 merged.setdefault(k, v)
         for t in sub:
             db._triples.append(Triple(t.s, t.p, t.o, {**t.attrs, "graph": name}, t.rdf_terms))
+    db._workspace_nested_members = complete_nested_members
     db._index = db._pidx = db._eidx = None
 
 

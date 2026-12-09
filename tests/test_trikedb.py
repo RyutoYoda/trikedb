@@ -790,7 +790,7 @@ def test_examples_load_and_query():
         acme.add("RAW_CRM_CONTACTS", "RESTARTED", "a table cannot be restarted")
 
     eco = TrikeDB(examples / "python_ecosystem.yaml")
-    assert eco.ontology == {}
+    assert set(eco.ontology) == {"DEPENDS_ON", "MIGRATED_TO", "AFFECTED_BY"}
     assert "numpy" in eco.objects(p="DEPENDS_ON")
 
 

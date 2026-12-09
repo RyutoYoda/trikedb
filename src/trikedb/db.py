@@ -99,6 +99,8 @@ class TrikeDB:
         #: repairable: an old or hand-edited file can still be opened and
         #: fixed through the public API before CI turns this gate on.
         self.validate_on_load = bool(validate_on_load)
+        #: Set by workspace loading when every member uses nested YAML sections.
+        self._workspace_nested_members: Optional[bool] = None
         #: True for workspace unions and for read_only=True — mutations are
         #: refused. A reader that cannot write is the point when the graph is
         #: shared: an app serving a graph has no business
@@ -863,8 +865,10 @@ class TrikeDB:
     def validate(self, shapes, base: str = "urn:trikedb:"):
         """Validate the graph against SHACL shapes (requires [shacl] extra).
 
-        shapes: a Turtle string, or a path/URL to a .ttl file, using the
-        urn:trikedb: namespace. Returns (conforms: bool, report: str).
+        shapes: a Turtle string, or a path/URL to a .ttl file. Use a node's
+        declared `iri` and a predicate's declared `iri` where present; the
+        `base` applies to names without an explicit IRI. Returns
+        (conforms: bool, report: str).
         """
         return reasoning.validate(self, shapes, base=base)
 
