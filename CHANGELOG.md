@@ -5,6 +5,15 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.2.4
+
+- Support both stateless MCP `2026-07-28` and the earlier handshake-based
+  Streamable HTTP protocol revisions in the Cloudflare Worker example.
+- Generate workflow-step IDs from their display names in the ontology editor,
+  and keep the relationship picker concise.
+- Keep the Worker example and its documentation aligned with the published
+  package version and examples that declare referenced nodes and predicates.
+
 ## 2.2.2
 
 - Add global Markdown playbooks to agent workflow task preparation. The MCP
