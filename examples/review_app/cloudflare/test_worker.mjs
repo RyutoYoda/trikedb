@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import worker from "./worker.js";
+import { createEditorService } from "./application/editorService.js";
 
 const root = "https://example.test";
 const data = JSON.parse(await readFile(new URL("./dist/demo-data.json", import.meta.url), "utf8"));
@@ -96,4 +97,35 @@ test("the Worker retains an optional step action contract", async () => {
   step.agent.affects[0].concept = "missing-concept";
   const invalid = await request("/api/preview", {method: "POST", body: JSON.stringify(proposal)});
   assert.equal(invalid.status, 400);
+});
+
+test("the application publishes through an injected adapter port", async () => {
+  let publication;
+  const service = createEditorService({
+    workspaceRepository: {
+      async find(id) { return id === accounting.id ? accounting : null; },
+      async version() { return data.version; },
+    },
+    proposalPublisher: {
+      async createDraftPullRequest(request) {
+        publication = request;
+        return { number: 42, url: "https://github.com/example/repo/pull/42" };
+      },
+    },
+  });
+  const proposal = {
+    base_sha: accounting.sha,
+    workspace: accounting.id,
+    source: "Example guide",
+    reason: "Document a fictional process",
+    operations: [{ kind: "node", action: "create", id: "publish-port-note", type: "document", label: "Port note", description: "Fictional" }],
+  };
+  const preview = await service.preview(accounting.id, proposal);
+  const result = await service.publish(accounting.id, {
+    ...proposal,
+    preview_hash: preview.preview_hash,
+  }, { actor: "test" });
+  assert.deepEqual(result, { number: 42, url: "https://github.com/example/repo/pull/42" });
+  assert.equal(publication.context.actor, "test");
+  assert.match(publication.prepared.updated_yaml, /publish-port-note/);
 });

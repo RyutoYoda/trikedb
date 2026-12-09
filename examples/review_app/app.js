@@ -222,7 +222,7 @@ const messages = {
     createAndLinkNode: "+ Create a new item and link it",
     createRelatedItem: "Create a related item",
     createRelatedItemHelp: "Create a service, data source, document, or other graph item. It will be linked to this step when you save.",
-    workerDemoPreview: "Worker demo: this YAML diff is a preview. Use the Docker example for GitHub PR publishing.",
+    workerDemoPreview: "This demo previews the YAML diff. Configure GitHub authentication to publish a draft PR.",
   },
   ja: {
     workspace: "オントロジーを編集",
@@ -415,7 +415,7 @@ const messages = {
     createAndLinkNode: "＋新しいものを作成して紐付け",
     createRelatedItem: "関連するものを新規作成",
     createRelatedItemHelp: "サービス・データ・文書などを登録します。保存すると、この工程に自動で紐付きます。",
-    workerDemoPreview: "WorkersのデモではYAML差分を確認できます。GitHubへのPR作成はDocker版で利用できます。",
+    workerDemoPreview: "このデモではYAML差分を確認できます。ドラフトPRの作成にはGitHub認証の設定が必要です。",
   },
 };
 function t(key) {
