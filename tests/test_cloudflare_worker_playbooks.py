@@ -542,7 +542,7 @@ def test_worker_serves_modern_mcp_discovery_and_cacheable_tools_list(tmp_path):
     assert result["resultType"] == "complete"
     assert "2026-07-28" in result["supportedVersions"]
     assert result["capabilities"] == {"tools": {}}
-    assert result["_meta"]["io.modelcontextprotocol/serverInfo"]["version"] == "2.2.4"
+    assert result["_meta"]["io.modelcontextprotocol/serverInfo"]["version"] == "2.2.5"
 
     tool_list = _modern_request("tools/list", rpc_id=2)
     response = asyncio.run(worker.fetch(MCPHttpRequest(
