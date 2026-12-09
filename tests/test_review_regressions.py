@@ -234,7 +234,7 @@ def test_successful_save_does_not_adopt_other_writers_version():
     # Mock only storage, retaining the real save/reload/mutation logic.
     import trikedb.persistence as core
     from trikedb.storage import ConcurrentWriteError
-    state = {'doc': 'triples: []', 'version': 0, 'inject': True}
+    state = {'doc': 'ontology:\n  triples: []\n', 'version': 0, 'inject': True}
     def write(path, text, expect, connection=None):
         if expect != state['version']:
             raise ConcurrentWriteError('stale')
@@ -243,7 +243,7 @@ def test_successful_save_does_not_adopt_other_writers_version():
         if state['inject']:
             import yaml
             doc = yaml.safe_load(text)
-            doc['triples'].append({'s': 'other-writer', 'p': 'P', 'o': 'b'})
+            doc['ontology']['triples'].append({'s': 'other-writer', 'p': 'P', 'o': 'b'})
             state['doc'] = yaml.safe_dump(doc)
             state['version'] += 1
             state['inject'] = False

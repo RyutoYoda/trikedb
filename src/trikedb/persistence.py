@@ -131,36 +131,66 @@ def load(db) -> None:
                 f"found {type(data[key]).__name__}"
             )
     graphs = data.get("graphs")
-    if isinstance(graphs, dict) and not data.get("triples"):
-        if data.get("workflows"):
-            raise ValueError(
-                f"{db.path}: 'workflows:' must be declared in a graph document, "
-                "not alongside workspace 'graphs:'"
-            )
+    ontology_value = data.get("ontology") or {}
+    if not isinstance(ontology_value, dict):
+        raise ValueError(f"{db.path}: 'ontology:' must be a mapping")
+
+    # A workspace manifest is deliberately not an ontology document. Graph
+    # documents use the ontology mapping as their sole content root; accept
+    # the old siblings while users migrate, but reject a half-migrated file.
+    nested_keys = {"predicates", "nodes", "triples", "workflows"}
+    root_graph_keys = {key for key in ("nodes", "triples", "workflows") if key in data}
+    nested_graph_keys = {key for key in ("nodes", "triples", "workflows")
+                         if key in ontology_value}
+    if isinstance(graphs, dict) and not root_graph_keys and not nested_graph_keys:
         load_workspace(db, graphs)
         return
-    onto = data.get("ontology") or {}
-    preds = onto.get("predicates", onto) if isinstance(onto, dict) else onto
+    if isinstance(graphs, dict):
+        raise ValueError(f"{db.path}: workspace 'graphs:' cannot be mixed with graph content")
+
+    nested = bool(nested_graph_keys) or (
+        not root_graph_keys and "predicates" in ontology_value
+        and set(ontology_value).issubset(nested_keys)
+    )
+    if nested and root_graph_keys:
+        raise ValueError(
+            f"{db.path}: graph sections must all be nested under 'ontology:'; "
+            f"move top-level {', '.join(sorted(root_graph_keys))} into it"
+        )
+    sections = ontology_value if nested else data
+    if nested:
+        for key, want in (("predicates", dict), ("nodes", dict),
+                          ("triples", list), ("workflows", dict)):
+            if key in sections and sections[key] is not None and not isinstance(sections[key], want):
+                raise ValueError(
+                    f"{db.path}: 'ontology.{key}:' must be a {want.__name__}, "
+                    f"found {type(sections[key]).__name__}"
+                )
+
+    if nested:
+        preds = sections.get("predicates") or {}
+    else:
+        preds = ontology_value.get("predicates", ontology_value)
     if not isinstance(preds, (dict, list, tuple)):
         raise ValueError(
-            f"{db.path}: 'ontology:' must be a mapping of predicate to "
-            f"description (or a list of predicates), found "
-            f"{type(preds).__name__}"
+            f"{db.path}: ontology predicates must be a mapping of predicate to "
+            f"description (or a list of predicates), found {type(preds).__name__}"
         )
     if isinstance(preds, dict):
         for k, v in preds.items():
             rules.declare_predicate(db, str(k), v, keep_existing=True)
-    elif isinstance(preds, (list, tuple)):
+    else:
         for p in preds:
             db.ontology.setdefault(str(p), "")
-    declared_nodes = data.get("nodes") or {}
-    workflows = data.get("workflows") or {}
+
+    declared_nodes = sections.get("nodes") or {}
+    workflows = sections.get("workflows") or {}
     workflow_nodes, workflow_triples = _compile_workflows(db.path, workflows, declared_nodes)
     for name, props in declared_nodes.items():
         db.nodes_meta[str(name)] = _plain(dict(props or {}))
     for name, props in workflow_nodes.items():
         db.nodes_meta[name] = _plain(props)
-    triples = list(data.get("triples") or []) + workflow_triples
+    triples = list(sections.get("triples") or []) + workflow_triples
     for item in triples:
         db._triples.append(Triple.from_dict(item))
     if workflows:
@@ -180,26 +210,28 @@ def load(db) -> None:
     if workflows:
         db._workflow_states = {str(wid): _workflow_state(db, str(wid)) for wid in workflows}
     db._loaded_content_hash = db.content_hash()
+    return
 
 
-def format_for_review(db, *, width: int = 100, workflows: bool = False):
+def format_for_review(db, *, width: int = 80, workflows: bool = False):
     """Make source YAML readable without changing its graph facts."""
     if db._source_document is None or _serialization(db.path) == "json":
         raise ValueError("format requires an existing YAML graph file")
     source = _source_tree(db)
     if workflows:
-        had_workflows = "workflows" in source
-        authored = source.get("workflows")
+        sections, _ = _source_sections(source)
+        had_workflows = "workflows" in sections
+        authored = sections.get("workflows")
         if authored is None:
             authored = {}
-            source["workflows"] = authored
+            sections["workflows"] = authored
         for wid, meta in db.nodes_meta.items():
             if meta.get("type") != "workflow" or wid in authored:
                 continue
             state = _workflow_state(db, wid)
             declaration = _authored_workflow(state)
             if declaration is not None:
-                nodes = source.get("nodes") or {}
+                nodes = sections.get("nodes") or {}
                 steps = {link["o"] for link in state["membership"]}
                 if any(
                     attached_comment(nodes, name) or has_comments(nodes.get(name))
@@ -209,7 +241,7 @@ def format_for_review(db, *, width: int = 100, workflows: bool = False):
                         f"workflow {wid!r} has node comments; "
                         "move them into workflows: before conversion"
                     )
-                triples = source.get("triples") or []
+                triples = sections.get("triples") or []
                 for index, triple in enumerate(triples):
                     structural = triple["p"] == "HAS_STEP" and triple["s"] == wid
                     structural |= (
@@ -224,7 +256,7 @@ def format_for_review(db, *, width: int = 100, workflows: bool = False):
                         )
                 authored[wid] = declaration
         if not authored and not had_workflows:
-            source.pop("workflows", None)
+            sections.pop("workflows", None)
     format_long_inline(source, width=width)
     return save(db, width=width)
 
@@ -232,6 +264,68 @@ def format_for_review(db, *, width: int = 100, workflows: bool = False):
 def _source_tree(db):
     db._source_document = parse_source(db._source_document)
     return db._source_document
+
+
+_GRAPH_SECTIONS = ("predicates", "nodes", "triples", "workflows")
+
+
+def _source_sections(source: dict) -> tuple[dict, bool]:
+    """Return graph sections and whether the source uses ontology-root YAML."""
+    onto = source.get("ontology")
+    if not isinstance(onto, dict):
+        return source, False
+    root_sections = any(key in source for key in ("nodes", "triples", "workflows"))
+    nested_sections = any(key in onto for key in ("nodes", "triples", "workflows"))
+    nested_predicates_only = (
+        not root_sections and "predicates" in onto
+        and set(onto).issubset(set(_GRAPH_SECTIONS))
+    )
+    if nested_sections or nested_predicates_only:
+        return onto, True
+    return source, False
+
+
+def _transfer_key_comment(source, destination, key: str) -> None:
+    """Move a round-trip YAML key comment when a legacy section is nested."""
+    source_ca = getattr(source, "ca", None)
+    destination_ca = getattr(destination, "ca", None)
+    if source_ca is not None and destination_ca is not None:
+        comment = source_ca.items.pop(key, None)
+        if comment is not None:
+            destination_ca.items[key] = comment
+
+
+def _ensure_nested_source(source: dict) -> dict:
+    """Move legacy root sections under ontology while retaining YAML objects."""
+    sections, nested = _source_sections(source)
+    if nested:
+        return sections
+
+    old_ontology = source.get("ontology")
+    if isinstance(old_ontology, dict):
+        if "predicates" in old_ontology:
+            predicates = old_ontology["predicates"]
+            source_ca = getattr(old_ontology, "ca", None)
+            predicate_comment = (source_ca.items.get("predicates")
+                                 if source_ca is not None else None)
+        else:
+            predicates = old_ontology
+            predicate_comment = None
+        new_ontology = type(source)()
+        new_ontology["predicates"] = predicates
+        new_ca = getattr(new_ontology, "ca", None)
+        if new_ca is not None and predicate_comment is not None:
+            new_ca.items["predicates"] = predicate_comment
+    else:
+        new_ontology = type(source)()
+        new_ontology["predicates"] = type(source)()
+
+    for key in ("nodes", "triples", "workflows"):
+        if key in source:
+            new_ontology[key] = source.pop(key)
+            _transfer_key_comment(source, new_ontology, key)
+    source["ontology"] = new_ontology
+    return new_ontology
 
 
 def _compile_workflows(path, workflows: dict, existing_nodes: dict):
@@ -453,12 +547,15 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
         target = path if _is_remote(path) else Path(path)
     if target is None:
         raise ValueError("no path given and TrikeDB was created without one")
+    original_source_text = db._source_document
     if (width is None and target == db.path
-            and isinstance(db._source_document, str)
+            and isinstance(original_source_text, str)
+            and _source_sections(parse_source(original_source_text))[1]
             and db._loaded_content_hash == db.content_hash()):
         # A round-trip YAML parser may change indentation or fold long lines
         # even when the graph did not change. Keep the original bytes exactly.
-        db._version = _write_text(target, db._source_document, expect=db._version)
+        db._version = _write_text(target, original_source_text, expect=db._version)
+        db._source_document = original_source_text
         return target
     doc: dict = {}
     if db.ontology:
@@ -489,7 +586,8 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
         hidden_nodes = set()
         hidden_memberships = set()
         hidden_successors = set()
-        for wid_key, original in source.get("workflows", {}).items():
+        source_sections, _ = _source_sections(source)
+        for wid_key, original in (source_sections.get("workflows") or {}).items():
             wid = str(wid_key)
             state = _workflow_state(db, wid)
             workflow = _authored_workflow(state)
@@ -524,12 +622,21 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
     elif source is not None:
         # Update the source tree in place so comments in unchanged sections
         # survive edits elsewhere. The graph is still the source of the values.
-        for key in ("ontology", "nodes", "triples", "workflows"):
-            value = doc.get(key)
-            if value is None:
-                source.pop(key, None)
-            elif key == "workflows":
-                existing = source.get("workflows", {})
+        sections = _ensure_nested_source(source)
+        values = {
+            "predicates": doc.get("ontology", {}).get("predicates", {}),
+            "nodes": doc.get("nodes", {}),
+            "triples": doc.get("triples", []),
+        }
+        if doc.get("workflows") or "workflows" in sections:
+            values["workflows"] = doc.get("workflows", {})
+        else:
+            sections.pop("workflows", None)
+        if not values["nodes"] and "nodes" not in sections:
+            values.pop("nodes")
+        for key, value in values.items():
+            if key == "workflows":
+                existing = sections.get("workflows", {})
                 for wid in list(existing):
                     if wid not in value:
                         del existing[wid]
@@ -538,28 +645,40 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
                         existing[wid] = workflow
                     elif existing[wid] is not workflow:
                         _sync_authored_workflow(existing[wid], workflow)
-                source["workflows"] = existing
-            elif key not in source:
-                source[key] = value
-            elif key == "triples" and _plain(source[key]) != _plain(value):
-                _sync_triples(source[key], value)
-            elif isinstance(source[key], dict) and isinstance(value, dict):
-                _sync_mapping(source[key], value)
-            elif _plain(source[key]) != _plain(value):
-                source[key] = value
-        text = (patch_source_entries(original_text, source, original_values)
-                if original_values is not None else None)
+                sections[key] = existing
+            elif key not in sections:
+                sections[key] = value
+            elif key == "triples" and _plain(sections[key]) != _plain(value):
+                _sync_triples(sections[key], value)
+            elif isinstance(sections[key], dict) and isinstance(value, dict):
+                _sync_mapping(sections[key], value)
+            elif _plain(sections[key]) != _plain(value):
+                sections[key] = value
+        text = None  # Moving sections under ontology changes the source layout.
         if text is None:
             formatter = _roundtrip_yaml()
             formatter.allow_unicode = True
-            formatter.width = width if width is not None else 4096
+            # Keep scalar IDs and IRIs on one line. The review width controls
+            # when flow collections expand; wrapping a long plain key can
+            # silently turn a valid node ID into invalid YAML.
+            formatter.width = 4096
             formatter.indent(mapping=2, sequence=4, offset=2)
             output = StringIO()
             formatter.dump(source, output)
-            text = output.getvalue()
+            text = "\n".join(line.rstrip() for line in output.getvalue().splitlines()) + "\n"
     else:
+        yaml_doc = {
+            "ontology": {
+                "predicates": doc.get("ontology", {}).get("predicates", {}),
+                "triples": doc.get("triples", []),
+            }
+        }
+        if doc.get("nodes"):
+            yaml_doc["ontology"]["nodes"] = doc["nodes"]
+        if doc.get("workflows"):
+            yaml_doc["ontology"]["workflows"] = doc["workflows"]
         text = yaml.dump(
-            doc,
+            yaml_doc,
             Dumper=_YamlDumper,
             sort_keys=False,
             allow_unicode=True,
@@ -574,7 +693,8 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
     db.path = target
     if source is not None:
         db._source_document = text if _serialization(target) != "json" else json.loads(text)
+        sections, _ = _source_sections(parse_source(text))
         db._workflow_states = {str(wid): _workflow_state(db, str(wid))
-                               for wid in source.get("workflows", {}) if str(wid) in db.nodes_meta}
+                               for wid in sections.get("workflows", {}) if str(wid) in db.nodes_meta}
     db._loaded_content_hash = db.content_hash()
     return target

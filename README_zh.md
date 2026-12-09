@@ -28,10 +28,12 @@
 trikedb 就是把这些写下来的地方——一个 YAML 文件，放在仓库里，紧挨着它所描述的代码：
 
 ```yaml
-triples:
-  - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}
-  - {s: crm-sync-job, p: INGESTS_TO, o: RAW_CRM_CONTACTS, schedule: hourly}
-  - {s: LEGACY_DUMP, p: MIGRATED_TO, o: RAW_CRM_CONTACTS, deprecated: true}
+ontology:
+  predicates: {}
+  triples:
+    - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}
+    - {s: crm-sync-job, p: INGESTS_TO, o: RAW_CRM_CONTACTS, schedule: hourly}
+    - {s: LEGACY_DUMP, p: MIGRATED_TO, o: RAW_CRM_CONTACTS, deprecated: true}
 ```
 
 这个文件**就是**数据库。没有服务器、没有守护进程、不用部署。它在 git 里像其他
@@ -102,33 +104,35 @@ trikedb fmt graph.yaml                            # 展开过长的行内 YAML�
 
 ## 用 YAML 建模有序工作流
 
-使用 `workflows:` 简洁地描述业务或数据处理流程。它不是独立的工作流数据库，而是
+使用 `ontology.workflows:` 简洁地描述业务或数据处理流程。它不是独立的工作流数据库，而是
 普通知识图谱的编写形式：TrikeDB 会将其编译为 RDF 节点和三元组，可保存、查看差异，
 并通过 PyOxigraph 使用 SPARQL 查询。
 
 ```yaml
-workflows:
-  customer-refresh:
-    label: 刷新客户数据
-    summary: 验证 CRM 记录并发布分析数据
-    tags: [domain:customer-data, cadence:daily]
-    workflow_facets:
-      - label: 数据源
-        values: [CRM]
-      - label: 转换工具
-        values: [dbt]
-    steps:
-      - id: extract-records
-        label: 从 CRM 获取数据
-        next: [validate-records]
-      - id: validate-records
-        label: 验证记录
-        next: [publish-records, request-review]
-      - id: publish-records
-        label: 发布分析数据
-      - id: request-review
-        label: 请求数据审核
-        next: [publish-records]
+ontology:
+  predicates: {}
+  workflows:
+    customer-refresh:
+      label: 刷新客户数据
+      summary: 验证 CRM 记录并发布分析数据
+      tags: [domain:customer-data, cadence:daily]
+      workflow_facets:
+        - label: 数据源
+          values: [CRM]
+        - label: 转换工具
+          values: [dbt]
+      steps:
+        - id: extract-records
+          label: 从 CRM 获取数据
+          next: [validate-records]
+        - id: validate-records
+          label: 验证记录
+          next: [publish-records, request-review]
+        - id: publish-records
+          label: 发布分析数据
+        - id: request-review
+          label: 请求数据审核
+          next: [publish-records]
 ```
 
 每个工作流和步骤都需要稳定的 ID。步骤的 `next` 指定紧接着执行的一个或多个步骤；
@@ -139,7 +143,7 @@ workflows:
 加载时，TrikeDB 会创建一个 `workflow` 节点和每个步骤对应的 `process_step` 节点。
 `HAS_STEP` 记录工作流与步骤的成员关系及顺序，每个 `next` 则生成一条有向的
 `NEXT_STEP` 关系。这些都是普通 RDF 事实，可以与图谱中的其他数据一起查询。保存时，
-仍会保留编写的 `workflows:` 形式和注释。步骤或连接的修改会写回原始定义。
+仍会保留编写的 `ontology.workflows:` 形式和注释。步骤或连接的修改会写回原始定义。
 可显式运行 `trikedb fmt`，将过长的行内写法整理为多行格式。
 对于旧的节点和三元组形式，可运行 `trikedb fmt graph.yaml --workflows` 转为易读的
 `workflows:` 定义；RDF 图保持不变，请在 Git 中审查这次源文件改动。

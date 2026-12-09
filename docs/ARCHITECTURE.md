@@ -186,12 +186,13 @@ facts and declarations live in the same document and diff.
 
 ```yaml
 ontology:
-  SHIPPED_FROM: {domain: order, range: warehouse}
-  DELIVERED_TO:
-    domain: order
-    range: region
-    requires: SHIPPED_FROM
-    by: courier
+  predicates:
+    SHIPPED_FROM: {domain: order, range: warehouse}
+    DELIVERED_TO:
+      domain: order
+      range: region
+      requires: SHIPPED_FROM
+      by: courier
 ```
 
 ```python

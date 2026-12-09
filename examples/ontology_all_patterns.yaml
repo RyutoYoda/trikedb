@@ -1,0 +1,160 @@
+# TrikeDB の主要な記述パターンを一つにまとめた架空の請求レポート例です。
+# ontology が文書全体の親で、述語・ノード・トリプル・ワークフローをその下に置きます。
+# 項目の順序は必須ではありません。ここでは「語彙 → 登録物 → 関係 → 業務の流れ」です。
+#
+# 実行時の操作履歴は専用セクションではなく、通常のトリプルに at/by/state/prov を付けます。
+# R2RMLマッピングとSHACLシェイプはそれぞれ標準のTurtleファイルで管理します。
+ontology:
+  predicates:
+    HAS_STEP:
+      description: ワークフローと工程を結ぶ関係
+    NEXT_STEP:
+      description: 工程の順序を表す関係
+    USES:
+      description: 工程が利用するサービス、MCPプラグイン、Skillなど
+    HAS_PLAYBOOK:
+      description: ワークフローに適用する手順書
+      domain: workflow
+      range: playbook
+    AFFECTED_BY:
+      description: 対象に影響した変更イベント
+    "http://purl.org/net/p-plan#correspondsToStep":
+      description: 実行アクティビティと計画上の工程の対応
+    "http://www.w3.org/ns/prov#used":
+      description: 実行アクティビティが利用した入力
+    "http://www.w3.org/ns/prov#wasAssociatedWith":
+      description: 実行アクティビティを担当したエージェント
+    "http://www.w3.org/ns/prov#wasGeneratedBy":
+      description: 出力を生成した実行アクティビティ
+    "http://www.w3.org/ns/prov#value":
+      description: RDFリテラルとして保持する値
+
+  nodes:
+    # 内部IDはグラフ内の識別子。外部URI/IRIも同じ位置にそのまま使えます。
+    accounts-payable-task:
+      type: task
+      label: 請求データを照合する業務
+      description: 取込データと請求書を照合し、承認済みレポートを作る。
+    reporting-mcp:
+      type: mcp_server
+      label: レポート管理MCP
+      description: 承認済みレポートを作成・確認・共有する接続先。
+    billing-guide:
+      type: playbook
+      label: 月次請求の手順
+      description: 月次締めで必ず守る全体手順。
+      path: playbooks/shared-agent-baseline.md
+      priority: 90
+      scope: global
+    invoice-review-skill:
+      type: skill
+      label: 請求データ確認スキル
+      description: 請求行の重複と金額を確認する手順。
+      path: agent_resources/playbooks/skill/order-quality/SKILL.md
+      priority: 70
+    invoice-report:
+      type: document
+      label: 月次請求レポート
+      description: 照合済みのレポート。
+    "https://data.example.invalid/invoices/INV-2042":
+      type: "http://www.w3.org/ns/prov#Entity"
+      label: 請求書 INV-2042
+    "https://data.example.invalid/runs/run-2042":
+      type: "http://www.w3.org/ns/prov#Activity"
+    "https://data.example.invalid/agents/finance-reviewer":
+      type: "http://www.w3.org/ns/prov#Agent"
+    "https://data.example.invalid/events/reconciliation-2042":
+      type: event
+      label: 2026年12月の照合完了
+
+  triples:
+    # ノード同士の関係。ワークフローの工程との関係も通常のトリプルです。
+    - s: reconcile-invoices
+      p: USES
+      o: invoice-review-skill
+    - s: publish-report
+      p: USES
+      o: reporting-mcp
+    - s: monthly-billing-close
+      p: HAS_PLAYBOOK
+      o: billing-guide
+
+    # 操作・変更履歴はトリプル属性として記録します。
+    - s: invoice-report
+      p: AFFECTED_BY
+      o: "https://data.example.invalid/events/reconciliation-2042"
+      at: "2026-12-09T10:30:00+09:00"
+      by: finance-reviewer
+      state: approved
+      prov: finance-close-runbook.md#reconciliation
+
+    # W3C P-Plan / PROV-O の述語や型は、絶対IRIでそのまま記述できます。
+    - s: "https://data.example.invalid/runs/run-2042"
+      p: "http://purl.org/net/p-plan#correspondsToStep"
+      o: reconcile-invoices
+    - s: "https://data.example.invalid/runs/run-2042"
+      p: "http://www.w3.org/ns/prov#used"
+      o: "https://data.example.invalid/invoices/INV-2042"
+    - s: "https://data.example.invalid/runs/run-2042"
+      p: "http://www.w3.org/ns/prov#wasAssociatedWith"
+      o: "https://data.example.invalid/agents/finance-reviewer"
+    - s: invoice-report
+      p: "http://www.w3.org/ns/prov#wasGeneratedBy"
+      o: "https://data.example.invalid/runs/run-2042"
+
+    # rdf_terms を使うと、言語タグやdatatypeを含むRDFリテラルを保持できます。
+    - s: invoice-report
+      p: "http://www.w3.org/ns/prov#value"
+      o: 承認済み
+      rdf_terms:
+        o:
+          kind: literal
+          value: 承認済み
+          language: ja
+
+  # この簡略記法は通常の type: workflow / type: process_step ノードと
+  # HAS_STEP / NEXT_STEP トリプルに展開されます。MCPの実行ツールは指定せず、
+  # USESで接続したMCPサーバーの信頼済みツール一覧から実行時にエージェントが選びます。
+  workflows:
+    monthly-billing-close:
+      label: 月次請求レポートを作る
+      summary: 請求書を照合して承認済みレポートを作成する。
+      tags: [finance, monthly-close]
+      steps:
+        - id: read-invoices
+          label: 請求書を確認する
+          description: 対象期間の請求書と取込データを確認する。
+          agent:
+            entry: [対象期間と請求書の参照先が確定している]
+            outputs: [invoice-check]
+            gates:
+              - id: source-check
+                kind: review
+                description: 対象期間と入力件数を確認する。
+          next: reconcile-invoices
+        - id: reconcile-invoices
+          label: 請求データを照合する
+          description: 重複、欠損、請求金額の差異を調べる。
+          agent:
+            entry: [請求書と取込データを読み取れる]
+            outputs: [reconciliation-results]
+            gates:
+              - id: totals-match
+                kind: test
+                description: 合計金額と差異の根拠を確認する。
+            affects:
+              - concept: invoice-report
+                operation: update
+                fields: [description]
+          next: publish-report
+        - id: publish-report
+          label: レポートを作成して共有する
+          description: 承認済み結果をレポートにして共有する。
+          agent:
+            entry: [照合結果が確認済み]
+            outputs: [invoice-report]
+            gates:
+              - id: report-review
+                kind: manual
+                description: 共有前にレポートの内容を承認する。
+          next: []

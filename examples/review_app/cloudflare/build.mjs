@@ -11,7 +11,14 @@ for (const file of ["index.html", "app.css", "app.js", "editor_domain.js"]) {
 }
 await copyFile(new URL("../../../src/trikedb/trikedb-horizontal.png", import.meta.url), new URL("./dist/logo.png", import.meta.url));
 const yaml = await readFile(new URL("../demo.yaml", import.meta.url), "utf8");
-const graph = parse(yaml);
+const document = parse(yaml);
+const sections = document.ontology || {};
+const graph = {
+  ontology: { predicates: sections.predicates || {} },
+  nodes: sections.nodes || {},
+  triples: sections.triples || [],
+  workflows: sections.workflows || {},
+};
 const markdownFiles = {};
 for (const node of Object.values(graph.nodes || {})) {
   if (!["playbook", "skill"].includes(node.type) || typeof node.path !== "string") continue;

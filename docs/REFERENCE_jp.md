@@ -62,26 +62,25 @@ flowchart LR
 
 ## ファイル形式
 
-YAMLファイル1枚がデータベース。トップレベルは3キーで、必須は `triples` のみ:
+YAMLファイル1枚がデータベース。`ontology` がグラフ文書の親で、述語・ノード・
+トリプル・任意のワークフロー簡略記法をその中に定義します。必須なのは `triples` のみです:
 
 ```yaml
-ontology:              # 任意 — 述語のホワイトリスト(+説明)
+ontology:
   predicates:
     PROVIDES: "SaaSベンダー -> 取り込みジョブ"   # 説明は「文書」
     # 形(shape)は「強制」される: 型の合わないノード同士に書かれたエッジは、
     # 保存して後で報告するのではなく、書き込み時点で弾かれる
     INGESTS_TO: {description: "ジョブ -> テーブル", domain: job, range: table}
-
-nodes:                 # 任意 — ノードの自由なプロパティ
-  salesflow-crm: {type: saas, label: SalesFlow, url: "https://...", plan: enterprise}
-
-triples:
-  - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}    # コンパクト形式
-  - s: crm-sync-job                                      # 追加のキーは
-    p: INGESTS_TO                                        # すべてエッジ属性になる
-    o: RAW_CRM_CONTACTS
-    schedule: hourly
-    prov: "design_doc.md"
+  nodes:               # 任意 — ノードの自由なプロパティ
+    salesflow-crm: {type: saas, label: SalesFlow, url: "https://...", plan: enterprise}
+  triples:
+    - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}  # コンパクト形式
+    - s: crm-sync-job                                    # 追加のキーは
+      p: INGESTS_TO                                      # すべてエッジ属性になる
+      o: RAW_CRM_CONTACTS
+      schedule: hourly
+      prov: "design_doc.md"
 ```
 
 採用を勧める慣習: `prov:`(事実の出典)、`deprecated: true`(破線描画)、
@@ -587,9 +586,11 @@ trikedbは**リソースサーバーに徹する** — JWTを検証するだけ�
 `subject` ノードプロパティで両者を対応させる:
 
 ```yaml
-nodes:
-  Rune Halvorsen: {type: approver, subject: "auth0|ryuto"}
-  crm-sync-job:   {type: bot,      subject: "auth0|bot"}
+ontology:
+  predicates: {}
+  nodes:
+    Rune Halvorsen: {type: approver, subject: "auth0|ryuto"}
+    crm-sync-job: {type: bot, subject: "auth0|bot"}
 ```
 
 - 刻まれるのは対応したノードの**名前**で、宣言された `by` が照合されるのは
@@ -793,7 +794,7 @@ JS/WASMとライセンス表示を埋め込む。ファイルは大きくなる�
 
 標準の MCP サーバーに `agent_workflow` ツールを1本追加する。既存ツールは変更しない。
 `workflow` / `process_step` ノードと `HAS_STEP` / `NEXT_STEP` 関係を読み、
-`workflows:` の簡略記法でも、保存後の正規化された形式でも動作する。
+`ontology.workflows:` の簡略記法でも、保存後の正規化された形式でも動作する。
 各工程の `agent:` には使用ツール `tools`、開始条件 `entry`、成果物 `outputs`、
 完了条件 `gates` を宣言できる。gate の種類は `test`、`e2e`、`review`、`manual`。
 

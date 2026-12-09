@@ -47,11 +47,11 @@ def triple(t):
     """Short triples stay on one line; the ones carrying a payload get a block
     so the attributes are readable."""
     rest = {k: v for k, v in t.items() if k not in ("s", "p", "o")}
-    one = "  - " + flow(t)
+    one = "    - " + flow(t)
     if len(rest) <= 1 and len(one) <= 96:
         return one
-    lines = ["  - s: %s" % sv(t["s"]), "    p: %s" % sv(t["p"]), "    o: %s" % sv(t["o"])]
-    lines += ["    %s: %s" % (key(k), sv(v)) for k, v in rest.items()]
+    lines = ["    - s: %s" % sv(t["s"]), "      p: %s" % sv(t["p"]), "      o: %s" % sv(t["o"])]
+    lines += ["      %s: %s" % (key(k), sv(v)) for k, v in rest.items()]
     return "\n".join(lines)
 
 def write(name, header, preds, nodes, sections):
@@ -61,19 +61,19 @@ def write(name, header, preds, nodes, sections):
     for p, d in preds:
         buf.append("    %s: %s" % (p, flow(d)))
     buf.append("")
-    buf.append("nodes:")
+    buf.append("  nodes:")
     for group, items in nodes:
         if group:
-            buf.append("  # " + group)
+            buf.append("    # " + group)
         for n, meta in items:
-            buf.append("  %s: %s" % (key(n), flow(meta)))
+            buf.append("    %s: %s" % (key(n), flow(meta)))
     buf.append("")
-    buf.append("triples:")
+    buf.append("  triples:")
     total = 0
     for comment, ts in sections:
         buf.append("")
         for line in comment.strip("\n").split("\n"):
-            buf.append("  # " + line if line else "  #")
+            buf.append("    # " + line if line else "    #")
         for t in ts:
             buf.append(triple(t))
         total += len(ts)

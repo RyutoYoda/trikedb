@@ -62,26 +62,25 @@ flowchart LR
 
 ## 文件格式
 
-一个 YAML 文件就是数据库。三个顶层键，只有 `triples` 是必需的：
+一个 YAML 文件就是数据库。`ontology` 是图文档的根节点，谓词、节点、三元组和可选
+的工作流简写都在其中定义。只有 `triples` 是必需的：
 
 ```yaml
-ontology:              # 可选的述语白名单（外加说明）
+ontology:
   predicates:
     PROVIDES: "SaaS 厂商 -> 采集任务"   # 说明只是文档
     # 形状会被强制：写在错误节点类型之间的边，
     # 在进来的那一刻就被拒绝，而不是先存下来事后再报告
     INGESTS_TO: {description: "任务 -> 表", domain: job, range: table}
-
-nodes:                 # 可选的自由格式节点属性
-  salesflow-crm: {type: saas, label: SalesFlow, url: "https://...", plan: enterprise}
-
-triples:
-  - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}          # 紧凑写法
-  - s: crm-sync-job                                            # 多出来的键
-    p: INGESTS_TO                                              # 都会变成
-    o: RAW_CRM_CONTACTS                                        # 边属性
-    schedule: hourly
-    prov: "design_doc.md"
+  nodes:               # 可选的自由格式节点属性
+    salesflow-crm: {type: saas, label: SalesFlow, url: "https://...", plan: enterprise}
+  triples:
+    - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job}        # 紧凑写法
+    - s: crm-sync-job                                          # 多出来的键
+      p: INGESTS_TO                                            # 都会变成
+      o: RAW_CRM_CONTACTS                                      # 边属性
+      schedule: hourly
+      prov: "design_doc.md"
 ```
 
 值得采用的约定：`prov:`（这条事实从哪来）、`deprecated: true`（渲染成虚线），
@@ -561,9 +560,11 @@ token 里的身份（`auth0|ryuto`）不是图认识这个人时用的名字，�
 `subject` 节点属性把两边对上：
 
 ```yaml
-nodes:
-  Rune Halvorsen: {type: approver, subject: "auth0|ryuto"}
-  crm-sync-job:   {type: bot,      subject: "auth0|bot"}
+ontology:
+  predicates: {}
+  nodes:
+    Rune Halvorsen: {type: approver, subject: "auth0|ryuto"}
+    crm-sync-job: {type: bot, subject: "auth0|bot"}
 ```
 
 - 被映射到的那个节点名才是会被打上去的名字，而它的 `type` 才是已声明的
@@ -728,7 +729,7 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
 
 标准 MCP 服务器新增一个 `agent_workflow` 工具，原有工具不变。它读取
 `workflow` / `process_step` 节点及 `HAS_STEP` / `NEXT_STEP` 关系；
-`workflows:` 简写和保存后的规范格式均可使用。步骤的 `agent:` 可声明建议工具
+`ontology.workflows:` 简写和保存后的规范格式均可使用。步骤的 `agent:` 可声明建议工具
 `tools`、开始条件 `entry`、成果物 `outputs` 和完成门槛 `gates`。
 门槛种类包括 `test`、`e2e`、`review`、`manual`。
 

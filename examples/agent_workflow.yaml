@@ -4,51 +4,53 @@ ontology:
   predicates:
     HAS_STEP: workflow to process step
     NEXT_STEP: process step to next step
-    USES: {description: "workflow step -> MCP server available to that step", domain: process_step, range: mcp_server}
-nodes:
-  "urn:uuid:1c8d7e7a-23b5-45c3-9f10-82a6b3e4d51a":
-    type: mcp_server
-    label: Example warehouse MCP
-    description: Read the fictional analytics source.
-  "urn:uuid:2b9e8f8b-34c6-46d4-a021-93b7c4f5e62b":
-    type: mcp_server
-    label: Example dbt MCP
-    description: Build and validate the fictional data model.
-  "urn:uuid:3cad9a9c-45d7-47e5-b132-a4c8d5f6a73c":
-    type: mcp_server
-    label: Example BI MCP
-    description: Open and inspect the fictional dashboard.
-workflows:
-  example-analytics:
-    label: Build an example analytics dashboard
-    summary: Query, transform and verify a fictional data product.
-    steps:
-      - id: query-source
-        label: Query the source
-        description: Inspect the example source before changing a model.
-        agent:
-          entry: [Read access to the example source is available]
-          outputs: [query-result]
-          gates:
-            - {id: source-test, kind: test, description: Check columns and row count}
-        next: [build-model]
-      - id: build-model
-        label: Build a model
-        agent:
-          entry: [The source query passed its checks]
-          outputs: [model]
-          gates:
-            - {id: model-tests, kind: test, description: Run model tests}
-        next: [verify-dashboard]
-      - id: verify-dashboard
-        label: Verify the dashboard
-        agent:
-          entry: [The tested model is available]
-          outputs: [dashboard]
-          gates:
-            - {id: dashboard-e2e, kind: e2e, description: Open and inspect the dashboard}
-
-triples:
-  - {s: query-source, p: USES, o: "urn:uuid:1c8d7e7a-23b5-45c3-9f10-82a6b3e4d51a"}
-  - {s: build-model, p: USES, o: "urn:uuid:2b9e8f8b-34c6-46d4-a021-93b7c4f5e62b"}
-  - {s: verify-dashboard, p: USES, o: "urn:uuid:3cad9a9c-45d7-47e5-b132-a4c8d5f6a73c"}
+    USES:
+      description: "workflow step -> MCP server available to that step"
+      domain: process_step
+      range: mcp_server
+  nodes:
+    "urn:uuid:1c8d7e7a-23b5-45c3-9f10-82a6b3e4d51a":
+      type: mcp_server
+      label: Example warehouse MCP
+      description: Read the fictional analytics source.
+    "urn:uuid:2b9e8f8b-34c6-46d4-a021-93b7c4f5e62b":
+      type: mcp_server
+      label: Example dbt MCP
+      description: Build and validate the fictional data model.
+    "urn:uuid:3cad9a9c-45d7-47e5-b132-a4c8d5f6a73c":
+      type: mcp_server
+      label: Example BI MCP
+      description: Open and inspect the fictional dashboard.
+  triples:
+    - {s: query-source, p: USES, o: "urn:uuid:1c8d7e7a-23b5-45c3-9f10-82a6b3e4d51a"}
+    - {s: build-model, p: USES, o: "urn:uuid:2b9e8f8b-34c6-46d4-a021-93b7c4f5e62b"}
+    - {s: verify-dashboard, p: USES, o: "urn:uuid:3cad9a9c-45d7-47e5-b132-a4c8d5f6a73c"}
+  workflows:
+    example-analytics:
+      label: Build an example analytics dashboard
+      summary: Query, transform and verify a fictional data product.
+      steps:
+        - id: query-source
+          label: Query the source
+          description: Inspect the example source before changing a model.
+          agent:
+            entry: [Read access to the example source is available]
+            outputs: [query-result]
+            gates:
+              - {id: source-test, kind: test, description: Check columns and row count}
+          next: [build-model]
+        - id: build-model
+          label: Build a model
+          agent:
+            entry: [The source query passed its checks]
+            outputs: [model]
+            gates:
+              - {id: model-tests, kind: test, description: Run model tests}
+          next: [verify-dashboard]
+        - id: verify-dashboard
+          label: Verify the dashboard
+          agent:
+            entry: [The tested model is available]
+            outputs: [dashboard]
+            gates:
+              - {id: dashboard-e2e, kind: e2e, description: Open and inspect the dashboard}

@@ -85,9 +85,11 @@ def test_save_load_roundtrip(db, tmp_path):
     assert [t.to_dict() for t in again] == [t.to_dict() for t in db]
 
 
-def test_saved_yaml_is_flat_and_readable(db):
+def test_saved_yaml_nests_graph_sections_under_ontology(db):
     doc = yaml.safe_load(db.save().read_text())
-    assert {"s", "p", "o", "schedule"} <= set(doc["triples"][1])
+    graph = doc["ontology"]
+    assert set(doc) == {"ontology"}
+    assert {"s", "p", "o", "schedule"} <= set(graph["triples"][1])
 
 
 def test_ontology_rejects_unknown_predicate(tmp_path):
@@ -107,6 +109,65 @@ def test_ontology_loaded_from_file(tmp_path):
     assert db.ontology == {"ONLY": "allowed one"}
     with pytest.raises(OntologyError):
         db.add("x", "OTHER", "y")
+
+
+def test_ontology_root_migration_preserves_rdf_and_absolute_iris(tmp_path):
+    from rdflib import URIRef
+    from rdflib.compare import isomorphic
+
+    path = tmp_path / "legacy.yaml"
+    path.write_text("""ontology:
+  predicates:
+    https://schema.org/knows: person -> person
+nodes:
+  https://例え.テスト/人物/太郎: {type: person, label: 太郎}
+  did:example:alice: {type: person, label: Alice}
+triples:
+  - {s: https://例え.テスト/人物/太郎, p: https://schema.org/knows, o: did:example:alice}
+""", encoding="utf-8")
+    before = TrikeDB(path)
+    rdf_before = before.to_rdflib()
+    assert (URIRef("https://例え.テスト/人物/太郎"),
+            URIRef("https://schema.org/knows"),
+            URIRef("did:example:alice")) in rdf_before
+
+    before.save()
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert set(saved) == {"ontology"}
+    assert set(saved["ontology"]) == {"predicates", "nodes", "triples"}
+    after = TrikeDB(path)
+    assert isomorphic(rdf_before, after.to_rdflib())
+
+
+def test_absolute_iri_predicates_work_without_a_declared_ontology():
+    db = TrikeDB()
+    db.add("urn:example:subject", "mailto:predicate@example.org", "tag:example.org,2026:object")
+    terms = next(db.triples()).as_rdf()
+    assert tuple(map(str, terms)) == (
+        "urn:example:subject",
+        "mailto:predicate@example.org",
+        "tag:example.org,2026:object",
+    )
+
+
+def test_examples_and_evals_use_ontology_root_yaml():
+    from ruamel.yaml import YAML
+
+    root = Path(__file__).resolve().parents[1]
+    parser = YAML(typ="safe")
+    for folder in (root / "examples", root / "evals"):
+        for path in folder.rglob("*.yaml"):
+            if "graphs" in path.parts and path.name.endswith("workspace.yaml"):
+                continue
+            doc = parser.load(path.read_text(encoding="utf-8"))
+            if not isinstance(doc, dict) or "graphs" in doc:
+                continue
+            graph_keys = {"nodes", "triples", "workflows"}
+            if not (graph_keys.intersection(doc) or "ontology" in doc):
+                continue
+            assert not graph_keys.intersection(doc), f"flat graph sections: {path}"
+            assert isinstance(doc.get("ontology"), dict), f"missing ontology root: {path}"
+            assert set(doc) <= {"ontology"}, f"unexpected graph document root: {path}"
 
 
 def test_remove(db):
@@ -604,8 +665,14 @@ def test_a_condition_can_span_more_than_one_step(tmp_path):
 
     # and a hand-edited file, where the write path never ran at all, is read
     # back the same way — audit asks db._unmet the very same question
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write("- {s: Bo, p: REVIEWED, o: Mug, at: '2025-05-01', by: Bo}\n")
+    from trikedb.yaml_source import _roundtrip_yaml
+    parser = _roundtrip_yaml()
+    document = parser.load(path.read_text(encoding="utf-8"))
+    document["ontology"]["triples"].append(
+        {"s": "Bo", "p": "REVIEWED", "o": "Mug", "at": "2025-05-01", "by": "Bo"}
+    )
+    with path.open("w", encoding="utf-8") as fh:
+        parser.dump(document, fh)
     unmet = [f for f in TrikeDB(path).audit() if f["kind"] == "precondition-unmet"]
     assert len(unmet) == 1 and "Bo REVIEWED Mug" in unmet[0]["detail"]
 
@@ -695,6 +762,7 @@ def test_examples_load_and_query():
     examples = Path(__file__).resolve().parent.parent / "examples" / "graphs"
     acme = TrikeDB(examples / "acme" / "acme_pipeline.yaml")
     assert set(acme.ontology) == {
+        "HAS_STEP", "NEXT_STEP",
         "PROVIDES", "INGESTS_TO", "AFFECTED_BY", "RESTARTED",
         "SUPPLEMENTS", "MIGRATED_TO", "USES_JOB", "WRITES_TABLE",
         "REVIEWS_TABLE", "USES_PLATFORM", "IMPLEMENTS_MODEL",
@@ -1421,8 +1489,9 @@ def test_dedicated_workflow_yaml_compiles_to_rdf_and_roundtrips(tmp_path):
     # The authored workflow stays readable; the RDF projection is derived.
     db.save()
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-    assert doc["workflows"]["customer-refresh"]["steps"][0]["id"] == "extract-records"
-    assert not any(t["p"] in {"HAS_STEP", "NEXT_STEP"} for t in doc.get("triples", []))
+    graph = doc["ontology"]
+    assert graph["workflows"]["customer-refresh"]["steps"][0]["id"] == "extract-records"
+    assert not any(t["p"] in {"HAS_STEP", "NEXT_STEP"} for t in graph.get("triples", []))
     assert TrikeDB(path).sparql(
         "ASK { t:validate-records t:NEXT_STEP t:transform-records }"
     ) is True
@@ -1449,11 +1518,13 @@ workflows:
     db = TrikeDB(path)
     db.save()
     original = path.read_text(encoding="utf-8")
-    assert original == original_source
+    assert original != original_source
+    nested = yaml.safe_load(original)["ontology"]
     assert "# Review this workflow before release." in original
     assert "# data intake" in original
     assert "workflows:" in original
-    assert "nodes:" not in original
+    assert "HAS_STEP:" in original
+    assert "report" in nested["workflows"]
 
     db.set_node("publish", label="Publish approved report")
     with db.batch():
@@ -1462,9 +1533,10 @@ workflows:
         db.add("publish", "NEXT_STEP", "archive")
     text = path.read_text(encoding="utf-8")
     doc = yaml.safe_load(text)
-    assert [step["id"] for step in doc["workflows"]["report"]["steps"]] == [
+    graph = doc["ontology"]
+    assert [step["id"] for step in graph["workflows"]["report"]["steps"]] == [
         "collect", "publish", "archive"]
-    assert doc["workflows"]["report"]["steps"][1]["label"] == "Publish approved report"
+    assert graph["workflows"]["report"]["steps"][1]["label"] == "Publish approved report"
     assert "# Review this workflow before release." in text
     assert "# reporting plan" in text
     assert "# data intake" in text
@@ -1538,7 +1610,7 @@ triples: []
     reloaded = TrikeDB(path)
     assert reloaded.nodes_meta["mode"]["label"] == "on"
     assert reloaded.nodes_meta["other"]["label"] == "yes"
-    assert yaml.safe_load(path.read_text(encoding="utf-8"))["nodes"]["other"]["label"] == "yes"
+    assert yaml.safe_load(path.read_text(encoding="utf-8"))["ontology"]["nodes"]["other"]["label"] == "yes"
 
 
 def test_saving_unchanged_demo_does_not_create_review_noise(tmp_path):
@@ -1572,8 +1644,16 @@ triples:
 """
     path.write_text(original, encoding="utf-8")
     db = TrikeDB(path)
+    before = db.to_rdflib()
     db.save()
-    assert path.read_text(encoding="utf-8") == original
+    migrated = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert set(migrated) == {"ontology"}
+    assert migrated["ontology"]["workflows"]["report"]["steps"][0]["id"] == "collect"
+    assert migrated["ontology"]["nodes"]["guide"]["description"] == (
+        "A long description kept on a separate line"
+    )
+    from rdflib.compare import isomorphic
+    assert isomorphic(before, TrikeDB(path).to_rdflib())
 
 
 def test_workflow_edits_keep_unrelated_yaml_and_comments_byte_identical(tmp_path):
@@ -1612,10 +1692,13 @@ workflows:
     db.add("collect", "NEXT_STEP", "publish")
     db.save()
     result = path.read_text(encoding="utf-8")
-    assert result.split("workflows:\n", 1)[0] == original.split("workflows:\n", 1)[0]
-    assert result.split("  # This comment belongs", 1)[1] == original.split(
-        "  # This comment belongs", 1
-    )[1]
+    assert "# Project notes stay here" in result
+    assert yaml.safe_load(result)["ontology"]["nodes"]["guide"]["description"] == (
+        "A deliberately wrapped description"
+    )
+    assert "# This comment belongs to the next workflow." in result
+    result_graph = yaml.safe_load(result)["ontology"]
+    assert result_graph["workflows"]["archive"]["steps"][0]["id"] == "store"
     reloaded = TrikeDB(path)
     assert reloaded.nodes_meta["collect"]["label"] == "Collect source"
     assert reloaded.nodes_meta["review"]["label"] == "Review source"
@@ -1644,9 +1727,7 @@ triples:
     db.set_node("first", label="Updated first")
     db.save()
     result = path.read_text(encoding="utf-8")
-    assert result.split("  # Keep this comment", 1)[1] == original.split(
-        "  # Keep this comment", 1
-    )[1]
+    assert "# Keep this comment with the second node." in result
     assert TrikeDB(path).nodes_meta["first"]["label"] == "Updated first"
 
 
@@ -1667,10 +1748,11 @@ def test_fmt_can_promote_canonical_workflow_without_changing_rdf(tmp_path):
     before = TrikeDB(path).to_rdflib()
     assert main(["fmt", str(path), "--workflows"]) == 0
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-    assert [step["id"] for step in doc["workflows"]["report"]["steps"]] == ["collect", "publish"]
-    assert "report" not in doc.get("nodes", {})
-    assert not any(t["p"] in {"HAS_STEP", "NEXT_STEP"} for t in doc.get("triples", []))
-    assert {"s": "collect", "p": "USES", "o": "guide"} in doc["triples"]
+    graph = doc["ontology"]
+    assert [step["id"] for step in graph["workflows"]["report"]["steps"]] == ["collect", "publish"]
+    assert "report" not in graph.get("nodes", {})
+    assert not any(t["p"] in {"HAS_STEP", "NEXT_STEP"} for t in graph.get("triples", []))
+    assert {"s": "collect", "p": "USES", "o": "guide"} in graph["triples"]
     assert isomorphic(TrikeDB(path).to_rdflib(), before)
 
 

@@ -4,76 +4,91 @@ ontology:
     HAS_PLAYBOOK: {description: "workflow -> Markdown Playbook applied to the workflow"}
     HAS_STEP: {description: "workflow -> step in that workflow"}
     NEXT_STEP: {description: "step -> next step"}
-    USES: {description: "process step -> service, document, or MCP server used by that step"}
+    USES:
+      description: "process step -> service, document, or MCP server used by that step"
     READS_FROM: {description: "workflow step -> source data read by the step"}
     WRITES_TO: {description: "workflow step -> data object written or updated by the step"}
     DOCUMENTED_IN: {description: "entity -> document describing it"}
     HAS_CONVENTION: {description: "entity -> operational or naming convention that applies to it"}
-nodes:
-  order-form: {type: document, label: Order form, description: A fictional intake form}
-  review-guide: {type: document, label: Review guide, description: Checklist for a fictional team}
-  report-table: {type: dataset, label: Orders report, description: A fictional reporting dataset}
-  example-report-mcp:
-    type: mcp_server
-    label: Example reporting MCP
-    description: Create, inspect, archive, and share approved order reports using the connected reporting service.
-  shared-agent-baseline:
-    type: playbook
-    scope: global
-    label: Shared agent baseline
-    description: Guidance delivered before workflow selection.
-    path: playbooks/shared-agent-baseline.md
-    priority: 90
-  order-review-playbook:
-    type: playbook
-    label: Order review checklist
-    description: Checks for the fictional daily order report.
-    path: playbooks/order-review.md
-    priority: 40
-  order-review-agent:
-    type: playbook
-    label: Order review agent profile
-    description: Role instructions and a host-resolved model preference for order review.
-    path: playbooks/agents/order-reviewer.md
-    priority: 50
-  order-quality-skill:
-    type: skill
-    label: Order quality review skill
-    description: Detailed checks for a single order batch.
-    path: playbooks/skill/order-quality/SKILL.md
-    priority: 60
-  report-format-playbook:
-    type: playbook
-    label: Daily report template
-    description: Output structure used by the report publishing step.
-    path: playbooks/template/daily-report.md
-    priority: 20
-triples:
-  - {s: daily-order-report, p: HAS_PLAYBOOK, o: order-review-playbook}
-  - {s: daily-order-report, p: HAS_PLAYBOOK, o: order-review-agent}
-  - {s: daily-order-report, p: HAS_PLAYBOOK, o: report-format-playbook}
-  - {s: intake-orders, p: USES, o: order-form, prov: Example guide}
-  - {s: check-orders, p: DOCUMENTED_IN, o: review-guide, prov: Example guide}
-  - {s: check-orders, p: USES, o: order-quality-skill, prov: Example guide}
-  - {s: publish-report, p: USES, o: example-report-mcp, prov: Example guide}
-workflows:
-  daily-order-report:
-    label: Daily order report
-    summary: Check orders, publish complete ones, and request corrections for incomplete ones.
-    steps:
-      - {id: intake-orders, label: Receive orders, description: Collect the form responses, next: [check-orders]}
-      - {id: check-orders, label: Check orders, description: Send complete orders to reporting and return incomplete ones for correction, next: [publish-report, request-corrections]}
-      - id: publish-report
-        label: Publish report
-        description: Share the approved report
-        agent:
-          outputs: [report_id]
-          affects:
-            - {concept: report-table, operation: update, fields: [report_id]}
-      - {id: request-corrections, label: Request corrections, description: Ask the requester to complete missing fields}
-  weekly-catalog-review:
-    label: Weekly catalog review
-    summary: Review the example catalog and record corrections.
-    steps:
-      - {id: inspect-catalog, label: Inspect catalog, next: [record-changes]}
-      - {id: record-changes, label: Record changes}
+  nodes:
+    order-form: {type: document, label: Order form, description: A fictional intake form}
+    review-guide:
+      type: document
+      label: Review guide
+      description: Checklist for a fictional team
+    report-table:
+      type: dataset
+      label: Orders report
+      description: A fictional reporting dataset
+    example-report-mcp:
+      type: mcp_server
+      label: Example reporting MCP
+      description: Create, inspect, archive, and share approved order reports using the connected reporting service.
+    shared-agent-baseline:
+      type: playbook
+      scope: global
+      label: Shared agent baseline
+      description: Guidance delivered before workflow selection.
+      path: playbooks/shared-agent-baseline.md
+      priority: 90
+    order-review-playbook:
+      type: playbook
+      label: Order review checklist
+      description: Checks for the fictional daily order report.
+      path: playbooks/order-review.md
+      priority: 40
+    order-review-agent:
+      type: playbook
+      label: Order review agent profile
+      description: Role instructions and a host-resolved model preference for order review.
+      path: playbooks/agents/order-reviewer.md
+      priority: 50
+    order-quality-skill:
+      type: skill
+      label: Order quality review skill
+      description: Detailed checks for a single order batch.
+      path: playbooks/skill/order-quality/SKILL.md
+      priority: 60
+    report-format-playbook:
+      type: playbook
+      label: Daily report template
+      description: Output structure used by the report publishing step.
+      path: playbooks/template/daily-report.md
+      priority: 20
+  triples:
+    - {s: daily-order-report, p: HAS_PLAYBOOK, o: order-review-playbook}
+    - {s: daily-order-report, p: HAS_PLAYBOOK, o: order-review-agent}
+    - {s: daily-order-report, p: HAS_PLAYBOOK, o: report-format-playbook}
+    - {s: intake-orders, p: USES, o: order-form, prov: Example guide}
+    - {s: check-orders, p: DOCUMENTED_IN, o: review-guide, prov: Example guide}
+    - {s: check-orders, p: USES, o: order-quality-skill, prov: Example guide}
+    - {s: publish-report, p: USES, o: example-report-mcp, prov: Example guide}
+  workflows:
+    daily-order-report:
+      label: Daily order report
+      summary: Check orders, publish complete ones, and request corrections for incomplete ones.
+      steps:
+        - id: intake-orders
+          label: Receive orders
+          description: Collect the form responses
+          next: [check-orders]
+        - id: check-orders
+          label: Check orders
+          description: Send complete orders to reporting and return incomplete ones for correction
+          next: [publish-report, request-corrections]
+        - id: publish-report
+          label: Publish report
+          description: Share the approved report
+          agent:
+            outputs: [report_id]
+            affects:
+              - {concept: report-table, operation: update, fields: [report_id]}
+        - id: request-corrections
+          label: Request corrections
+          description: Ask the requester to complete missing fields
+    weekly-catalog-review:
+      label: Weekly catalog review
+      summary: Review the example catalog and record corrections.
+      steps:
+        - {id: inspect-catalog, label: Inspect catalog, next: [record-changes]}
+        - {id: record-changes, label: Record changes}

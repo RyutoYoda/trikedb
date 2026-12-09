@@ -60,6 +60,7 @@ def _plain(value):
 
 
 _DIGIT_RUN = re.compile(r"\d+")
+_IRI_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 
 
 def _time_key(text: str) -> str:
@@ -322,7 +323,11 @@ def _unique(items) -> list:
 
 
 def _iri_node(name, base):
-    if name.startswith(("http://", "https://", "urn:")):
+    # RDF uses IRIs, not just the three schemes most examples happen to use.
+    # A syntactically absolute IRI (including e.g. mailto:, tag:, and custom
+    # schemes) must remain that exact RDF term instead of being put under the
+    # graph's local base. Relative IDs continue to use the configured base.
+    if _IRI_SCHEME.match(name):
         return "".join(_ABSOLUTE_IRI_ESCAPES.get(c, c) for c in name)
     return _iri(name, base)
 

@@ -57,7 +57,7 @@ class ReviewAppTests(unittest.TestCase):
             reason="Add shared guidance",
         )
         updated = module.apply_operations(
-            "ontology:\n  predicates: {}\nnodes: {}\ntriples: []\nworkflows: {}\n",
+            "ontology:\n  predicates: {}\n  nodes: {}\n  triples: []\n  workflows: {}\n",
             proposal,
             {"playbooks/shared-policy.md": "# Shared policy\n\nUse verified sources.\n"},
         )
@@ -75,7 +75,7 @@ class ReviewAppTests(unittest.TestCase):
             ("playbooks/policy.md", 1.5, "global"),
             ("playbooks/policy.md", 90, "unknown"),
         ]
-        source = "ontology:\n  predicates: {}\nnodes: {}\ntriples: []\nworkflows: {}\n"
+        source = "ontology:\n  predicates: {}\n  nodes: {}\n  triples: []\n  workflows: {}\n"
         for path, priority, scope in invalid_values:
             with self.subTest(path=path, priority=priority, scope=scope):
                 proposal = module.Proposal(
@@ -99,9 +99,22 @@ class ReviewAppTests(unittest.TestCase):
                     module.apply_operations(source, proposal)
 
     def test_preview_validates_connected_workflow_and_does_not_write(self):
+        editor_graph = self.client.get("/api/state").json()["graph"]
+        self.assertIn("daily-order-report", editor_graph["workflows"])
+        self.assertNotIn("nodes", editor_graph["ontology"])
         response = self.client.post("/api/preview", json=self.proposal)
         self.assertEqual(response.status_code, 200)
         self.assertIn("archive-orders", response.json()["diff"])
+        preview = module.apply_operations(
+            self.original, module.Proposal(**self.proposal),
+            module._load_playbook_files(module._playbook_paths(self.original), None),
+        )
+        import yaml as pyyaml
+        saved = pyyaml.safe_load(preview)
+        self.assertEqual(set(saved), {"ontology"})
+        self.assertIn("archive-orders", {
+            step["id"] for step in saved["ontology"]["workflows"]["daily-order-report"]["steps"]
+        })
         self.assertEqual(
             (Path(__file__).parent / "demo.yaml").read_text(encoding="utf-8"),
             self.original,
@@ -298,7 +311,8 @@ class ReviewAppTests(unittest.TestCase):
 
     def test_review_suggestion_requires_current_head_and_preview_before_commit(self):
         path = "ontology/example.yaml"
-        line = self.original.splitlines().index("    label: Daily order report") + 1
+        line = next(i for i, text in enumerate(self.original.splitlines(), 1)
+                    if text.strip() == "label: Daily order report")
         pull = {
             "number": 27,
             "state": "open",
@@ -313,7 +327,7 @@ class ReviewAppTests(unittest.TestCase):
         }
         comment = {
             "id": 31,
-            "body": "```suggestion\n    label: Daily orders report\n```",
+            "body": "```suggestion\n      label: Daily orders report\n```",
             "path": path,
             "line": line,
             "side": "RIGHT",
@@ -417,7 +431,7 @@ class ReviewAppTests(unittest.TestCase):
             self.assertEqual(applied.status_code, 200, applied.text)
             self.assertEqual(applied.json()["commit_sha"], "new-sha")
             self.assertEqual(sum(method == "PUT" for method, _, _ in calls), 1)
-            comment["body"] = "```suggestion\n    label: [invalid\n```"
+            comment["body"] = "```suggestion\n      label: [invalid\n```"
             self.assertEqual(
                 self.client.post(
                     "/api/pr-suggestion-preview",
@@ -426,7 +440,7 @@ class ReviewAppTests(unittest.TestCase):
                 ).status_code,
                 400,
             )
-            comment["body"] = "```suggestion\n    label: Daily orders report\n```"
+            comment["body"] = "```suggestion\n      label: Daily orders report\n```"
             comment["path"] = "other.yaml"
             self.assertEqual(
                 self.client.post(
@@ -438,9 +452,10 @@ class ReviewAppTests(unittest.TestCase):
             )
 
     def test_suggestion_must_keep_graph_valid(self):
-        line = self.original.splitlines().index("    label: Daily order report") + 1
+        line = next(i for i, text in enumerate(self.original.splitlines(), 1)
+                    if text.strip() == "label: Daily order report")
         comment = {
-            "body": "```suggestion\n    label: [invalid\n```",
+            "body": "```suggestion\n      label: [invalid\n```",
             "line": line,
             "side": "RIGHT",
         }

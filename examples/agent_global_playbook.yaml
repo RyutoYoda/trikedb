@@ -3,20 +3,21 @@ ontology:
   predicates:
     HAS_STEP: workflow to step
     HAS_PLAYBOOK: workflow to playbook
-nodes:
-  shared-agent-baseline:
-    type: playbook
-    scope: global
-    label: Shared agent baseline
-    description: General guidance delivered before workflow selection.
-    path: playbooks/shared-agent-baseline.md
-    priority: 100
-workflows:
-  review-example:
-    label: Review a fictional example
-    summary: Inspect the sample input, check the declared requirements, and report findings.
-    steps:
-      - id: inspect-example
-        label: Inspect the sample input
-        agent:
-          outputs: [review]
+  nodes:
+    shared-agent-baseline:
+      type: playbook
+      scope: global
+      label: Shared agent baseline
+      description: General guidance delivered before workflow selection.
+      path: playbooks/shared-agent-baseline.md
+      priority: 100
+  workflows:
+    review-example:
+      label: Review a fictional example
+      summary: Inspect the sample input, check the declared requirements, and report findings.
+      steps:
+        - id: inspect-example
+          label: Inspect the sample input
+          agent:
+            outputs: [review]
+  triples: []

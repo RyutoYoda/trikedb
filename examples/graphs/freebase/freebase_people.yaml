@@ -1,521 +1,524 @@
-nodes:
-  Voltaire: {type: influence}
-  G. K. Chesterton: {type: influence}
-  United Kingdom: {type: people}
-  Mechanical Engineer: {type: people}
-  Playwright: {type: people}
-  United States of America: {type: people}
-  Nikola Tesla: {type: book}
-  Stieg Larsson: {type: influence}
-  Brody Jenner: {type: people}
-  Torquay: {type: people}
-  Scientist: {type: people}
-  Clarissa Margaret Boehmer: {type: people}
-  Rosalind Hicks: {type: people}
-  Austria-Hungary: {type: people}
-  Inventor: {type: people}
-  Electrical engineer: {type: people}
-  Cardiac arrest: {type: people}
-  Caitlyn Jenner: {type: people}
-  James E. Sullivan Award: {type: award}
-  Poet: {type: people}
-  Writer: {type: people}
-  Sports commentator: {type: people}
-  Mount Kisco: {type: people}
-  Brandon Jenner: {type: people}
-  Male: {type: people}
-  English Language: {type: people}
-  Burt Jenner: {type: people}
-  Respiratory failure: {type: people}
-  Johann Wolfgang von Goethe: {type: influence}
-  Austrian Empire: {type: people}
-  Mark Twain: {type: influence}
-  Physicist: {type: people}
-  Coronary thrombosis: {type: people}
-  Screenwriter: {type: people}
-  Casey Jenner: {type: people}
-  Esther Jenner: {type: people}
-  Croatian American: {type: people}
-  Jānis Dūklavs: {type: location}
-  Public speaker: {type: people}
-  Raimo Aas: {type: location}
-  Serbian American: {type: people}
-  William Jenner: {type: people}
-  Manhattan: {type: people}
-  Christopher Pike: {type: influence}
-  Ryukishi07: {type: influence}
-  Serbs: {type: people}
-  Edward Gorey: {type: influence}
-  Athlete: {type: people}
-  Agatha Christie: {type: film}
-  Baltic states: {type: location}
-  Milutin Tesla: {type: people}
-  Ibn-e-Safi: {type: influence}
-  Businessperson: {type: people}
-  Gano Dunn: {type: influence}
-  Socialite: {type: people}
-  Female: {type: people}
-  P. D. James: {type: influence}
-  Actor: {type: people}
-  Kendall: {type: people}
-  East Harlem: {type: people}
-  Serbs of Croatia: {type: people}
-  Edgar Allan Poe: {type: influence}
-  Arthur Conan Doyle: {type: influence}
-  Ruth Rendell: {type: influence}
-  Wallingford, Oxfordshire: {type: people}
-  South Slavs: {type: people}
-  Kylie Jenner: {type: people}
-  Ernst Mach: {type: influence}
-  Billy Garland: {type: people}
-  Natural causes: {type: people}
-  Tupac Shakur: {type: music}
-  Đuka Tesla: {type: people}
-  Frederick Alvah Miller: {type: people}
-  Futurist: {type: people}
-  Novelist: {type: people}
-triples:
-- s: Raimo Aas
-  p: people.person.place_of_birth
-  o: Baltic states
-- s: Jānis Dūklavs
-  p: people.person.place_of_birth
-  o: Baltic states
-- s: Nikola Tesla
-  p: people.person.nationality
-  o: Austrian Empire
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.08cq9yv
-- s: Nikola Tesla
-  p: people.person.education
-  o: m.0bfsj0d
-- s: Nikola Tesla
-  p: people.person.ethnicity
-  o: Serbs of Croatia
-- s: Nikola Tesla
-  p: people.person.profession
-  o: Inventor
-- s: Nikola Tesla
-  p: influence.influence_node.influenced_by
-  o: Ernst Mach
-- s: Nikola Tesla
-  p: people.person.nationality
-  o: Austria-Hungary
-- s: Nikola Tesla
-  p: influence.influence_node.influenced_by
-  o: Mark Twain
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0775hkn
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0hhzz4h
-- s: Nikola Tesla
-  p: award.award_winner.awards_won
-  o: m.0gmlj4l
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0775hl1
-- s: Nikola Tesla
-  p: people.person.profession
-  o: Electrical engineer
-- s: Nikola Tesla
-  p: people.person.ethnicity
-  o: South Slavs
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0mzqkqq
-- s: Nikola Tesla
-  p: influence.influence_node.influenced_by
-  o: Johann Wolfgang von Goethe
-- s: Nikola Tesla
-  p: people.person.parents
-  o: Đuka Tesla
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.04hddqs
-- s: Nikola Tesla
-  p: award.award_winner.awards_won
-  o: m.0zbg4pj
-- s: Nikola Tesla
-  p: people.person.gender
-  o: Male
-- s: Nikola Tesla
-  p: award.award_winner.awards_won
-  o: m.0gwgl5g
-- s: Nikola Tesla
-  p: people.person.sibling_s
-  o: m.0n9g0gx
-- s: Nikola Tesla
-  p: people.person.ethnicity
-  o: Serbs
-- s: Nikola Tesla
-  p: people.person.profession
-  o: Scientist
-- s: Nikola Tesla
-  p: people.person.education
-  o: m.0n7w6dz
-- s: Nikola Tesla
-  p: people.person.profession
-  o: Mechanical Engineer
-- s: Nikola Tesla
-  p: people.person.sibling_s
-  o: m.0n9g0g8
-- s: Nikola Tesla
-  p: influence.influence_node.influenced
-  o: Gano Dunn
-- s: Nikola Tesla
-  p: people.deceased_person.cause_of_death
-  o: Coronary thrombosis
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0chbd83
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0775hlh
-- s: Nikola Tesla
-  p: people.person.ethnicity
-  o: Serbian American
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0775hkv
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0kn1c5p
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0775hl8
-- s: Nikola Tesla
-  p: people.person.parents
-  o: Milutin Tesla
-- s: Nikola Tesla
-  p: people.person.ethnicity
-  o: Croatian American
-- s: Nikola Tesla
-  p: people.person.sibling_s
-  o: m.0n9g0h6
-- s: Nikola Tesla
-  p: influence.influence_node.influenced_by
-  o: Voltaire
-- s: Nikola Tesla
-  p: people.person.nationality
-  o: United States of America
-- s: Nikola Tesla
-  p: people.person.profession
-  o: Futurist
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0hnhtsy
-- s: Nikola Tesla
-  p: people.deceased_person.place_of_death
-  o: Manhattan
-- s: Nikola Tesla
-  p: people.person.profession
-  o: Physicist
-- s: Nikola Tesla
-  p: people.person.places_lived
-  o: m.0hgv0vq
-- s: Agatha Christie
-  p: influence.influence_node.influenced
-  o: Christopher Pike
-- s: Agatha Christie
-  p: award.award_winner.awards_won
-  o: m.0b7lccc
-- s: Agatha Christie
-  p: award.award_winner.awards_won
-  o: m.0y899v2
-- s: Agatha Christie
-  p: people.person.profession
-  o: Poet
-- s: Agatha Christie
-  p: people.person.parents
-  o: Clarissa Margaret Boehmer
-- s: Agatha Christie
-  p: people.person.parents
-  o: Frederick Alvah Miller
-- s: Agatha Christie
-  p: people.person.gender
-  o: Female
-- s: Agatha Christie
-  p: influence.influence_node.influenced_by
-  o: Arthur Conan Doyle
-- s: Agatha Christie
-  p: award.award_winner.awards_won
-  o: m.0b7lccm
-- s: Agatha Christie
-  p: people.person.place_of_birth
-  o: Torquay
-- s: Agatha Christie
-  p: people.deceased_person.place_of_death
-  o: Wallingford, Oxfordshire
-- s: Agatha Christie
-  p: people.deceased_person.cause_of_death
-  o: Natural causes
-- s: Agatha Christie
-  p: people.person.sibling_s
-  o: m.0hmx7nq
-- s: Agatha Christie
-  p: award.award_nominee.award_nominations
-  o: m.0g4nqgg
-- s: Agatha Christie
-  p: people.person.profession
-  o: Playwright
-- s: Agatha Christie
-  p: award.award_nominee.award_nominations
-  o: m.0y899xk
-- s: Agatha Christie
-  p: people.person.sibling_s
-  o: m.0hmx7p0
-- s: Agatha Christie
-  p: influence.influence_node.influenced
-  o: Ruth Rendell
-- s: Agatha Christie
-  p: influence.influence_node.influenced
-  o: Edward Gorey
-- s: Agatha Christie
-  p: award.award_winner.awards_won
-  o: m.0436clq
-- s: Agatha Christie
-  p: influence.influence_node.influenced
-  o: Stieg Larsson
-- s: Agatha Christie
-  p: influence.influence_node.influenced
-  o: Ibn-e-Safi
-- s: Agatha Christie
-  p: people.person.children
-  o: Rosalind Hicks
-- s: Agatha Christie
-  p: people.person.nationality
-  o: United Kingdom
-- s: Agatha Christie
-  p: people.person.languages
-  o: English Language
-- s: Agatha Christie
-  p: influence.influence_node.influenced
-  o: Ryukishi07
-- s: Agatha Christie
-  p: people.person.profession
-  o: Screenwriter
-- s: Agatha Christie
-  p: influence.influence_node.influenced_by
-  o: G. K. Chesterton
-- s: Agatha Christie
-  p: people.person.spouse_s
-  o: m.0hmx7b8
-- s: Agatha Christie
-  p: influence.influence_node.influenced_by
-  o: Edgar Allan Poe
-- s: Agatha Christie
-  p: people.person.profession
-  o: Writer
-- s: Agatha Christie
-  p: people.person.places_lived
-  o: m.03ptxtx
-- s: Agatha Christie
-  p: influence.influence_node.influenced
-  o: P. D. James
-- s: Agatha Christie
-  p: people.person.profession
-  o: Novelist
-- s: Agatha Christie
-  p: people.person.spouse_s
-  o: m.062t79j
-- s: Tupac Shakur
-  p: people.person.education
-  o: m.0h35g8b
-- s: Tupac Shakur
-  p: people.person.profession
-  o: Actor
-- s: Tupac Shakur
-  p: people.deceased_person.cause_of_death
-  o: Cardiac arrest
-- s: Tupac Shakur
-  p: award.award_winner.awards_won
-  o: m.0z86sy6
-- s: Tupac Shakur
-  p: award.award_nominee.award_nominations
-  o: m.0z40pgn
-- s: Tupac Shakur
-  p: award.award_nominee.award_nominations
-  o: m.0z3jy75
-- s: Tupac Shakur
-  p: people.person.gender
-  o: Male
-- s: Tupac Shakur
-  p: people.person.spouse_s
-  o: m.0l0rb58
-- s: Tupac Shakur
-  p: award.award_nominee.award_nominations
-  o: m.0j_l784
-- s: Tupac Shakur
-  p: award.award_nominee.award_nominations
-  o: m.0lyw79d
-- s: Tupac Shakur
-  p: award.award_winner.awards_won
-  o: m.0nf_zvy
-- s: Tupac Shakur
-  p: people.deceased_person.cause_of_death
-  o: Respiratory failure
-- s: Tupac Shakur
-  p: award.award_nominee.award_nominations
-  o: m.0j_l7hc
-- s: Tupac Shakur
-  p: people.person.nationality
-  o: United States of America
-- s: Tupac Shakur
-  p: people.person.parents
-  o: Billy Garland
-- s: Tupac Shakur
-  p: award.award_winner.awards_won
-  o: m.0z8n228
-- s: Tupac Shakur
-  p: people.person.profession
-  o: Poet
-- s: Tupac Shakur
-  p: people.person.education
-  o: m.0h35g85
-- s: Tupac Shakur
-  p: people.person.place_of_birth
-  o: East Harlem
-- s: Caitlyn Jenner
-  p: people.person.children
-  o: Casey Jenner
-- s: Caitlyn Jenner
-  p: people.person.education
-  o: m.0n11mw9
-- s: Caitlyn Jenner
-  p: people.person.children
-  o: Brandon Jenner
-- s: Caitlyn Jenner
-  p: people.person.parents
-  o: Esther Jenner
-- s: Caitlyn Jenner
-  p: people.person.children
-  o: Kylie Jenner
-- s: Caitlyn Jenner
-  p: people.person.gender
-  o: Male
-- s: Caitlyn Jenner
-  p: people.person.parents
-  o: William Jenner
-- s: Caitlyn Jenner
-  p: people.person.education
-  o: m.0n0m72r
-- s: Caitlyn Jenner
-  p: people.person.children
-  o: Kendall
-- s: Caitlyn Jenner
-  p: people.person.profession
-  o: Socialite
-- s: Caitlyn Jenner
-  p: people.person.profession
-  o: Athlete
-- s: Caitlyn Jenner
-  p: award.award_winner.awards_won
-  o: m.0b784v_
-- s: Caitlyn Jenner
-  p: people.person.sibling_s
-  o: m.0w3l34g
-- s: Caitlyn Jenner
-  p: people.person.profession
-  o: Actor
-- s: Caitlyn Jenner
-  p: people.person.profession
-  o: Businessperson
-- s: Caitlyn Jenner
-  p: people.person.nationality
-  o: United States of America
-- s: Caitlyn Jenner
-  p: people.person.profession
-  o: Sports commentator
-- s: Caitlyn Jenner
-  p: people.person.profession
-  o: Public speaker
-- s: Caitlyn Jenner
-  p: award.award_nominee.award_nominations
-  o: m.0z8pzkz
-- s: Caitlyn Jenner
-  p: people.person.place_of_birth
-  o: Mount Kisco
-- s: Caitlyn Jenner
-  p: people.person.spouse_s
-  o: m.040zfwq
-- s: Caitlyn Jenner
-  p: award.award_nominee.award_nominations
-  o: m.09tmk4j
-- s: Caitlyn Jenner
-  p: people.person.spouse_s
-  o: m.0hygv7g
-- s: Caitlyn Jenner
-  p: people.person.sibling_s
-  o: m.0w3l1v5
-- s: Caitlyn Jenner
-  p: award.award_winner.awards_won
-  o: m.0b67c32
-- s: Caitlyn Jenner
-  p: people.person.spouse_s
-  o: m.0hyd8n8
-- s: Caitlyn Jenner
-  p: people.person.children
-  o: Burt Jenner
-- s: Caitlyn Jenner
-  p: people.person.children
-  o: Brody Jenner
-- s: Burt Jenner
-  p: people.person.parents
-  o: Caitlyn Jenner
-- s: m.0w3l34g
-  p: people.sibling_relationship.sibling
-  o: Caitlyn Jenner
-- s: m.0z8pzkz
-  p: award.award_nomination.award_nominee
-  o: Caitlyn Jenner
-- s: Casey Jenner
-  p: people.person.parents
-  o: Caitlyn Jenner
-- s: m.09tmk4j
-  p: award.award_nomination.award_nominee
-  o: Caitlyn Jenner
-- s: m.0hyd8n8
-  p: people.marriage.spouse
-  o: Caitlyn Jenner
-- s: Esther Jenner
-  p: people.person.children
-  o: Caitlyn Jenner
-- s: William Jenner
-  p: people.person.children
-  o: Caitlyn Jenner
-- s: Brody Jenner
-  p: people.person.parents
-  o: Caitlyn Jenner
-- s: m.0b784v_
-  p: award.award_honor.award_winner
-  o: Caitlyn Jenner
-- s: Kylie Jenner
-  p: people.person.parents
-  o: Caitlyn Jenner
-- s: m.0w3l1v5
-  p: people.sibling_relationship.sibling
-  o: Caitlyn Jenner
-- s: m.040zfwq
-  p: people.marriage.spouse
-  o: Caitlyn Jenner
-- s: m.0hygv7g
-  p: people.marriage.spouse
-  o: Caitlyn Jenner
-- s: m.0b67c32
-  p: award.award_honor.award_winner
-  o: Caitlyn Jenner
-- s: Kendall
-  p: people.person.parents
-  o: Caitlyn Jenner
-- s: Brandon Jenner
-  p: people.person.parents
-  o: Caitlyn Jenner
-- s: m.0b784v_
-  p: award.award_honor.award
-  o: James E. Sullivan Award
-- s: m.0w3l34g
-  p: people.sibling_relationship.sibling
-  o: Burt Jenner
+ontology:
+  predicates: {}
+  nodes:
+    Voltaire: {type: influence}
+    G. K. Chesterton: {type: influence}
+    United Kingdom: {type: people}
+    Mechanical Engineer: {type: people}
+    Playwright: {type: people}
+    United States of America: {type: people}
+    Nikola Tesla: {type: book}
+    Stieg Larsson: {type: influence}
+    Brody Jenner: {type: people}
+    Torquay: {type: people}
+    Scientist: {type: people}
+    Clarissa Margaret Boehmer: {type: people}
+    Rosalind Hicks: {type: people}
+    Austria-Hungary: {type: people}
+    Inventor: {type: people}
+    Electrical engineer: {type: people}
+    Cardiac arrest: {type: people}
+    Caitlyn Jenner: {type: people}
+    James E. Sullivan Award: {type: award}
+    Poet: {type: people}
+    Writer: {type: people}
+    Sports commentator: {type: people}
+    Mount Kisco: {type: people}
+    Brandon Jenner: {type: people}
+    Male: {type: people}
+    English Language: {type: people}
+    Burt Jenner: {type: people}
+    Respiratory failure: {type: people}
+    Johann Wolfgang von Goethe: {type: influence}
+    Austrian Empire: {type: people}
+    Mark Twain: {type: influence}
+    Physicist: {type: people}
+    Coronary thrombosis: {type: people}
+    Screenwriter: {type: people}
+    Casey Jenner: {type: people}
+    Esther Jenner: {type: people}
+    Croatian American: {type: people}
+    Jānis Dūklavs: {type: location}
+    Public speaker: {type: people}
+    Raimo Aas: {type: location}
+    Serbian American: {type: people}
+    William Jenner: {type: people}
+    Manhattan: {type: people}
+    Christopher Pike: {type: influence}
+    Ryukishi07: {type: influence}
+    Serbs: {type: people}
+    Edward Gorey: {type: influence}
+    Athlete: {type: people}
+    Agatha Christie: {type: film}
+    Baltic states: {type: location}
+    Milutin Tesla: {type: people}
+    Ibn-e-Safi: {type: influence}
+    Businessperson: {type: people}
+    Gano Dunn: {type: influence}
+    Socialite: {type: people}
+    Female: {type: people}
+    P. D. James: {type: influence}
+    Actor: {type: people}
+    Kendall: {type: people}
+    East Harlem: {type: people}
+    Serbs of Croatia: {type: people}
+    Edgar Allan Poe: {type: influence}
+    Arthur Conan Doyle: {type: influence}
+    Ruth Rendell: {type: influence}
+    Wallingford, Oxfordshire: {type: people}
+    South Slavs: {type: people}
+    Kylie Jenner: {type: people}
+    Ernst Mach: {type: influence}
+    Billy Garland: {type: people}
+    Natural causes: {type: people}
+    Tupac Shakur: {type: music}
+    Đuka Tesla: {type: people}
+    Frederick Alvah Miller: {type: people}
+    Futurist: {type: people}
+    Novelist: {type: people}
+  triples:
+    - s: Raimo Aas
+      p: people.person.place_of_birth
+      o: Baltic states
+    - s: Jānis Dūklavs
+      p: people.person.place_of_birth
+      o: Baltic states
+    - s: Nikola Tesla
+      p: people.person.nationality
+      o: Austrian Empire
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.08cq9yv
+    - s: Nikola Tesla
+      p: people.person.education
+      o: m.0bfsj0d
+    - s: Nikola Tesla
+      p: people.person.ethnicity
+      o: Serbs of Croatia
+    - s: Nikola Tesla
+      p: people.person.profession
+      o: Inventor
+    - s: Nikola Tesla
+      p: influence.influence_node.influenced_by
+      o: Ernst Mach
+    - s: Nikola Tesla
+      p: people.person.nationality
+      o: Austria-Hungary
+    - s: Nikola Tesla
+      p: influence.influence_node.influenced_by
+      o: Mark Twain
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0775hkn
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0hhzz4h
+    - s: Nikola Tesla
+      p: award.award_winner.awards_won
+      o: m.0gmlj4l
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0775hl1
+    - s: Nikola Tesla
+      p: people.person.profession
+      o: Electrical engineer
+    - s: Nikola Tesla
+      p: people.person.ethnicity
+      o: South Slavs
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0mzqkqq
+    - s: Nikola Tesla
+      p: influence.influence_node.influenced_by
+      o: Johann Wolfgang von Goethe
+    - s: Nikola Tesla
+      p: people.person.parents
+      o: Đuka Tesla
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.04hddqs
+    - s: Nikola Tesla
+      p: award.award_winner.awards_won
+      o: m.0zbg4pj
+    - s: Nikola Tesla
+      p: people.person.gender
+      o: Male
+    - s: Nikola Tesla
+      p: award.award_winner.awards_won
+      o: m.0gwgl5g
+    - s: Nikola Tesla
+      p: people.person.sibling_s
+      o: m.0n9g0gx
+    - s: Nikola Tesla
+      p: people.person.ethnicity
+      o: Serbs
+    - s: Nikola Tesla
+      p: people.person.profession
+      o: Scientist
+    - s: Nikola Tesla
+      p: people.person.education
+      o: m.0n7w6dz
+    - s: Nikola Tesla
+      p: people.person.profession
+      o: Mechanical Engineer
+    - s: Nikola Tesla
+      p: people.person.sibling_s
+      o: m.0n9g0g8
+    - s: Nikola Tesla
+      p: influence.influence_node.influenced
+      o: Gano Dunn
+    - s: Nikola Tesla
+      p: people.deceased_person.cause_of_death
+      o: Coronary thrombosis
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0chbd83
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0775hlh
+    - s: Nikola Tesla
+      p: people.person.ethnicity
+      o: Serbian American
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0775hkv
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0kn1c5p
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0775hl8
+    - s: Nikola Tesla
+      p: people.person.parents
+      o: Milutin Tesla
+    - s: Nikola Tesla
+      p: people.person.ethnicity
+      o: Croatian American
+    - s: Nikola Tesla
+      p: people.person.sibling_s
+      o: m.0n9g0h6
+    - s: Nikola Tesla
+      p: influence.influence_node.influenced_by
+      o: Voltaire
+    - s: Nikola Tesla
+      p: people.person.nationality
+      o: United States of America
+    - s: Nikola Tesla
+      p: people.person.profession
+      o: Futurist
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0hnhtsy
+    - s: Nikola Tesla
+      p: people.deceased_person.place_of_death
+      o: Manhattan
+    - s: Nikola Tesla
+      p: people.person.profession
+      o: Physicist
+    - s: Nikola Tesla
+      p: people.person.places_lived
+      o: m.0hgv0vq
+    - s: Agatha Christie
+      p: influence.influence_node.influenced
+      o: Christopher Pike
+    - s: Agatha Christie
+      p: award.award_winner.awards_won
+      o: m.0b7lccc
+    - s: Agatha Christie
+      p: award.award_winner.awards_won
+      o: m.0y899v2
+    - s: Agatha Christie
+      p: people.person.profession
+      o: Poet
+    - s: Agatha Christie
+      p: people.person.parents
+      o: Clarissa Margaret Boehmer
+    - s: Agatha Christie
+      p: people.person.parents
+      o: Frederick Alvah Miller
+    - s: Agatha Christie
+      p: people.person.gender
+      o: Female
+    - s: Agatha Christie
+      p: influence.influence_node.influenced_by
+      o: Arthur Conan Doyle
+    - s: Agatha Christie
+      p: award.award_winner.awards_won
+      o: m.0b7lccm
+    - s: Agatha Christie
+      p: people.person.place_of_birth
+      o: Torquay
+    - s: Agatha Christie
+      p: people.deceased_person.place_of_death
+      o: Wallingford, Oxfordshire
+    - s: Agatha Christie
+      p: people.deceased_person.cause_of_death
+      o: Natural causes
+    - s: Agatha Christie
+      p: people.person.sibling_s
+      o: m.0hmx7nq
+    - s: Agatha Christie
+      p: award.award_nominee.award_nominations
+      o: m.0g4nqgg
+    - s: Agatha Christie
+      p: people.person.profession
+      o: Playwright
+    - s: Agatha Christie
+      p: award.award_nominee.award_nominations
+      o: m.0y899xk
+    - s: Agatha Christie
+      p: people.person.sibling_s
+      o: m.0hmx7p0
+    - s: Agatha Christie
+      p: influence.influence_node.influenced
+      o: Ruth Rendell
+    - s: Agatha Christie
+      p: influence.influence_node.influenced
+      o: Edward Gorey
+    - s: Agatha Christie
+      p: award.award_winner.awards_won
+      o: m.0436clq
+    - s: Agatha Christie
+      p: influence.influence_node.influenced
+      o: Stieg Larsson
+    - s: Agatha Christie
+      p: influence.influence_node.influenced
+      o: Ibn-e-Safi
+    - s: Agatha Christie
+      p: people.person.children
+      o: Rosalind Hicks
+    - s: Agatha Christie
+      p: people.person.nationality
+      o: United Kingdom
+    - s: Agatha Christie
+      p: people.person.languages
+      o: English Language
+    - s: Agatha Christie
+      p: influence.influence_node.influenced
+      o: Ryukishi07
+    - s: Agatha Christie
+      p: people.person.profession
+      o: Screenwriter
+    - s: Agatha Christie
+      p: influence.influence_node.influenced_by
+      o: G. K. Chesterton
+    - s: Agatha Christie
+      p: people.person.spouse_s
+      o: m.0hmx7b8
+    - s: Agatha Christie
+      p: influence.influence_node.influenced_by
+      o: Edgar Allan Poe
+    - s: Agatha Christie
+      p: people.person.profession
+      o: Writer
+    - s: Agatha Christie
+      p: people.person.places_lived
+      o: m.03ptxtx
+    - s: Agatha Christie
+      p: influence.influence_node.influenced
+      o: P. D. James
+    - s: Agatha Christie
+      p: people.person.profession
+      o: Novelist
+    - s: Agatha Christie
+      p: people.person.spouse_s
+      o: m.062t79j
+    - s: Tupac Shakur
+      p: people.person.education
+      o: m.0h35g8b
+    - s: Tupac Shakur
+      p: people.person.profession
+      o: Actor
+    - s: Tupac Shakur
+      p: people.deceased_person.cause_of_death
+      o: Cardiac arrest
+    - s: Tupac Shakur
+      p: award.award_winner.awards_won
+      o: m.0z86sy6
+    - s: Tupac Shakur
+      p: award.award_nominee.award_nominations
+      o: m.0z40pgn
+    - s: Tupac Shakur
+      p: award.award_nominee.award_nominations
+      o: m.0z3jy75
+    - s: Tupac Shakur
+      p: people.person.gender
+      o: Male
+    - s: Tupac Shakur
+      p: people.person.spouse_s
+      o: m.0l0rb58
+    - s: Tupac Shakur
+      p: award.award_nominee.award_nominations
+      o: m.0j_l784
+    - s: Tupac Shakur
+      p: award.award_nominee.award_nominations
+      o: m.0lyw79d
+    - s: Tupac Shakur
+      p: award.award_winner.awards_won
+      o: m.0nf_zvy
+    - s: Tupac Shakur
+      p: people.deceased_person.cause_of_death
+      o: Respiratory failure
+    - s: Tupac Shakur
+      p: award.award_nominee.award_nominations
+      o: m.0j_l7hc
+    - s: Tupac Shakur
+      p: people.person.nationality
+      o: United States of America
+    - s: Tupac Shakur
+      p: people.person.parents
+      o: Billy Garland
+    - s: Tupac Shakur
+      p: award.award_winner.awards_won
+      o: m.0z8n228
+    - s: Tupac Shakur
+      p: people.person.profession
+      o: Poet
+    - s: Tupac Shakur
+      p: people.person.education
+      o: m.0h35g85
+    - s: Tupac Shakur
+      p: people.person.place_of_birth
+      o: East Harlem
+    - s: Caitlyn Jenner
+      p: people.person.children
+      o: Casey Jenner
+    - s: Caitlyn Jenner
+      p: people.person.education
+      o: m.0n11mw9
+    - s: Caitlyn Jenner
+      p: people.person.children
+      o: Brandon Jenner
+    - s: Caitlyn Jenner
+      p: people.person.parents
+      o: Esther Jenner
+    - s: Caitlyn Jenner
+      p: people.person.children
+      o: Kylie Jenner
+    - s: Caitlyn Jenner
+      p: people.person.gender
+      o: Male
+    - s: Caitlyn Jenner
+      p: people.person.parents
+      o: William Jenner
+    - s: Caitlyn Jenner
+      p: people.person.education
+      o: m.0n0m72r
+    - s: Caitlyn Jenner
+      p: people.person.children
+      o: Kendall
+    - s: Caitlyn Jenner
+      p: people.person.profession
+      o: Socialite
+    - s: Caitlyn Jenner
+      p: people.person.profession
+      o: Athlete
+    - s: Caitlyn Jenner
+      p: award.award_winner.awards_won
+      o: m.0b784v_
+    - s: Caitlyn Jenner
+      p: people.person.sibling_s
+      o: m.0w3l34g
+    - s: Caitlyn Jenner
+      p: people.person.profession
+      o: Actor
+    - s: Caitlyn Jenner
+      p: people.person.profession
+      o: Businessperson
+    - s: Caitlyn Jenner
+      p: people.person.nationality
+      o: United States of America
+    - s: Caitlyn Jenner
+      p: people.person.profession
+      o: Sports commentator
+    - s: Caitlyn Jenner
+      p: people.person.profession
+      o: Public speaker
+    - s: Caitlyn Jenner
+      p: award.award_nominee.award_nominations
+      o: m.0z8pzkz
+    - s: Caitlyn Jenner
+      p: people.person.place_of_birth
+      o: Mount Kisco
+    - s: Caitlyn Jenner
+      p: people.person.spouse_s
+      o: m.040zfwq
+    - s: Caitlyn Jenner
+      p: award.award_nominee.award_nominations
+      o: m.09tmk4j
+    - s: Caitlyn Jenner
+      p: people.person.spouse_s
+      o: m.0hygv7g
+    - s: Caitlyn Jenner
+      p: people.person.sibling_s
+      o: m.0w3l1v5
+    - s: Caitlyn Jenner
+      p: award.award_winner.awards_won
+      o: m.0b67c32
+    - s: Caitlyn Jenner
+      p: people.person.spouse_s
+      o: m.0hyd8n8
+    - s: Caitlyn Jenner
+      p: people.person.children
+      o: Burt Jenner
+    - s: Caitlyn Jenner
+      p: people.person.children
+      o: Brody Jenner
+    - s: Burt Jenner
+      p: people.person.parents
+      o: Caitlyn Jenner
+    - s: m.0w3l34g
+      p: people.sibling_relationship.sibling
+      o: Caitlyn Jenner
+    - s: m.0z8pzkz
+      p: award.award_nomination.award_nominee
+      o: Caitlyn Jenner
+    - s: Casey Jenner
+      p: people.person.parents
+      o: Caitlyn Jenner
+    - s: m.09tmk4j
+      p: award.award_nomination.award_nominee
+      o: Caitlyn Jenner
+    - s: m.0hyd8n8
+      p: people.marriage.spouse
+      o: Caitlyn Jenner
+    - s: Esther Jenner
+      p: people.person.children
+      o: Caitlyn Jenner
+    - s: William Jenner
+      p: people.person.children
+      o: Caitlyn Jenner
+    - s: Brody Jenner
+      p: people.person.parents
+      o: Caitlyn Jenner
+    - s: m.0b784v_
+      p: award.award_honor.award_winner
+      o: Caitlyn Jenner
+    - s: Kylie Jenner
+      p: people.person.parents
+      o: Caitlyn Jenner
+    - s: m.0w3l1v5
+      p: people.sibling_relationship.sibling
+      o: Caitlyn Jenner
+    - s: m.040zfwq
+      p: people.marriage.spouse
+      o: Caitlyn Jenner
+    - s: m.0hygv7g
+      p: people.marriage.spouse
+      o: Caitlyn Jenner
+    - s: m.0b67c32
+      p: award.award_honor.award_winner
+      o: Caitlyn Jenner
+    - s: Kendall
+      p: people.person.parents
+      o: Caitlyn Jenner
+    - s: Brandon Jenner
+      p: people.person.parents
+      o: Caitlyn Jenner
+    - s: m.0b784v_
+      p: award.award_honor.award
+      o: James E. Sullivan Award
+    - s: m.0w3l34g
+      p: people.sibling_relationship.sibling
+      o: Burt Jenner
+  workflows: {}
