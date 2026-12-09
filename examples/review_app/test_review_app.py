@@ -14,6 +14,11 @@ from examples.review_app import app as module
 
 class ReviewAppTests(unittest.TestCase):
     def setUp(self):
+        self.graph_patch = patch.object(
+            module, "GRAPH", Path(__file__).parent / "demo.yaml"
+        )
+        self.graph_patch.start()
+        self.addCleanup(self.graph_patch.stop)
         self.client = TestClient(module.app)
         self.original = (Path(__file__).parent / "demo.yaml").read_text(
             encoding="utf-8"
