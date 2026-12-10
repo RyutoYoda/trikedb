@@ -758,7 +758,7 @@ function saveDraft() {
       reason: $("reason").value,
     }),
   );
-  previewHash = "";
+  clearPreview();
   $("change-count").textContent = draft.length;
   $("undo").disabled = $("undo-change").disabled = !draft.length;
   $("redo").disabled = !redoDraft.length;
@@ -1770,6 +1770,12 @@ function validateProposalInputs() {
   }
   return true;
 }
+function clearPreview() {
+  previewHash = "";
+  $("diff").textContent = "";
+  $("diff").hidden = true;
+  $("publish").disabled = true;
+}
 function saveDraftDetails() {
   if (!state) return;
   localStorage.setItem(
@@ -1781,6 +1787,7 @@ function saveDraftDetails() {
       reason: $("reason").value,
     }),
   );
+  clearPreview();
 }
 function withWorkspace(path) {
   if (!state?.workspace) return path;
@@ -1795,6 +1802,7 @@ $("workspace-filter").addEventListener("change", async (event) => {
   await load();
 });
 function openReview() {
+  if (!draft.length) clearPreview();
   if (draft.length) $("pr-success").hidden = true;
   $("operations").replaceChildren(
     ...draft.map((change) =>
@@ -1816,6 +1824,7 @@ function openReview() {
 }
 $("preview").addEventListener("click", async () => {
   $("review-error").textContent = "";
+  clearPreview();
   if (!validateProposalInputs()) return;
   try {
     const result = await api("/api/preview", proposal());
