@@ -119,11 +119,19 @@ export function applyOperations(original, operations, source) {
         for (const step of steps) step.next = (step.next || []).filter((next) => next !== id);
         graph.triples = graph.triples.filter((edge) => edge.s !== id && edge.o !== id);
       } else {
-        if (!Array.isArray(operation.next) || operation.next.length > 30) throw new Error("Invalid next steps");
+        const existingNext = steps[index].next;
+        const nextSteps = Object.hasOwn(operation, "next")
+          ? operation.next
+          : Array.isArray(existingNext)
+            ? existingNext
+            : typeof existingNext === "string"
+              ? [existingNext]
+              : [];
+        if (!Array.isArray(nextSteps) || nextSteps.length > 30) throw new Error("Invalid next steps");
         Object.assign(steps[index], {
           label: validText(operation.label, "step label"),
           description: String(operation.description || "").slice(0, 4000),
-          next: operation.next.map((next) => validId(next, "next step")),
+          next: nextSteps.map((next) => validId(next, "next step")),
         });
         if (Object.hasOwn(operation, "agent")) {
           if (!operation.agent || typeof operation.agent !== "object" || Array.isArray(operation.agent)) throw new Error("Invalid agent action");
