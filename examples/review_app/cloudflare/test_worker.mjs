@@ -4,6 +4,8 @@ import test from "node:test";
 import worker from "./worker.js";
 import { createEditorService } from "./application/editorService.js";
 import { relationLabel } from "../editor_domain.js";
+import { generateKeyPairSync, createVerify } from "node:crypto";
+import { appJwt, GithubAppStore } from "./adapters/githubApp.js";
 
 const root = "https://example.test";
 const data = JSON.parse(await readFile(new URL("./dist/demo-data.json", import.meta.url), "utf8"));
@@ -24,6 +26,38 @@ const env = {
 };
 const request = (path, options) => worker.fetch(new Request(root + path, options), env);
 
+function fakeDatabase() {
+  const rows = { setup: null, pending: null };
+  return {
+    rows,
+    prepare(sql) {
+      return {
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (sql.includes("editor_github_setup")) return rows.setup;
+          if (sql.includes("editor_pending_registration")) return rows.pending;
+          return null;
+        },
+        async run() {
+          if (sql.includes("INSERT INTO editor_pending_registration")) {
+            rows.pending = { state: this.values[0], repository: this.values[1], graph_path: this.values[2], created_at: this.values[3] };
+          } else if (sql.includes("INSERT INTO editor_github_setup")) {
+            rows.setup = {
+              id: 1, repository: this.values[0], graph_path: this.values[1],
+              app_id: this.values[2], app_slug: this.values[3],
+              private_key_cipher: this.values[4], private_key_iv: this.values[5],
+              installation_id: null,
+            };
+          } else if (sql.includes("DELETE FROM editor_pending_registration")) rows.pending = null;
+          else if (sql.includes("UPDATE editor_github_setup")) rows.setup.installation_id = this.values[0];
+          return { success: true };
+        },
+      };
+    },
+  };
+}
+
 test("the Worker serves workspace-scoped state without publishing", async () => {
   const state = await (await request("/api/state")).json();
   assert.equal(state.demo, true);
@@ -38,6 +72,50 @@ test("the Worker serves workspace-scoped state without publishing", async () => 
   const publish = await request("/api/pr", { method: "POST" });
   assert.equal(publish.status, 503);
   assert.equal((await request("/api/setup/status")).status, 200);
+});
+
+test("GitHub setup is enabled only with storage and stores a one-time registration state", async () => {
+  const db = fakeDatabase();
+  const setupEnv = { ...env, EDITOR_DB: db, APP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") };
+  const invoke = (path, options) => worker.fetch(new Request(root + path, options), setupEnv);
+  const status = await (await invoke("/api/setup/status")).json();
+  assert.equal(status.enabled, true);
+  assert.equal(status.registered, false);
+  const started = await invoke("/api/setup/start", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: root },
+    body: JSON.stringify({ repository: "example-org/graphs", graph_path: "examples/workspace_split/workspace.yaml" }),
+  });
+  assert.equal(started.status, 200);
+  const body = await started.json();
+  assert.match(body.manifest.redirect_url, /\/api\/setup\/callback$/);
+  assert.deepEqual(body.manifest.default_permissions, { contents: "write", pull_requests: "write" });
+  assert.ok(db.rows.pending.state.length >= 40);
+  const forged = await invoke(`/api/setup/callback?code=fake&state=${encodeURIComponent("wrong")}`);
+  assert.equal(forged.status, 400);
+  assert.equal((await invoke("/api/setup/start", {
+    method: "POST", headers: { "content-type": "application/json", origin: root },
+    body: JSON.stringify({ repository: "example-org/graphs", graph_path: "../private.yaml" }),
+  })).status, 400);
+});
+
+test("GitHub App private keys are encrypted in D1 and can sign short-lived App JWTs", async () => {
+  const db = fakeDatabase();
+  const store = new GithubAppStore(db, Buffer.alloc(32, 9).toString("base64"));
+  const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const pem = pair.privateKey.export({ type: "pkcs1", format: "pem" });
+  const pending = { repository: "example-org/graphs", graph_path: "graph.yaml" };
+  await store.finishRegistration(pending, { id: 12345, slug: "graphs-reviewer", pem });
+  assert.equal(db.rows.setup.private_key_cipher.includes("PRIVATE KEY"), false);
+  assert.equal(await store.privateKey(db.rows.setup), pem);
+  const jwt = await appJwt(store, db.rows.setup);
+  const [header, payload, signature] = jwt.split(".");
+  const verifier = createVerify("RSA-SHA256");
+  verifier.update(`${header}.${payload}`);
+  verifier.end();
+  const signatureBytes = Buffer.from(signature.replaceAll("-", "+").replaceAll("_", "/"), "base64");
+  assert.equal(verifier.verify(pair.publicKey, signatureBytes), true);
+  assert.equal(db.rows.pending, null);
 });
 
 test("the Worker previews a validated workspace YAML change and rejects stale edits", async () => {

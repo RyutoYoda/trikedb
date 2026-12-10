@@ -1,5 +1,15 @@
 import { createEditorService } from "./application/editorService.js";
 import { BundledWorkspaceRepository } from "./adapters/bundledWorkspaceRepository.js";
+import {
+  appJwt,
+  createGithubPublisher,
+  decodeManifestCode,
+  GithubAppStore,
+  GithubRepository,
+  githubRequest,
+  githubHistory,
+  githubPullStatus,
+} from "./adapters/githubApp.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -13,9 +23,15 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 const failure = (status, message) => json({ detail: message }, status);
 
 // Composition root: production adapters can replace the bundled demo adapters.
-function createApplication(env, request) {
+async function createApplication(env, request) {
+  const store = new GithubAppStore(env.EDITOR_DB, env.APP_ENCRYPTION_KEY);
+  const setup = await store.setup();
+  const connected = Boolean(setup?.installation_id);
   return createEditorService({
-    workspaceRepository: new BundledWorkspaceRepository(env.ASSETS, request.url),
+    workspaceRepository: connected
+      ? new GithubRepository(store)
+      : new BundledWorkspaceRepository(env.ASSETS, request.url),
+    proposalPublisher: connected ? createGithubPublisher(store) : null,
   });
 }
 
@@ -25,15 +41,95 @@ export default {
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
 
     try {
-      const app = createApplication(env, request);
+      const store = new GithubAppStore(env.EDITOR_DB, env.APP_ENCRYPTION_KEY);
       if (request.method === "GET" && url.pathname === "/api/setup/status") {
-        return json({ enabled: false, registered: false, connected: false, demo: true });
+        const setup = await store.setup();
+        const enabled = Boolean(env.EDITOR_DB && validEncryptionKey(env.APP_ENCRYPTION_KEY));
+        return json({
+          enabled,
+          registered: Boolean(setup),
+          connected: Boolean(setup?.installation_id),
+          demo: false,
+          install_url: setup?.app_slug
+            ? `https://github.com/apps/${setup.app_slug}/installations/new`
+            : null,
+        });
       }
+      if (request.method === "POST" && url.pathname === "/api/setup/start") {
+        if (!env.EDITOR_DB || !validEncryptionKey(env.APP_ENCRYPTION_KEY)) return failure(503, "GitHub App setup is not configured");
+        if (request.headers.get("origin") && request.headers.get("origin") !== url.origin) {
+          return failure(403, "Cross-origin setup refused");
+        }
+        const raw = await request.text();
+        if (raw.length > 4096) return failure(413, "Setup request is too large");
+        const body = JSON.parse(raw);
+        const repository = String(body.repository || "").trim();
+        const graphPath = String(body.graph_path || "").trim();
+        if (await store.setup()) return failure(409, "A GitHub App is already registered");
+        const state = base64url(crypto.getRandomValues(new Uint8Array(32)));
+        await store.begin(repository, graphPath, state);
+        const owner = repository.split("/")[0];
+        const baseUrl = url.origin;
+        const manifest = {
+          name: `trikedb-ontology-editor-${owner.toLowerCase()}`,
+          url: baseUrl,
+          redirect_url: `${baseUrl}/api/setup/callback`,
+          hook_attributes: { url: `${baseUrl}/api/github/webhook`, active: false },
+          public: false,
+          default_events: [],
+          default_permissions: { contents: "write", pull_requests: "write" },
+        };
+        return json({
+          url: `https://github.com/organizations/${encodeURIComponent(owner)}/settings/apps/new?state=${encodeURIComponent(state)}`,
+          personal_url: `https://github.com/settings/apps/new?state=${encodeURIComponent(state)}`,
+          manifest,
+        });
+      }
+      if (request.method === "GET" && url.pathname === "/api/setup/callback") {
+        const code = url.searchParams.get("code") || "";
+        const state = url.searchParams.get("state") || "";
+        const pending = await store.pending();
+        if (!pending || !code || code.length > 2048 || state.length > 256
+          || Date.now() / 1000 - pending.created_at > 3600
+          || !constantTimeEqual(state, pending.state)) {
+          return failure(400, "Registration state expired or invalid");
+        }
+        const registration = await decodeManifestCode(code);
+        if (!registration.id || !registration.slug || !registration.pem) return failure(502, "GitHub returned incomplete App registration data");
+        await store.finishRegistration(pending, registration);
+        return Response.redirect(`${url.origin}/?setup=registered`, 303);
+      }
+      if (request.method === "POST" && url.pathname === "/api/setup/finish") {
+        const setup = await store.setup();
+        if (!setup) return failure(409, "Register a GitHub App first");
+        const assertion = await appJwt(store, setup);
+        const installation = await githubRequest(assertion, "GET", `/repos/${setup.repository}/installation`);
+        await store.setInstallation(installation.id);
+        try {
+          const connected = await new GithubRepository(store).find(null);
+          if (!connected) throw new Error("Graph could not be loaded");
+        } catch (error) {
+          await store.setInstallation(null);
+          if (error.status === 404) return failure(409, "Install the App on the selected repository first");
+          throw error;
+        }
+        return json({ connected: true, repository: setup.repository, graph_path: setup.graph_path });
+      }
+      const app = await createApplication(env, request);
       if (request.method === "GET" && url.pathname === "/api/history") {
-        return json({ commits: [] });
+        const commits = app.publishingEnabled
+          ? await githubHistory(store, url.searchParams.get("workspace"))
+          : [];
+        return json({ commits });
+      }
+      if (request.method === "GET" && url.pathname === "/api/pr-status") {
+        if (!app.publishingEnabled) return failure(503, "GitHub App is not connected");
+        const number = Number(url.searchParams.get("number"));
+        const pull = await githubPullStatus(store, url.searchParams.get("workspace"), number);
+        return json(pull);
       }
       if (request.method === "GET" && url.pathname === "/api/meta") {
-        return json({ version: await app.getVersion() });
+        return json({ version: await new BundledWorkspaceRepository(env.ASSETS, request.url).version() });
       }
       if (request.method === "GET" && url.pathname === "/api/state") {
         const workspace = await app.getWorkspace(url.searchParams.get("workspace"));
@@ -42,8 +138,10 @@ export default {
           sha: workspace.sha,
           graph: workspace.graph,
           markdown_files: workspace.markdown_files,
-          publishing: false,
-          demo: true,
+          publishing: app.publishingEnabled,
+          demo: !app.publishingEnabled,
+          auth_mode: "cloudflare_access",
+          github_features: { review_prs: false, feedback: false },
           file: workspace.file,
           workspace: workspace.id,
           workspaces: workspace.workspaces,
@@ -76,3 +174,25 @@ export default {
     }
   },
 };
+
+function base64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+function constantTimeEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index++) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  return difference === 0;
+}
+
+function validEncryptionKey(value) {
+  if (typeof value !== "string") return false;
+  try {
+    const standard = value.replaceAll("-", "+").replaceAll("_", "/");
+    const decoded = atob(standard + "=".repeat((4 - standard.length % 4) % 4));
+    return decoded.length === 32;
+  } catch { return false; }
+}

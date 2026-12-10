@@ -58,11 +58,13 @@ export async function previewProposal(selected, proposal) {
       `a/${selected.file}`, `b/${selected.file}`, selected.yaml, updatedYaml,
     ));
   }
-  const workspaceRoot = selected.file.slice(0, selected.file.lastIndexOf("/"));
+  const separator = selected.file.lastIndexOf("/");
+  const workspaceRoot = separator < 0 ? "" : selected.file.slice(0, separator);
   for (const [file, content] of Object.entries(changedFiles)) {
+    const path = workspaceRoot ? `${workspaceRoot}/${file}` : file;
     diffs.push(createTwoFilesPatch(
-      `a/${workspaceRoot}/${file}`,
-      `b/${workspaceRoot}/${file}`,
+      `a/${path}`,
+      `b/${path}`,
       (selected.markdown_files || {})[file] || "",
       content,
     ));
