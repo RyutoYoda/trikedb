@@ -63,6 +63,9 @@ const messages = {
     sourcePlaceholder: "Example: process guide, section 2",
     reason: "Reason for change (at least 5 characters)",
     reasonPlaceholder: "Why is this change needed?",
+    missingSource: "Enter a source URL or document name.",
+    shortReason: "Enter a reason for the change using at least 5 characters.",
+    missingChanges: "Add at least one change before previewing.",
     discard: "Discard changes",
     preview: "1. Preview YAML diff",
     publish: "2. Create draft PR",
@@ -255,6 +258,9 @@ const messages = {
     sourcePlaceholder: "例：業務手順書の第2章",
     reason: "変更理由（5文字以上）",
     reasonPlaceholder: "なぜ変更が必要か",
+    missingSource: "出典URLまたは資料名を入力してください。",
+    shortReason: "変更理由を5文字以上で入力してください。",
+    missingChanges: "プレビューする変更がありません。先にノードや関係を編集してください。",
     discard: "変更を破棄",
     preview: "① YAML差分を確認",
     publish: "② ドラフトPRを作成",
@@ -745,7 +751,12 @@ function saveDraft() {
   if (!draft.length || !draftBaseSha) draftBaseSha = state.sha;
   localStorage.setItem(
     draftStorageKey(),
-    JSON.stringify({ sha: draftBaseSha || state.sha, operations: draft }),
+    JSON.stringify({
+      sha: draftBaseSha || state.sha,
+      operations: draft,
+      source: $("source").value,
+      reason: $("reason").value,
+    }),
   );
   previewHash = "";
   $("change-count").textContent = draft.length;
@@ -765,6 +776,8 @@ function loadDraft() {
       draft = saved.operations.slice(0, 30);
       draftBaseSha = saved.sha;
     }
+    $("source").value = saved?.source || "";
+    $("reason").value = saved?.reason || "";
   } catch {
     /* ignore malformed browser storage */
   }
@@ -1740,6 +1753,35 @@ function proposal() {
     ...(state.workspace ? { workspace: state.workspace } : {}),
   };
 }
+function validateProposalInputs() {
+  if (!draft.length) {
+    $("review-error").textContent = t("missingChanges");
+    return false;
+  }
+  if (!$("source").value.trim()) {
+    $("review-error").textContent = t("missingSource");
+    $("source").focus();
+    return false;
+  }
+  if ($("reason").value.trim().length < 5) {
+    $("review-error").textContent = t("shortReason");
+    $("reason").focus();
+    return false;
+  }
+  return true;
+}
+function saveDraftDetails() {
+  if (!state) return;
+  localStorage.setItem(
+    draftStorageKey(),
+    JSON.stringify({
+      sha: draftBaseSha || state.sha,
+      operations: draft,
+      source: $("source").value,
+      reason: $("reason").value,
+    }),
+  );
+}
 function withWorkspace(path) {
   if (!state?.workspace) return path;
   const separator = path.includes("?") ? "&" : "?";
@@ -1774,6 +1816,7 @@ function openReview() {
 }
 $("preview").addEventListener("click", async () => {
   $("review-error").textContent = "";
+  if (!validateProposalInputs()) return;
   try {
     const result = await api("/api/preview", proposal());
     previewHash = result.preview_hash;
@@ -1787,8 +1830,11 @@ $("preview").addEventListener("click", async () => {
     $("review-error").textContent = error.message;
   }
 });
+$("source").addEventListener("input", saveDraftDetails);
+$("reason").addEventListener("input", saveDraftDetails);
 $("publish").addEventListener("click", async () => {
   $("review-error").textContent = "";
+  if (!validateProposalInputs()) return;
   try {
     const result = await api("/api/pr", {
       ...proposal(),
