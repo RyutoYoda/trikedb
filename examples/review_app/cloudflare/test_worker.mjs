@@ -138,6 +138,29 @@ test("the Worker previews a validated workspace YAML change and rejects stale ed
   assert.equal(invalid.status, 400);
 });
 
+test("updating a step label preserves its next step when the editor omits next", async () => {
+  const proposal = {
+    base_sha: accounting.sha,
+    workspace: "accounting",
+    source: "Example guide",
+    reason: "Rename a workflow step",
+    operations: [
+      { kind: "edge", action: "add", s: "approve-close", p: "WRITES_TO", o: "finance-mcp" },
+      { kind: "step", action: "update", workflow: "monthly-finance-close", id: "approve-close",
+        label: "Approved close", description: "Review and publish the signed report." },
+    ],
+  };
+  const response = await request("/api/preview", {
+    method: "POST", body: JSON.stringify(proposal),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+  const { diff } = body;
+  assert.match(diff, /Approved close/);
+  assert.match(diff, /WRITES_TO/);
+  assert.match(diff, /next: end/);
+});
+
 test("the Worker preserves generated node IDs and resource metadata in previews", async () => {
   const id = "urn:uuid:123e4567-e89b-12d3-a456-426614174000";
   const mcp = {

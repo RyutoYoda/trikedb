@@ -782,7 +782,7 @@ def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str
                         nodes[step_id]["agent"] = operation["agent"]
                     else:
                         nodes[step_id].pop("agent", None)
-                next_ids = operation.get("next", [])
+                next_ids = operation.get("next", step.get("next", []))
                 if action == "create" and not next_ids:
                     next_ids = inherited_next
                 if not isinstance(next_ids, list) or len(next_ids) > 30:

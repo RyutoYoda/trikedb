@@ -706,9 +706,16 @@ function view() {
           (edge) => edge.s !== change.id && edge.o !== change.id,
         );
       } else {
+        const existingStep = index >= 0 ? steps[index] : null;
         const next = {
           id: change.id,
-          ...(Array.isArray(change.next) ? { next: change.next } : {}),
+          next: Array.isArray(change.next)
+            ? change.next
+            : Array.isArray(existingStep?.next)
+              ? existingStep.next
+              : typeof existingStep?.next === "string"
+                ? [existingStep.next]
+                : [],
         };
         const node = {
           ...(result.nodes[change.id] || {}),
@@ -1616,6 +1623,13 @@ $("edit-form").addEventListener("submit", (event) => {
     change.id = form.dataset.action === "create"
       ? createStepId(values.label)
       : form.dataset.id;
+    if (form.dataset.action === "update") {
+      const existingStep = graph.workflows[selected]?.steps.find(
+        (step) => step.id === change.id,
+      );
+      const next = existingStep?.next;
+      change.next = Array.isArray(next) ? next : typeof next === "string" ? [next] : [];
+    }
   }
   const linkedNewNodeToStep = kind === "node" && form.dataset.action === "create" && Boolean(pendingNodeRelation);
   if (linkedNewNodeToStep) {
