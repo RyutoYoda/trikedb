@@ -183,9 +183,8 @@ const messages = {
     setup: "Connect GitHub",
     setupCaps: "SETUP",
     setupHelp:
-      "Register a GitHub App with the minimum repository permissions, install it on one repository, then check the connection.",
-    setupToken: "Setup token",
-    setupTokenHelp: "This is the editor's setup access secret, not a GitHub token. The server uses the GitHub App to obtain short-lived installation tokens after setup.",
+      "Register a private GitHub App with the minimum repository permissions, install it on the selected repository, then check the connection. This editor is protected by Cloudflare Access.",
+    setupTokenHelp: "Only your Cloudflare Access account can open this setup. The GitHub App private key is encrypted before it is stored.",
     repo: "Repository (owner/name)",
     graphPath: "Graph YAML path on main",
     ownerType: "App owner",
@@ -376,9 +375,8 @@ const messages = {
     setup: "GitHubを接続",
     setupCaps: "初期設定",
     setupHelp:
-      "必要最小限の権限でGitHub Appを登録し、対象リポジトリへインストールして接続を確認します。",
-    setupToken: "セットアップ用トークン",
-    setupTokenHelp: "これはセットアップ画面を開くためのサーバー側の秘密文字列で、GitHubのPATやAppトークンではありません。接続後、サーバーがGitHub Appから短時間有効なインストールトークンを取得します。",
+      "必要最小限の権限を持つ非公開GitHub Appを登録し、対象リポジトリへインストールして接続を確認します。この編集画面はCloudflare Accessで保護されています。",
+    setupTokenHelp: "この設定を開けるのはCloudflare Accessで許可されたあなたのアカウントだけです。GitHub Appの秘密鍵は暗号化して保存します。",
     repo: "リポジトリ（所有者/名前）",
     graphPath: "main上のグラフYAMLのパス",
     ownerType: "Appの所有者",
@@ -586,7 +584,7 @@ async function refreshPrStatus() {
       $("active-pr").href = pull.url;
       $("active-pr").textContent = t("openPr").replace("{number}", number);
       $("active-pr").hidden = false;
-      $("feedback-open").hidden = false;
+      $("feedback-open").hidden = state.github_features?.feedback === false;
     } else {
       clearPrQuery();
       status(t(pull.state === "merged" ? "mergedPr" : "closedPr").replace("{number}", number));
@@ -1661,7 +1659,7 @@ async function load() {
       cache: "no-store",
       headers: editorToken ? { "X-Editor-Token": editorToken } : {},
     });
-    if (response.status === 403) {
+    if (response.status === 403 && state?.auth_mode !== "cloudflare_access") {
       editorToken = prompt("Editor token / 編集用トークン:") || "";
       response = await fetch(stateUrl, {
         cache: "no-store",
@@ -1685,7 +1683,7 @@ async function load() {
     } else {
       $("workspace-filter-wrap").hidden = true;
     }
-    $("review-prs-open").hidden = !state.publishing;
+    $("review-prs-open").hidden = !state.publishing || state.github_features?.review_prs === false;
     $("source-badge").textContent =
       `${state.file} · ${state.publishing ? t("githubBadge") : t("sourceBadge")}`;
     draft = [];
@@ -1703,7 +1701,7 @@ async function load() {
   }
 }
 async function api(path, body) {
-  if (state.publishing && !editorToken)
+  if (state.publishing && !editorToken && state.auth_mode !== "cloudflare_access")
     editorToken =
       prompt("Editor token (kept only until this tab closes):") || "";
   const response = await fetch(path, {
@@ -1856,7 +1854,7 @@ async function setupStatus() {
   $("setup-register").disabled = !result.enabled || result.registered;
   if (!result.enabled)
     $("setup-error").textContent =
-      "Set PUBLIC_BASE_URL and a random SETUP_TOKEN of at least 24 characters on the server, then restart the container.";
+      "GitHub App setup is not enabled for this Worker. Check its D1 binding and encryption secret.";
   $("install-link").hidden = !result.install_url;
   if (result.install_url) $("install-link").href = result.install_url;
   if (new URLSearchParams(location.search).get("setup") === "registered") {
@@ -1874,7 +1872,6 @@ $("setup-register").addEventListener("click", async () => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Setup-Token": $("setup-token").value,
       },
       body: JSON.stringify({
         repository: $("setup-repo").value.trim(),
@@ -1904,7 +1901,6 @@ $("setup-finish").addEventListener("click", async () => {
   try {
     const response = await fetch("/api/setup/finish", {
       method: "POST",
-      headers: { "X-Setup-Token": $("setup-token").value },
     });
     const result = await response.json();
     if (!response.ok)

@@ -241,26 +241,22 @@
           data-i18n="githubGuide"
           >How to register a GitHub App ↗</a
         >
-        <label
-          ><span data-i18n="setupToken">Setup token</span
-          ><input id="setup-token" type="password" autocomplete="off"
-        /></label>
         <p class="muted" data-i18n="setupTokenHelp">
-          This is the editor's setup access secret, not a GitHub token.
+          Only the Cloudflare Access account that owns this private demo can configure GitHub.
         </p>
         <label
           ><span data-i18n="repo">Repository (owner/name)</span
-          ><input id="setup-repo" placeholder="example-org/graph-repo"
+          ><input id="setup-repo" value="RyutoYoda/trikedb"
         /></label>
         <label
           ><span data-i18n="graphPath">Graph YAML path on main</span
-          ><input id="setup-path" placeholder="graph.yaml"
+          ><input id="setup-path" value="examples/workspace_split/workspace.yaml"
         /></label>
         <label
           ><span data-i18n="ownerType">App owner</span
           ><select id="setup-owner">
             <option value="org" data-i18n="org">Organization</option>
-            <option value="personal" data-i18n="personal">
+            <option value="personal" selected data-i18n="personal">
               Personal account
             </option>
           </select></label

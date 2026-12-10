@@ -76,10 +76,10 @@ page distinguishes supported W3C features from planned ones.
 
 Want a deployable visual editor with workspace selection and YAML diff review?
 See the fictional [ontology editor example](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md).
-Try the [public Cloudflare Worker demo](https://trikedb-ontology-editor-demo.r-libra6788.workers.dev/)
-below. It uses fictional Northstar Air data and supports editing and YAML diff
-preview. GitHub PR publishing requires GitHub authentication, which is not
-configured on this public demo.
+Try the [Cloudflare Worker editor](https://trikedb-ontology-editor-demo.r-libra6788.workers.dev/)
+below. It uses fictional Northstar Air data and supports editing, YAML diff
+preview, and GitHub App draft PRs. The live demo is private behind Cloudflare
+Access.
 
 <p align="center">
   <a href="https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md">
