@@ -1,12 +1,11 @@
 # TrikeDB ontology editor example
 
 This fictional browser app edits a TrikeDB graph and its linked Markdown files.
-The sample includes a workspace selector over Northstar Air's team graphs.
-Open the [Cloudflare Worker editor](https://trikedb-ontology-editor-demo.r-libra6788.workers.dev/)
-to edit the fictional sample and preview YAML diffs. The demo is protected by
-Cloudflare Access and its GitHub App flow can create draft PRs. The separate
-container example also supports GitHub App publishing on ECS or another platform.
-This sample contains no company data or credentials.
+The sample includes a workspace selector over the fictional Northstar Air team's
+graphs. Deploy the Cloudflare Worker to your own account using the steps below,
+or run the separate container example on ECS or another platform. The sample
+data is fictional and contains no personal information, company data, or
+credentials.
 
 ![TrikeDB ontology editor with a fictional branching workflow](../../docs/edit_ontology.png)
 
@@ -84,36 +83,78 @@ repository branch after the head and diff are rechecked. Suggestions from
 forks remain read-only. The editor does not submit reviews, assign reviewers,
 or merge pull requests.
 
-This sample uses browser-local drafts. The Worker deployment is restricted to
-the configured Cloudflare Access identity; do not expose it as an anonymous
-editor. For a multiuser deployment, scope each user's authorization and record
-the authenticated identity in the PR.
+Drafts stay in the user's browser until a draft PR is created. The Worker does
+not authenticate requests by itself: every deployment must put Cloudflare
+Access in front of it before connecting GitHub. This sample has one shared
+GitHub repository connection, so it is not a multi-tenant editor.
 
-## Cloudflare Workers deployment
+## Deploy the sample to Cloudflare Workers
 
-The Worker serves the workspace-aware editor and can create GitHub draft PRs
-after the GitHub App is connected. It bundles the fictional team graphs and
-linked Markdown for its initial preview, then reads the configured repository
-and writes reviewed changes to a draft branch. Keep Cloudflare Access enabled
-and do not include private names, data, or secrets in graph assets.
+Each person deploys a separate copy into their own Cloudflare account. The
+bundled fictional graphs work without connecting GitHub. Connecting GitHub is
+optional and enables draft PR publishing for the repository you choose.
+
+You need a Cloudflare account with Workers, D1, and Cloudflare Zero Trust Access
+available, plus Node.js and npm. Do not add real customer, employee, or company
+data to the bundled YAML or Markdown files.
+
+### 1. Create a D1 database
 
 ```sh
 cd examples/review_app/cloudflare
 npm ci
-npx wrangler login   # once per Cloudflare account
-npx wrangler d1 migrations apply trikedb-ontology-editor-state --remote
-openssl rand -base64 32 | npx wrangler secret put APP_ENCRYPTION_KEY
-npm run deploy       # deploy to your workers.dev subdomain
+npx wrangler login
+npx wrangler d1 create trikedb-ontology-editor-state
 ```
 
-Protect the Worker with a Cloudflare Access allow policy for the intended user.
-Add one public path override for `/api/setup/callback`; GitHub must reach that
-one-time state-checked endpoint, while the editor and all other API routes stay
-behind Access. The configured D1 database ID in `wrangler.jsonc` must belong to
-the deploying Cloudflare account.
+The command prints a database ID. In `wrangler.jsonc`, replace
+`REPLACE_WITH_YOUR_D1_DATABASE_ID` with that ID. You can also change `name` to
+an available Worker name; it is unique within your Cloudflare account.
 
-Choose an available Worker name in `wrangler.jsonc` before deploying. The
-build bundles the workspace manifest's YAML files, Markdown resources, editor
-assets, and logo into `dist/`. `dist/`,
-`node_modules/`, Wrangler state, and local environment files are ignored by
-Git.
+### 2. Apply the D1 schema and deploy
+
+```sh
+npx wrangler d1 migrations apply trikedb-ontology-editor-state --remote
+npm run deploy
+```
+
+The deployment creates a `workers.dev` URL. Before connecting GitHub or adding
+the encryption secret, protect the Worker with Cloudflare Access:
+
+1. In Cloudflare, open **Workers & Pages**, select your Worker, and open its
+   **Access** settings. Require sign-in and allow only the people who should use
+   this copy.
+2. Add a public path override for exactly `/api/setup/callback`. GitHub needs
+   to reach this callback during App registration. The Worker checks its
+   single-use, expiring state value. Keep every other path behind Access.
+3. Open the Worker in a private browser window. `/api/state` should show the
+   Access login or denial page, not graph JSON. The editor and its API routes
+   must not be anonymously reachable.
+
+Cloudflare's [Workers Access guide](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
+describes the Worker-level setting and the [public path override](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/common-policies/#bypass-a-public-endpoint).
+
+### 3. Enable optional GitHub publishing
+
+Only after Access is working, create a random 32-byte encryption key and save it
+as a Worker secret:
+
+```sh
+openssl rand -base64 32 | npx wrangler secret put APP_ENCRYPTION_KEY
+```
+
+Reload the editor and choose **Connect GitHub**. Enter the repository and graph
+manifest path you intend to edit, register the private GitHub App, and install
+it only on that repository. The Worker stores its private key encrypted in D1;
+the browser never receives it. The App requests repository contents and pull
+request write access so it can create draft PRs. Never add the private key or
+encryption key to YAML, source files, or Git.
+
+This example is a single shared editor instance, not a multi-tenant service. If
+multiple people can pass the Access policy, they share the configured GitHub
+repository connection and its ability to create draft PRs. Use a narrowly
+scoped Access allow policy, and do not expose the Worker anonymously.
+
+The build bundles the workspace manifest's YAML files, Markdown resources,
+editor assets, and logo into `dist/`. `dist/`, `node_modules/`, Wrangler state,
+and local environment files are ignored by Git.

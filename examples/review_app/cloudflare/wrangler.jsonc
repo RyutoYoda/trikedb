@@ -7,7 +7,7 @@
     {
       "binding": "EDITOR_DB",
       "database_name": "trikedb-ontology-editor-state",
-      "database_id": "6d9992bf-7cac-4055-bfd3-81ad761409a0",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
       "migrations_dir": "migrations"
     }
   ],
