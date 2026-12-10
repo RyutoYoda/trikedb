@@ -186,8 +186,8 @@ const messages = {
     setup: "Connect GitHub",
     setupCaps: "SETUP",
     setupHelp:
-      "Register a private GitHub App with the minimum repository permissions, install it on the selected repository, then check the connection. This editor is protected by Cloudflare Access.",
-    setupTokenHelp: "Only people allowed by this Worker's Cloudflare Access policy can open this setup. The GitHub App private key is encrypted before it is stored.",
+      "Protect this Worker with Cloudflare Access before connecting GitHub. Then register a private GitHub App with the minimum repository permissions, install it on the selected repository, and check the connection.",
+    setupTokenHelp: "The GitHub App private key is encrypted before storage. Keep this Worker behind a Cloudflare Access policy that allows only intended users.",
     repo: "Repository (owner/name)",
     graphPath: "Graph YAML path on main",
     ownerType: "App owner",
@@ -381,8 +381,8 @@ const messages = {
     setup: "GitHubを接続",
     setupCaps: "初期設定",
     setupHelp:
-      "必要最小限の権限を持つ非公開GitHub Appを登録し、対象リポジトリへインストールして接続を確認します。この編集画面はCloudflare Accessで保護されています。",
-    setupTokenHelp: "この設定を開けるのは、このWorkerのCloudflare Accessで許可された人だけです。GitHub Appの秘密鍵は暗号化して保存します。",
+      "GitHubを接続する前に、このWorkerをCloudflare Accessで保護してください。その後、必要最小限の権限を持つ非公開GitHub Appを登録し、対象リポジトリへインストールして接続を確認します。",
+    setupTokenHelp: "GitHub Appの秘密鍵は暗号化して保存します。このWorkerは、利用を許可した人だけが通れるCloudflare Accessの内側で使ってください。",
     repo: "リポジトリ（所有者/名前）",
     graphPath: "main上のグラフYAMLのパス",
     ownerType: "Appの所有者",

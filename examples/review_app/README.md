@@ -83,10 +83,10 @@ repository branch after the head and diff are rechecked. Suggestions from
 forks remain read-only. The editor does not submit reviews, assign reviewers,
 or merge pull requests.
 
-This sample uses browser-local drafts. The Worker deployment is restricted to
-the configured Cloudflare Access identity; do not expose it as an anonymous
-editor. For a multiuser deployment, scope each user's authorization and record
-the authenticated identity in the PR.
+Drafts stay in the user's browser until a draft PR is created. The Worker does
+not authenticate requests by itself: every deployment must put Cloudflare
+Access in front of it before connecting GitHub. This sample has one shared
+GitHub repository connection, so it is not a multi-tenant editor.
 
 ## Deploy the sample to Cloudflare Workers
 
