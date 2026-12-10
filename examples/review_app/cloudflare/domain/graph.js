@@ -128,16 +128,18 @@ export function applyOperations(original, operations, source) {
               ? [existingNext]
               : [];
         if (!Array.isArray(nextSteps) || nextSteps.length > 30) throw new Error("Invalid next steps");
-        Object.assign(steps[index], {
-          label: validText(operation.label, "step label"),
-          description: String(operation.description || "").slice(0, 4000),
-          next: nextSteps.map((next) => validId(next, "next step")),
-        });
+        const node = graph.nodes[id] || { type: "process_step" };
+        node.type = "process_step";
+        node.label = validText(operation.label, "step label");
+        node.description = String(operation.description || "").slice(0, 4000);
+        steps[index].next = nextSteps.map((next) => validId(next, "next step"));
+        for (const key of ["label", "description", "agent"]) delete steps[index][key];
         if (Object.hasOwn(operation, "agent")) {
           if (!operation.agent || typeof operation.agent !== "object" || Array.isArray(operation.agent)) throw new Error("Invalid agent action");
-          if (Object.keys(operation.agent).length) steps[index].agent = operation.agent;
-          else delete steps[index].agent;
+          if (Object.keys(operation.agent).length) node.agent = operation.agent;
+          else delete node.agent;
         }
+        graph.nodes[id] = node;
       }
     } else throw new Error("Unsupported operation");
   }
@@ -156,7 +158,7 @@ export function validateGraph(graph) {
     const local = new Set((workflow.steps || []).map((step) => step.id));
     for (const step of workflow.steps || []) {
       if ((step.next || []).some((next) => next !== "end" && !local.has(next))) throw new Error("Next step is missing");
-      const agent = step.agent;
+      const agent = graph.nodes[step.id]?.agent ?? step.agent;
       if (!agent) continue;
       if (!Array.isArray(agent.affects || [])) throw new Error("Invalid affects declaration");
       const effects = new Set();

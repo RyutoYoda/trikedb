@@ -27,7 +27,7 @@ ontology:
     finance-mcp: {type: mcp_server, label: Finance MCP, description: Read ledgers and create close reports through the trusted host connection.}
     finance-close-skill: {type: skill, label: Close reconciliation Skill, description: Reconcile ledger balances and document variances., path: resources/skills/finance-close/SKILL.md, priority: 70}
     close-playbook: {type: playbook, label: Monthly finance close playbook, description: Review sequence and evidence required for airline finance close., path: resources/playbooks/monthly-finance-close.md, priority: 80}
-    monthly-finance-close: {type: workflow, label: Complete monthly finance close, summary: Reconcile balances, review exceptions, and publish the approved close report., tags: [accounting, monthly-finance-close]}
+    monthly-finance-close: {type: workflow, label: Complete monthly finance close, summary: "Reconcile balances, review exceptions, and publish the approved close report.", tags: [accounting, monthly-finance-close]}
     reconcile-ledger: {type: process_step, label: Reconcile ledger balances, description: Compare the general ledger with approved flight and fuel records., agent: {outputs: [reconciliation-result], gates: [{id: balances-reconciled, kind: review, description: Every variance has an owner and explanation.}]}}
     approve-close: {type: process_step, label: Approve close report, description: Review reconciliation evidence and publish the signed report.}
     general-ledger: {type: ledger, label: General ledger}

@@ -3,9 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import worker from "./worker.js";
 import { createEditorService } from "./application/editorService.js";
+import { applyOperations, toNestedYaml } from "./domain/graph.js";
 import { relationLabel } from "../editor_domain.js";
 import { generateKeyPairSync, createVerify } from "node:crypto";
 import { appJwt, GithubAppStore } from "./adapters/githubApp.js";
+import { parse, stringify } from "yaml";
 
 const root = "https://example.test";
 const data = JSON.parse(await readFile(new URL("./dist/demo-data.json", import.meta.url), "utf8"));
@@ -65,6 +67,8 @@ test("the Worker serves workspace-scoped state without publishing", async () => 
   assert.equal(state.file, accounting.file);
   assert.equal(state.workspace, "accounting");
   assert.equal(state.workspaces.length, 7);
+  assert.equal(accounting.graph.nodes["monthly-finance-close"].summary,
+    "Reconcile balances, review exceptions, and publish the approved close report.");
   const design = await (await request("/api/state?workspace=product-design")).json();
   assert.equal(design.file, data.workspaces["product-design"].file);
   assert.ok(design.graph.workflows["design-discovery"]);
@@ -139,13 +143,25 @@ test("the Worker previews a validated workspace YAML change and rejects stale ed
 });
 
 test("updating a step label preserves its next step when the editor omits next", async () => {
+  const updated = applyOperations(accounting.graph, [{
+    kind: "step", action: "update", workflow: "monthly-finance-close", id: "approve-close",
+    label: "Approved close", description: "Review and publish the signed report.",
+  }], "Example guide");
+  assert.deepEqual(updated.workflows["monthly-finance-close"].steps[1], {
+    id: "approve-close", next: ["end"],
+  });
+  assert.equal(updated.nodes["approve-close"].label, "Approved close");
+  assert.equal(updated.nodes["approve-close"].description, "Review and publish the signed report.");
+
   const proposal = {
     base_sha: accounting.sha,
     workspace: "accounting",
     source: "Example guide",
     reason: "Rename a workflow step",
     operations: [
-      { kind: "edge", action: "add", s: "approve-close", p: "WRITES_TO", o: "finance-mcp" },
+      { kind: "node", action: "create", id: "test-close-output", type: "document",
+        label: "Test close output", description: "A test artifact." },
+      { kind: "edge", action: "add", s: "approve-close", p: "WRITES_TO", o: "test-close-output" },
       { kind: "step", action: "update", workflow: "monthly-finance-close", id: "approve-close",
         label: "Approved close", description: "Review and publish the signed report." },
     ],
@@ -159,6 +175,12 @@ test("updating a step label preserves its next step when the editor omits next",
   assert.match(diff, /Approved close/);
   assert.match(diff, /WRITES_TO/);
   assert.match(diff, /next: end/);
+  const nested = parse(stringify(toNestedYaml(
+    applyOperations(accounting.graph, proposal.operations, proposal.source),
+  )));
+  assert.deepEqual(nested.ontology.workflows["monthly-finance-close"].steps[1], {
+    id: "approve-close", next: ["end"],
+  });
 });
 
 test("the Worker preserves generated node IDs and resource metadata in previews", async () => {
