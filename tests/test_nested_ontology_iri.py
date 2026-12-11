@@ -24,59 +24,59 @@ def test_validate_nested_cli_checks_the_authoring_contract():
 def test_comprehensive_nested_example_loads_and_projects_canonical_iris():
     db = validate_nested(SAMPLE)
     graph = db.to_rdflib()
-    invoice = URIRef("https://data.example.invalid/invoices/INV-2042")
-    run = URIRef("https://data.example.invalid/runs/run-2042")
+    ingredient_lot = URIRef("https://data.example.invalid/ingredients/lots/LOT-2042")
+    run = URIRef("https://data.example.invalid/runs/recipe-check-2042")
     prov_used = URIRef("http://www.w3.org/ns/prov#used")
-    assert (invoice, RDF.type, URIRef("http://www.w3.org/ns/prov#Entity")) in graph
-    assert (run, prov_used, invoice) in graph
-    assert db.nodes_meta["invoice-2042"]["iri"] == str(invoice)
+    assert (ingredient_lot, RDF.type, URIRef("http://www.w3.org/ns/prov#Entity")) in graph
+    assert (run, prov_used, ingredient_lot) in graph
+    assert db.nodes_meta["ingredient-lot-2042"]["iri"] == str(ingredient_lot)
     assert db.predicate_iris["USED"] == str(prov_used)
-    assert db._workflow_states["monthly-billing-close"]["membership"]
+    assert db._workflow_states["new-flavor-launch"]["membership"]
 
 
 def test_nested_iri_and_workflow_references_round_trip(tmp_path):
     db = TrikeDB(SAMPLE, autosave=False)
-    db.set_node("invoice-report", description="Updated report")
+    db.set_node("vanilla-comet-product", description="Updated product")
     output = tmp_path / "roundtrip.yaml"
     db.save(output)
 
     loaded = validate_nested(output)
-    assert loaded.nodes_meta["invoice-2042"]["iri"] == (
-        "https://data.example.invalid/invoices/INV-2042")
+    assert loaded.nodes_meta["ingredient-lot-2042"]["iri"] == (
+        "https://data.example.invalid/ingredients/lots/LOT-2042")
     assert loaded.predicate_iris["USED"] == "http://www.w3.org/ns/prov#used"
     assert len(loaded.nodes_meta) == len(db.nodes_meta)
     assert len(list(loaded)) == len(list(db))
-    assert loaded._workflow_states["monthly-billing-close"]["membership"] == (
-        db._workflow_states["monthly-billing-close"]["membership"])
+    assert loaded._workflow_states["new-flavor-launch"]["membership"] == (
+        db._workflow_states["new-flavor-launch"]["membership"])
 
 
 def test_sparql_iri_query_and_update_map_back_to_short_ids(tmp_path):
     db = TrikeDB(SAMPLE, autosave=False)
     rows = db.sparql("""
-        SELECT ?input WHERE { t:run-2042 t:USED ?input }
+        SELECT ?input WHERE { t:recipe-check-run-2042 t:USED ?input }
     """)
-    assert rows == [{"input": "invoice-2042"}]
+    assert rows == [{"input": "ingredient-lot-2042"}]
 
     inserted = db.sparql("""
         INSERT DATA {
-          <https://data.example.invalid/runs/run-2042>
+          <https://data.example.invalid/runs/recipe-check-2042>
           <http://www.w3.org/ns/prov#used>
-          <https://data.example.invalid/events/reconciliation-2042>
+          <https://data.example.invalid/events/recipe-approval-2042>
         }
     """)
     assert inserted == 1
-    assert db.triples(s="run-2042", p="USED", o="reconciliation-event-2042")
+    assert db.triples(s="recipe-check-run-2042", p="USED", o="recipe-approval-event-2042")
 
 
 def test_oxigraph_and_shacl_see_the_same_canonical_iri_projection():
     db = TrikeDB(SAMPLE, autosave=False, sparql_engine="oxigraph")
     assert db.sparql("""
-        ASK { t:run-2042 t:USED t:invoice-2042 }
+        ASK { t:recipe-check-run-2042 t:USED t:ingredient-lot-2042 }
     """)
     conforms, report = db.validate("""@prefix sh: <http://www.w3.org/ns/shacl#> .
       @prefix prov: <http://www.w3.org/ns/prov#> .
       [] a sh:NodeShape ;
-        sh:targetNode <https://data.example.invalid/runs/run-2042> ;
+        sh:targetNode <https://data.example.invalid/runs/recipe-check-2042> ;
         sh:property [ sh:path prov:used ; sh:minCount 1 ] .
     """)
     assert conforms, report
@@ -87,16 +87,16 @@ def test_sparql_engines_return_the_same_iri_backed_bindings(engine):
     db = TrikeDB(SAMPLE, autosave=False, sparql_engine=engine)
     assert db.sparql("""
         SELECT ?actor ?used WHERE {
-          <https://data.example.invalid/runs/run-2042>
+          <https://data.example.invalid/runs/recipe-check-2042>
             <http://www.w3.org/ns/prov#wasAssociatedWith> ?actor ;
             <http://www.w3.org/ns/prov#used> ?used .
         }
-    """) == [{"actor": "finance-reviewer", "used": "invoice-2042"}]
+    """) == [{"actor": "quality-reviewer", "used": "ingredient-lot-2042"}]
     # The standard RDF class IRI remains a full IRI in the binding; the
     # author's compact ID is used only for nodes declared with an `iri`.
     assert db.sparql("""
         SELECT ?class WHERE {
-          <https://data.example.invalid/invoices/INV-2042>
+          <https://data.example.invalid/ingredients/lots/LOT-2042>
             a ?class
         }
     """) == [{"class": "http://www.w3.org/ns/prov#Entity"}]
@@ -116,7 +116,7 @@ def test_shacl_targets_standard_class_and_standard_predicate_iris():
     missing_actor = """@prefix sh: <http://www.w3.org/ns/shacl#> .
       @prefix prov: <http://www.w3.org/ns/prov#> .
       [] a sh:NodeShape ;
-        sh:targetNode <https://data.example.invalid/runs/run-2042> ;
+        sh:targetNode <https://data.example.invalid/runs/recipe-check-2042> ;
         sh:property [ sh:path prov:wasAssociatedWith ; sh:minCount 2 ] .
     """
     conforms, report = db.validate(missing_actor)
