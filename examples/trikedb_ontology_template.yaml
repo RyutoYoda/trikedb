@@ -83,6 +83,16 @@ ontology:
       type: process_step
       label: レポートを作成して共有する
       description: 承認済み結果をレポートにして共有する。
+      # executor を書くと、この工程の実行先ツールを固定できます。
+      # 下の USES トリプルでも同じ MCP サーバーを関係として明示します。
+      # parameter_map は「MCPツールの引数名: agent_workflowに渡す入力名」です。
+      agent:
+        executor:
+          kind: mcp
+          server: reporting-mcp
+          tool: publish_report
+          parameter_map:
+            report_id: invoice_report_id
     reconciliation-results:
       type: document
       label: 請求データ照合結果
@@ -133,8 +143,8 @@ ontology:
 
   triples:
     # ノード同士の関係。ワークフローの工程との関係も通常のトリプルです。
-    # 例: publish-report 工程にMCPサーバーを関連付けます。特定のツールは指定せず、
-    # 実行時にエージェントが信頼済みの接続先ツールから選びます。
+    # 工程とMCPサーバーの関係はトリプルで表します。
+    # publish-report の agent.executor は、この接続先で使うツールも固定しています。
     - s: reconcile-invoices
       p: USES
       o: invoice-review-skill
