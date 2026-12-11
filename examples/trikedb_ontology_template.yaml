@@ -40,6 +40,8 @@ ontology:
       range: playbook
     READ:
       description: 工程で入力として読むデータや文書
+    MAPS_TO:
+      description: R2RMLマッピングがリレーショナルデータから仮想生成するRDFグラフ
     AFFECTED_BY:
       description: 対象に影響した変更イベント
     CORRESPONDS_TO_STEP:
@@ -97,6 +99,10 @@ ontology:
     product-developer:
       type: person
       label: 商品開発担当
+    analyze-product-performance:
+      type: process_step
+      label: 商品データを分析する
+      description: SnowflakeのSemantic Viewを読み、R2RMLマッピングで仮想RDFグラフとして公開された商品データを確認する。
     new-flavor-launch:
       type: workflow
       label: 新フレーバーを企画して発売する
@@ -143,6 +149,24 @@ ontology:
       type: mcp_server
       label: 商品カタログMCP
       description: 商品情報を登録・確認・公開する接続先。
+    product-catalog-r2rml:
+      type: r2rml_mapping
+      label: 商品カタログのR2RMLマッピング
+      description: 商品データのリレーショナルテーブルをRDFとして仮想表示するW3C R2RML Turtleマッピング。
+      iri: "https://data.example.invalid/mappings/product-catalog"
+      format: Turtle
+      standard: "https://www.w3.org/TR/r2rml/"
+    product-catalog-virtual-graph:
+      type: virtual_graph
+      label: 商品カタログ仮想RDFグラフ
+      description: Snowflakeの商品テーブルをコピーせず、R2RMLマッピングを通じてRDFとして読む論理グラフ。
+      iri: "https://data.example.invalid/graphs/product-catalog"
+    product-performance-semantic-view:
+      type: semantic_view
+      label: 商品販売分析Semantic View
+      description: Dinosaur Egg の商品別販売数や売上傾向を定義する架空のSnowflake Semantic View。
+      iri: "https://data.example.invalid/snowflake/semantic-views/product-performance"
+      snowflake_object: "DINO_EGG_ANALYTICS.PRODUCT.PRODUCT_PERFORMANCE"
     company-agent-playbook:
       type: playbook
       label: 全社共通のエージェント手順
@@ -245,6 +269,9 @@ ontology:
     - s: publish-product
       p: USES
       o: product-catalog-mcp
+    - s: product-catalog-r2rml
+      p: MAPS_TO
+      o: product-catalog-virtual-graph
     # READ_PLAYBOOK は TrikeDB がMarkdownを配布し、読取前の実行を止める手順書です。
     # 旧名 HAS_PLAYBOOK も読み込み互換用に認識します。
     - s: new-flavor-launch
@@ -256,6 +283,18 @@ ontology:
     - s: review-flavor-idea
       p: READ
       o: ingredient-lot-2042
+    # READ / REFERENCES は関係の宣言です。SQL実行やR2RML仮想グラフ接続を
+    # 自動で行うものではありません。実行ホスト側でSnowflake接続と
+    # R2RMLVirtualGraph（docs/VIRTUAL_GRAPH.md）を用意します。
+    - s: analyze-product-performance
+      p: READ
+      o: product-performance-semantic-view
+    - s: analyze-product-performance
+      p: READ
+      o: product-catalog-virtual-graph
+    - s: analyze-product-performance
+      p: REFERENCES
+      o: product-catalog-r2rml
     - s: publish-product
       p: WRITES_TO
       o: vanilla-comet-product
@@ -305,6 +344,8 @@ ontology:
   workflows:
     new-flavor-launch:
       steps:
+        - id: analyze-product-performance
+          next: review-flavor-idea
         - id: review-flavor-idea
           next: validate-recipe
         - id: validate-recipe
