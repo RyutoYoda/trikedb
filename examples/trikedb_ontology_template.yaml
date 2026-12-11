@@ -1,4 +1,4 @@
-# TrikeDB の主要な記述パターンを一つにまとめた架空の請求レポート例です。
+# TrikeDB の主要な記述パターンを一つにまとめた、架空のアイス会社 Dinosaur Egg の例です。
 # ontology が文書全体の親で、述語・ノード・トリプル・ワークフローをその下に置きます。
 # 項目の順序は必須ではありません。ここでは「語彙 → 登録物 → 関係 → 業務の流れ」です。
 # 述語はこのグラフで使う語彙として利用者が定義します。READなどの関係もエージェントは
@@ -12,6 +12,10 @@ ontology:
   predicates:
     HAS_STEP:
       description: ワークフローと工程を結ぶ関係
+    HAS_WORKFLOW:
+      description: 組織が実施するワークフロー
+    PRODUCES:
+      description: 会社が製造・提供する商品
     NEXT_STEP:
       description: 工程の順序を表す関係
     USES:
@@ -51,169 +55,176 @@ ontology:
     # label はグラフ上の表示名と詳細欄の見出しに使います（省略時はID）。
     # description は詳細欄に表示されます。ここでは type → label → description の順にします。
     # 記法案: YAML内では短い名前で参照し、iri にRDF上の正規識別子を書きます。
-    accounts-payable-task:
-      type: task
-      label: 請求データを照合する業務
-      description: 取込データと請求書を照合し、承認済みレポートを作る。
-    monthly-billing-close:
+    dinosaur-egg:
+      type: organization
+      label: Dinosaur Egg
+      description: アイスクリームを製造・販売する架空の会社。
+    new-flavor-launch:
       type: workflow
-      label: 月次請求レポートを作る
-      summary: 請求書を照合して承認済みレポートを作成する。
-      tags: [finance, monthly-close]
-    read-invoices:
+      label: 新フレーバーを企画して発売する
+      summary: 商品案を確認し、原材料とアレルゲンを検証して商品カタログに登録する。
+      tags: [product, quality]
+    review-flavor-idea:
       type: process_step
-      label: 請求書を確認する
-      description: 対象期間の請求書と取込データを確認する。
-    reconcile-invoices:
+      label: 新フレーバー案を確認する
+      description: 商品企画と対象顧客、販売時期を確認する。
+    validate-recipe:
       type: process_step
-      label: 請求データを照合する
-      description: 重複、欠損、請求金額の差異を調べる。
+      label: 原材料とアレルゲンを検証する
+      description: 配合、原材料情報、アレルゲン表示を確認する。
       # 任意: agent_workflowで実行・完了管理したい工程だけに書きます。
       agent:
-        outputs: [reconciliation-results]
+        outputs: [quality-review-results]
         gates:
-          - id: totals-match
+          - id: allergens-reviewed
             kind: test
-            description: 合計金額と差異の根拠を確認する。
+            description: 原材料とアレルゲン表示の根拠を確認する。
         affects:
-          - concept: invoice-report
+          - concept: vanilla-comet-product
             operation: update
             fields: [description]
-    publish-report:
+    publish-product:
       type: process_step
-      label: レポートを作成して共有する
-      description: 承認済み結果をレポートにして共有する。
+      label: 商品カタログに新商品を登録する
+      description: 検証済みの新フレーバーを商品カタログに公開する。
       # executor を書くと、この工程の実行先ツールを固定できます。
       # 下の USES トリプルでも同じ MCP サーバーを関係として明示します。
       # parameter_map は「MCPツールの引数名: agent_workflowに渡す入力名」です。
       agent:
         executor:
           kind: mcp
-          server: reporting-mcp
-          tool: publish_report
+          server: product-catalog-mcp
+          tool: publish_product
           parameter_map:
-            report_id: invoice_report_id
-    reconciliation-results:
+            product_id: flavor_id
+    quality-review-results:
       type: document
-      label: 請求データ照合結果
-      description: 重複・欠損・金額差異の確認結果。
-    reporting-mcp:
+      label: 原材料・アレルゲン確認結果
+      description: 配合、原材料情報、アレルゲン表示の確認記録。
+    product-catalog-mcp:
       type: mcp_server
-      label: レポート管理MCP
-      description: 承認済みレポートを作成・確認・共有する接続先。
-    billing-guide:
+      label: 商品カタログMCP
+      description: 商品情報を登録・確認・公開する接続先。
+    company-agent-playbook:
       type: playbook
-      label: 月次請求の手順
-      description: 月次締めで必ず守る全体手順。
+      label: 全社共通のエージェント手順
+      description: Dinosaur Egg の各チームがエージェントを使う際の共通手順。
       path: workspace_split/resources/playbooks/company-agent-baseline.md
       priority: 100
       scope: global
-    invoice-review-skill:
+    ingredient-data-quality-skill:
       type: skill
-      label: 請求データ確認スキル
-      description: 請求行の重複と金額を確認する手順。
-      path: workspace_split/resources/skills/finance-close/SKILL.md
+      label: 原材料データの品質確認スキル
+      description: 原材料データの欠損や矛盾を確認する手順。
+      path: workspace_split/resources/skills/data-quality/SKILL.md
       priority: 70
-    invoice-report:
+    vanilla-comet-product:
+      type: product
+      label: バニラ・コメット
+      description: Dinosaur Egg が発売する架空のバニラとカカオニブのアイス。
+      iri: "https://data.example.invalid/products/vanilla-comet"
+    ingredient-specification:
       type: document
-      label: 月次請求レポート
-      description: 照合済みのレポート。
-    invoice-format-spec:
-      type: document
-      label: 請求書フォーマット仕様
-      description: 請求書の必須項目と金額表記を定める架空の資料。
-    reconciliation-policy:
+      label: 原材料情報の仕様
+      description: 原材料名、配合量、アレルゲン情報の記録方法。
+    allergen-control-policy:
       type: rule
-      label: 請求照合ルール
-      description: 合計金額の一致と差異の記録を求める架空の規約。
-    invoice-2042:
+      label: アレルゲン表示ルール
+      description: 原材料と製造工程を確認し、必要なアレルゲン表示を行う。
+    ingredient-lot-2042:
       type: "http://www.w3.org/ns/prov#Entity"
-      label: 請求書 INV-2042
-      iri: "https://data.example.invalid/invoices/INV-2042"
-    run-2042:
+      label: 原材料ロット LOT-2042
+      iri: "https://data.example.invalid/ingredients/lots/LOT-2042"
+    recipe-check-run-2042:
       type: "http://www.w3.org/ns/prov#Activity"
-      iri: "https://data.example.invalid/runs/run-2042"
-    finance-reviewer:
+      iri: "https://data.example.invalid/runs/recipe-check-2042"
+    quality-reviewer:
       type: "http://www.w3.org/ns/prov#Agent"
-      iri: "https://data.example.invalid/agents/finance-reviewer"
-    reconciliation-event-2042:
+      iri: "https://data.example.invalid/agents/quality-reviewer"
+    recipe-approval-event-2042:
       type: event
-      label: 2026年12月の照合完了
-      iri: "https://data.example.invalid/events/reconciliation-2042"
+      label: 新レシピの品質確認完了
+      iri: "https://data.example.invalid/events/recipe-approval-2042"
 
   triples:
     # ノード同士の関係。ワークフローの工程との関係も通常のトリプルです。
     # 工程とMCPサーバーの関係はトリプルで表します。
-    # publish-report の agent.executor は、この接続先で使うツールも固定しています。
-    - s: reconcile-invoices
+    # publish-product の agent.executor は、この接続先で使うツールも固定しています。
+    - s: dinosaur-egg
+      p: HAS_WORKFLOW
+      o: new-flavor-launch
+    - s: dinosaur-egg
+      p: PRODUCES
+      o: vanilla-comet-product
+    - s: validate-recipe
       p: USES
-      o: invoice-review-skill
-    - s: publish-report
+      o: ingredient-data-quality-skill
+    - s: publish-product
       p: USES
-      o: reporting-mcp
+      o: product-catalog-mcp
     # READ_PLAYBOOK は TrikeDB がMarkdownを配布し、読取前の実行を止める手順書です。
     # 旧名 HAS_PLAYBOOK も読み込み互換用に認識します。
-    - s: monthly-billing-close
+    - s: new-flavor-launch
       p: READ_PLAYBOOK
-      o: billing-guide
+      o: company-agent-playbook
 
     # READ / WRITES_TO / REFERENCES / FOLLOWS は通常の関係です。
     # エージェントはグラフから参照できますが、述語だけで実際の読書きや遵守を強制しません。
-    - s: read-invoices
+    - s: review-flavor-idea
       p: READ
-      o: invoice-2042
-    - s: publish-report
+      o: ingredient-lot-2042
+    - s: publish-product
       p: WRITES_TO
-      o: invoice-report
-    - s: reconcile-invoices
+      o: vanilla-comet-product
+    - s: validate-recipe
       p: REFERENCES
-      o: invoice-format-spec
-    - s: reconcile-invoices
+      o: ingredient-specification
+    - s: validate-recipe
       p: FOLLOWS
-      o: reconciliation-policy
+      o: allergen-control-policy
 
     # 操作・変更履歴はトリプル属性として記録します。
     # この prov は出典メモ欄で、PROV-O の述語とは別です。
-    - s: invoice-report
+    - s: vanilla-comet-product
       p: AFFECTED_BY
-      o: reconciliation-event-2042
-      at: "2026-12-09T10:30:00+09:00"
-      by: finance-reviewer
+      o: recipe-approval-event-2042
+      at: "2026-12-11T10:30:00+09:00"
+      by: quality-reviewer
       state: approved
-      prov: finance-close-runbook.md#reconciliation
+      prov: company-agent-baseline.md#quality-review
 
     # p は上の述語名です。標準語彙との対応は述語定義の iri に記録します。
-    - s: run-2042
+    - s: recipe-check-run-2042
       p: CORRESPONDS_TO_STEP
-      o: reconcile-invoices
-    - s: run-2042
+      o: validate-recipe
+    - s: recipe-check-run-2042
       p: USED
-      o: invoice-2042
-    - s: run-2042
+      o: ingredient-lot-2042
+    - s: recipe-check-run-2042
       p: WAS_ASSOCIATED_WITH
-      o: finance-reviewer
-    - s: invoice-report
+      o: quality-reviewer
+    - s: quality-review-results
       p: WAS_GENERATED_BY
-      o: run-2042
+      o: recipe-check-run-2042
 
     # rdf_terms を使うと、言語タグやdatatypeを含むRDFリテラルを保持できます。
-    - s: invoice-report
+    - s: vanilla-comet-product
       p: VALUE
-      o: 承認済み
+      o: バニラ、カカオニブ、卵、乳を使用
       rdf_terms:
         o:
           kind: literal
-          value: 承認済み
+          value: バニラ、カカオニブ、卵、乳を使用
           language: ja
 
   # workflow ID と各 step ID は上の nodes に定義済みのものだけを参照します。
-  # この並びから HAS_STEP / NEXT_STEP を作ります。MCPツールは実行時にエージェントが選びます。
+  # この並びから HAS_STEP / NEXT_STEP を作ります。各工程ノードは nodes に定義済みのものを参照します。
   workflows:
-    monthly-billing-close:
+    new-flavor-launch:
       steps:
-        - id: read-invoices
-          next: reconcile-invoices
-        - id: reconcile-invoices
-          next: publish-report
-        - id: publish-report
+        - id: review-flavor-idea
+          next: validate-recipe
+        - id: validate-recipe
+          next: publish-product
+        - id: publish-product
           next: end
