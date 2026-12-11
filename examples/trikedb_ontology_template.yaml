@@ -14,6 +14,14 @@ ontology:
       description: ワークフローと工程を結ぶ関係
     HAS_WORKFLOW:
       description: 組織が実施するワークフロー
+    HAS_TEAM:
+      description: 会社が含む組織上のチーム
+    MEMBER_OF:
+      description: 人が所属するチーム
+    OWNS:
+      description: チームが責任を持つ業務
+    SUPPORTS:
+      description: チームが支援する業務
     PRODUCES:
       description: 会社が製造・提供する商品
     NEXT_STEP:
@@ -56,9 +64,39 @@ ontology:
     # description は詳細欄に表示されます。ここでは type → label → description の順にします。
     # 記法案: YAML内では短い名前で参照し、iri にRDF上の正規識別子を書きます。
     dinosaur-egg:
-      type: organization
+      type: company
       label: Dinosaur Egg
       description: アイスクリームを製造・販売する架空の会社。
+    sales-team:
+      type: team
+      label: 営業
+    engineering-team:
+      type: team
+      label: エンジニアリング
+    design-team:
+      type: team
+      label: デザイン
+    marketing-team:
+      type: team
+      label: マーケティング
+    product-development-team:
+      type: team
+      label: 商品開発
+    sales-representative:
+      type: person
+      label: 営業担当
+    software-engineer:
+      type: person
+      label: エンジニア
+    product-designer:
+      type: person
+      label: デザイナー
+    marketer:
+      type: person
+      label: マーケター
+    product-developer:
+      type: person
+      label: 商品開発担当
     new-flavor-launch:
       type: workflow
       label: 新フレーバーを企画して発売する
@@ -152,6 +190,51 @@ ontology:
     # publish-product の agent.executor は、この接続先で使うツールも固定しています。
     - s: dinosaur-egg
       p: HAS_WORKFLOW
+      o: new-flavor-launch
+    - s: dinosaur-egg
+      p: HAS_TEAM
+      o: sales-team
+    - s: dinosaur-egg
+      p: HAS_TEAM
+      o: engineering-team
+    - s: dinosaur-egg
+      p: HAS_TEAM
+      o: design-team
+    - s: dinosaur-egg
+      p: HAS_TEAM
+      o: marketing-team
+    - s: dinosaur-egg
+      p: HAS_TEAM
+      o: product-development-team
+    - s: sales-representative
+      p: MEMBER_OF
+      o: sales-team
+    - s: software-engineer
+      p: MEMBER_OF
+      o: engineering-team
+    - s: product-designer
+      p: MEMBER_OF
+      o: design-team
+    - s: marketer
+      p: MEMBER_OF
+      o: marketing-team
+    - s: product-developer
+      p: MEMBER_OF
+      o: product-development-team
+    - s: product-development-team
+      p: OWNS
+      o: new-flavor-launch
+    - s: sales-team
+      p: SUPPORTS
+      o: new-flavor-launch
+    - s: engineering-team
+      p: SUPPORTS
+      o: new-flavor-launch
+    - s: design-team
+      p: SUPPORTS
+      o: new-flavor-launch
+    - s: marketing-team
+      p: SUPPORTS
       o: new-flavor-launch
     - s: dinosaur-egg
       p: PRODUCES
