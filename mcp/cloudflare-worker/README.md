@@ -31,8 +31,9 @@ uv run pywrangler deploy
 npx wrangler secret put AUTH_TOKEN     # reads from stdin
 ```
 
-That publishes the demo graph — a fictional airline with separate
-Accounting, Data, Application Engineering, Sales, People and Crew Operations, and Product Design graphs — at
+That publishes the demo graph — the fictional Dinosaur Egg ice cream company,
+with separate Accounting, Data Platform, Engineering, Sales, People Operations,
+Product Design, Marketing, and Product Development graphs — at
 `https://trikedb-mcp.<your-subdomain>.workers.dev`. MCP uses `POST /`.
 `GET /` returns 405 because this server does not provide an SSE stream;
 `GET /health` returns a health check with the triple count. If a browser-based

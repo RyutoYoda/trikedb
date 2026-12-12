@@ -376,7 +376,7 @@ Markdown は不正な書き込みを拒否できないし、そこへ書くエ�
 - [docs/REFERENCE_jp.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_jp.md) — 全機能、ファイル形式、互換性と安全性の契約 · [English](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md) · [简体中文](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE_zh.md)
 - [docs/ARCHITECTURE_jp.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/ARCHITECTURE_jp.md) — レイヤ構成と、新しいコードをどこに置くか
 - [docs/SCALING.md](https://github.com/RyutoYoda/trikedb/blob/main/docs/SCALING.md) — 1k / 10k / 100k トリプルでの実測限界
-- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — まずは[ライブデモでもあるDinosaur EggのWorkspace](https://github.com/RyutoYoda/trikedb/tree/main/examples/workspace_split)を参照し、次に[全パターン入りYAMLテンプレート](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml)または[Quickstart Notebook](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)へ
+- [examples/](https://github.com/RyutoYoda/trikedb/tree/main/examples) — まずは[ライブデモでもあるDinosaur EggのWorkspace](https://github.com/RyutoYoda/trikedb/tree/main/examples/workspace_split)を参照してください。入門は[英語版Quickstart](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)または[日本語版Quickstart](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart_jp.ipynb)をColabで試せます。全パターンは[網羅YAMLテンプレート](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml)を参照してください。
 - [evals/](https://github.com/RyutoYoda/trikedb/tree/main/evals) — 抽出の題材・採点器・比較用ベースライン
 - [CONTRIBUTING.md](https://github.com/RyutoYoda/trikedb/blob/main/CONTRIBUTING.md) — テストの回し方と、良いプルリクエストの形
 

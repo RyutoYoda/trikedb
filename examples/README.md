@@ -1,27 +1,29 @@
 # TrikeDB examples
 
-Start with the **[Northstar Air workspace](workspace_split/workspace.yaml)**.
-It is the live demo and the complete fictional company example: Accounting,
-Data Platform, Application Engineering, Sales, People and Crew Operations, and Product
-Design each own a separate YAML graph. The workspace joins shared company,
-team, and flight-operations-mart nodes without merging the source files. It includes
-typed predicate definitions, dated changes, twelve workflows, team Playbooks and
-Skills, MCP server nodes, and a global Playbook with `priority: 100`.
+Start with the **[Dinosaur Egg workspace](workspace_split/workspace.yaml)**.
+It is the live demo and the multi-team example for a fictional ice cream company:
+Accounting, Data Platform, Engineering, Sales, People Operations, Product Design,
+Marketing, and Product Development each own a separate YAML graph. Shared product
+data connects the teams, including an R2RML mapping, a virtual graph, and a Snowflake
+Semantic View. The workspace also includes workflows, Playbooks, Skills, MCP server
+nodes, and a global Playbook.
 
 Then use one of these focused references:
 
 1. **[Ontology template](trikedb_ontology_template.yaml)** — the complete
    reference for the current YAML format: predicates, typed nodes, triples,
    actions, PROV-O IRIs, workflows, Skills, Playbooks, and an MCP server.
-2. **[Quickstart notebook](trikedb_quickstart.ipynb)** — a short, runnable
-   walkthrough that builds and queries a small graph using the same nested
-   `ontology:` format.
+2. **Quickstart notebooks** — short, runnable walkthroughs that build and query a
+   small Dinosaur Egg graph using the nested `ontology:` format. Open the
+   [English version in Colab](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb)
+   or the [Japanese version in Colab](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart_jp.ipynb).
 
 Other material is grouped by purpose; it is optional reference material, not
 another starting path:
 
 - [`advanced/`](advanced/) contains focused workflow, PROV-O, and provider
-  examples. The full agent-resource example is in the Northstar workspace.
+  examples. The full agent-resource example is included in the Dinosaur Egg
+  workspace.
 - [`graphs/freebase/`](graphs/freebase/) is a separate multi-graph dataset;
   [`graphs/acme/`](graphs/acme/) and `graphs/python_ecosystem.yaml` are focused
   domain examples.
