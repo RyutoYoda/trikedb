@@ -1,0 +1,59 @@
+# Product Development team graph for Dinosaur Egg.
+ontology:
+  predicates:
+    HAS_TEAM: {description: company includes an organizational team}
+    HAS_STEP: {description: workflow contains an ordered process step}
+    NEXT_STEP: {description: process step leads to the next step}
+    MEMBER_OF: {description: person belongs to an organizational team}
+    OWNS: {description: team is accountable for a product or product-development process}
+    READ: {description: workflow step reads an approved source or dataset}
+    REFERENCES: {description: workflow step consults a mapping or supporting document}
+    FOLLOWS: {description: workflow step follows a product quality rule}
+    USES: {description: workflow step is associated with a Skill or MCP server}
+    WRITES_TO: {description: workflow step creates or updates a product artifact}
+    READ_PLAYBOOK: {description: workflow must read this Markdown playbook}
+    PRODUCES: {description: company manufactures and sells a product}
+  nodes:
+    dinosaur-egg: {type: company, label: Dinosaur Egg}
+    product-development-team: {type: team, label: Product Development}
+    product-developer: {type: person, label: Product Developer}
+    product-development-mcp: {type: mcp_server, label: Product Development MCP, description: Read approved ingredient specifications and save product review records through the trusted host.}
+    recipe-quality-skill: {type: skill, label: Recipe quality Skill, description: Check ingredient and allergen evidence before approving a recipe., path: resources/skills/data-quality/SKILL.md, priority: 70}
+    recipe-playbook: {type: playbook, label: New flavor development playbook, description: Move from a supported product idea to an ingredient and allergen review., path: resources/playbooks/flavor-development.md, priority: 80}
+    new-flavor-launch: {type: workflow, label: Develop a new ice cream flavor, summary: "Review market evidence, validate the recipe and prepare an approved product proposal.", tags: [product-development, quality, launch]}
+    review-market-opportunity: {type: process_step, label: Review market opportunity, description: Use sales measures and the virtual graph to assess the flavor opportunity.}
+    develop-recipe: {type: process_step, label: Develop the recipe, description: Draft an ingredient list and check it against the product quality rules.}
+    validate-recipe: {type: process_step, label: Validate recipe and allergens, description: Confirm ingredient details and allergen statements before approval., agent: {outputs: [recipe-review], gates: [{id: allergens-reviewed, kind: review, description: Ingredient and allergen claims have traceable evidence.}]}}
+    record-product-proposal: {type: process_step, label: Record the product proposal, description: Save the reviewed product brief for marketing and sales handoff., agent: {executor: {kind: mcp, server: product-development-mcp, tool: save_product_proposal, parameter_map: {product_id: product_id}}}}
+    product-performance-semantic-view: {type: semantic_view, label: Product performance Semantic View, description: "Snowflake semantic definitions for product sales, units sold, and flavor performance.", snowflake_object: "DINO_EGG_ANALYTICS.PRODUCT.PRODUCT_PERFORMANCE", iri: "https://data.example.invalid/snowflake/semantic-views/product-performance"}
+    product-sales-virtual-graph: {type: virtual_graph, label: Product sales virtual RDF graph, description: Read-only RDF view over point-of-sale records; rows remain in the source warehouse., iri: "https://data.example.invalid/graphs/product-sales"}
+    product-catalog-r2rml: {type: r2rml_mapping, label: Product sales R2RML mapping, description: W3C R2RML Turtle mapping from product sales rows to RDF terms., path: resources/mappings/product-sales.ttl, format: Turtle, standard: "https://www.w3.org/TR/r2rml/", iri: "https://data.example.invalid/mappings/product-sales"}
+    ingredient-specifications: {type: table, label: Ingredient specifications}
+    allergen-control-policy: {type: rule, label: Ingredient and allergen review policy}
+    vanilla-comet: {type: product, label: Vanilla Comet, description: Fictional vanilla ice cream with cocoa nibs.}
+    recipe-review: {type: document, label: Recipe and allergen review}
+    product-proposal: {type: document, label: New flavor product proposal}
+  triples:
+    - {s: dinosaur-egg, p: HAS_TEAM, o: product-development-team}
+    - {s: product-developer, p: MEMBER_OF, o: product-development-team}
+    - {s: product-development-team, p: OWNS, o: new-flavor-launch}
+    - {s: dinosaur-egg, p: PRODUCES, o: vanilla-comet}
+    - {s: review-market-opportunity, p: READ, o: product-performance-semantic-view}
+    - {s: review-market-opportunity, p: READ, o: product-sales-virtual-graph}
+    - {s: review-market-opportunity, p: REFERENCES, o: product-catalog-r2rml}
+    - {s: develop-recipe, p: READ, o: ingredient-specifications}
+    - {s: develop-recipe, p: FOLLOWS, o: allergen-control-policy}
+    - {s: develop-recipe, p: USES, o: recipe-quality-skill}
+    - {s: validate-recipe, p: READ, o: ingredient-specifications}
+    - {s: validate-recipe, p: REFERENCES, o: allergen-control-policy}
+    - {s: validate-recipe, p: WRITES_TO, o: recipe-review}
+    - {s: record-product-proposal, p: USES, o: product-development-mcp}
+    - {s: record-product-proposal, p: WRITES_TO, o: product-proposal}
+    - {s: new-flavor-launch, p: READ_PLAYBOOK, o: recipe-playbook}
+  workflows:
+    new-flavor-launch:
+      steps:
+        - {id: review-market-opportunity, next: develop-recipe}
+        - {id: develop-recipe, next: validate-recipe}
+        - {id: validate-recipe, next: record-product-proposal}
+        - {id: record-product-proposal, next: end}

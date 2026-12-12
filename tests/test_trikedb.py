@@ -794,36 +794,53 @@ def test_examples_load_and_query():
     assert "numpy" in eco.objects(p="DEPENDS_ON")
 
 
-def test_northstar_workspace_is_the_company_wide_demo():
-    """The live example should teach a realistic multi-team graph, not a shop."""
+def test_dinosaur_egg_workspace_is_the_company_wide_demo():
+    """The live example presents one fictional company across its departments."""
     examples = Path(__file__).resolve().parents[1] / "examples"
     root = examples / "workspace_split"
     ws = TrikeDB(root / "workspace.yaml")
     expected = {
-        "accounting", "data", "application-engineering", "sales",
-        "people-operations", "product-design", "shared-agent-resources",
+        "accounting", "data", "engineering", "sales", "people-operations",
+        "product-design", "marketing", "product-development", "shared-agent-resources",
     }
     assert set(ws.workspace) == expected
     assert len(list(ws.triples())) >= 45
 
     types = {node: (meta or {}).get("type") for node, meta in ws.nodes_meta.items()}
-    for team in ("finance-team", "data-team", "application-team", "sales-team",
-                 "people-team", "design-team"):
+    for team in ("finance-team", "data-team", "engineering-team", "sales-team",
+                 "people-team", "design-team", "marketing-team", "product-development-team"):
         assert types[team] == "team"
     for workflow in (
-        "monthly-finance-close", "review-travel-expenses", "publish-data-product",
-        "investigate-data-quality", "release-service", "respond-to-flight-status-incident",
-        "qualify-opportunity", "renew-corporate-travel-account", "onboard-employee",
-        "recurrent-crew-training", "design-discovery", "improve-accessible-check-in",
+        "monthly-finance-close", "review-business-expenses", "publish-product-data",
+        "investigate-data-quality", "release-service", "respond-to-product-catalog-incident",
+        "qualify-opportunity", "renew-wholesale-account", "onboard-employee",
+        "recurrent-employee-training", "design-discovery", "improve-accessible-shopping",
+        "launch-flavor-campaign", "new-flavor-launch",
     ):
         assert types[workflow] == "workflow"
         assert any(t.s == workflow and t.p == "HAS_STEP" for t in ws)
 
-    # The shared revenue mart is declared in separate files, then joins finance
-    # and data facts in the read-only workspace union.
-    assert types["flight-operations-mart"] == "data_model"
-    assert any(t.s == "reconcile-ledger" and t.p == "READ" and t.o == "flight-operations-mart" for t in ws)
-    assert any(t.s == "data-team" and t.p == "OWNS" and t.o == "flight-operations-mart" for t in ws)
+    # The shared Snowflake Semantic View joins finance and data facts in the
+    # read-only union, while R2RML exposes source rows as a separate virtual graph.
+    assert types["product-performance-semantic-view"] == "semantic_view"
+    assert ws.nodes_meta["product-performance-semantic-view"]["description"] == (
+        "Snowflake semantic definitions for product sales, units sold, and flavor performance."
+    )
+    assert not any(
+        value is None
+        for metadata in ws.nodes_meta.values()
+        for value in (metadata or {}).values()
+    )
+    assert types["product-sales-virtual-graph"] == "virtual_graph"
+    assert types["product-catalog-r2rml"] == "r2rml_mapping"
+    assert any(t.s == "reconcile-ledger" and t.p == "READ" and t.o == "product-performance-semantic-view" for t in ws)
+    assert any(t.s == "data-team" and t.p == "OWNS" and t.o == "product-performance-semantic-view" for t in ws)
+    assert any(t.s == "analyze-product-performance" and t.p == "READ" and t.o == "product-sales-virtual-graph" for t in ws)
+    assert any(t.s == "analyze-product-performance" and t.p == "REFERENCES" and t.o == "product-catalog-r2rml" for t in ws)
+    from rdflib import Graph
+    mapping = Graph()
+    mapping.parse(root / "resources" / "mappings" / "product-sales.ttl", format="turtle")
+    assert len(mapping) > 0
 
     resources = yaml.safe_load((root / "resources.yaml").read_text(encoding="utf-8"))
     baseline = resources["ontology"]["nodes"]["company-wide-agent-baseline"]
@@ -833,7 +850,7 @@ def test_northstar_workspace_is_the_company_wide_demo():
     assert (root / baseline["path"]).is_file()
 
 
-def test_northstar_workspace_declares_its_workflows_and_agent_resources():
+def test_dinosaur_egg_workspace_declares_its_workflows_and_agent_resources():
     examples = Path(__file__).resolve().parents[1] / "examples" / "workspace_split"
     workspace = yaml.safe_load((examples / "workspace.yaml").read_text(encoding="utf-8"))
     workflow_count = 0
@@ -866,7 +883,8 @@ def test_workspace_members_remain_independently_validated():
 
     examples = Path(__file__).resolve().parents[1] / "examples" / "workspace_split"
     for name in ("accounting.yaml", "data.yaml", "application.yaml", "sales.yaml",
-                 "people.yaml", "design.yaml", "resources.yaml"):
+                 "people.yaml", "design.yaml", "marketing.yaml",
+                 "product-development.yaml", "resources.yaml"):
         validate_nested(TrikeDB(examples / name))
 
 

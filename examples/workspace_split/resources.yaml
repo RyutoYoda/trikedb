@@ -10,9 +10,9 @@ ontology:
       domain: workflow
       range: playbook
   nodes:
-    northstar-air:
+    dinosaur-egg:
       type: company
-      label: Northstar Air
+      label: Dinosaur Egg
     company-wide-agent-baseline:
       type: playbook
       scope: global
@@ -21,4 +21,4 @@ ontology:
       path: resources/playbooks/company-agent-baseline.md
       priority: 100
   triples:
-    - {s: company-wide-agent-baseline, p: APPLIES_TO, o: northstar-air}
+    - {s: company-wide-agent-baseline, p: APPLIES_TO, o: dinosaur-egg}

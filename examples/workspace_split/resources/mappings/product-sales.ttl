@@ -1,0 +1,21 @@
+@prefix rr: <http://www.w3.org/ns/r2rml#> .
+@prefix ex: <https://data.example.invalid/dinosaur-egg/> .
+
+<#ProductSale> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "DINO_EGG_ANALYTICS.PRODUCT.PRODUCT_SALES" ] ;
+  rr:subjectMap [
+    rr:template "https://data.example.invalid/dinosaur-egg/sales/{SALE_ID}" ;
+    rr:class ex:ProductSale
+  ] ;
+  rr:predicateObjectMap [
+    rr:predicate ex:flavor ;
+    rr:objectMap [ rr:column "FLAVOR_ID" ]
+  ] ;
+  rr:predicateObjectMap [
+    rr:predicate ex:quantity ;
+    rr:objectMap [ rr:column "QUANTITY" ]
+  ] ;
+  rr:predicateObjectMap [
+    rr:predicate ex:revenue ;
+    rr:objectMap [ rr:column "NET_REVENUE" ]
+  ] .

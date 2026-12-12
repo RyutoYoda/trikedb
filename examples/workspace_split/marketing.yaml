@@ -1,0 +1,49 @@
+# Marketing team graph for Dinosaur Egg.
+ontology:
+  predicates:
+    HAS_TEAM: {description: company includes an organizational team}
+    HAS_STEP: {description: workflow contains an ordered process step}
+    NEXT_STEP: {description: process step leads to the next step}
+    MEMBER_OF: {description: person belongs to an organizational team}
+    OWNS: {description: team is accountable for a campaign or marketing capability}
+    READ: {description: workflow step reads an approved dataset or research note}
+    REFERENCES: {description: workflow step consults a mapping or supporting document}
+    USES: {description: workflow step is associated with a Skill or MCP server}
+    WRITES_TO: {description: workflow step creates or updates a campaign artifact}
+    READ_PLAYBOOK: {description: workflow must read this Markdown playbook}
+  nodes:
+    dinosaur-egg: {type: company, label: Dinosaur Egg}
+    marketing-team: {type: team, label: Marketing}
+    marketer: {type: person, label: Marketing Manager}
+    marketing-mcp: {type: mcp_server, label: Campaign Workspace MCP, description: Read approved campaign records and update draft launch materials through the trusted host.}
+    campaign-analysis-skill: {type: skill, label: Campaign analysis Skill, description: Ground campaign recommendations in approved product and customer evidence., path: resources/skills/campaign-analysis/SKILL.md, priority: 65}
+    campaign-playbook: {type: playbook, label: New flavor campaign playbook, description: "Prepare a campaign brief from approved product, sales, and customer evidence.", path: resources/playbooks/flavor-campaign.md, priority: 75}
+    launch-flavor-campaign: {type: workflow, label: Plan a new flavor campaign, summary: Use product performance and customer research to draft a campaign for a new flavor., tags: [marketing, campaign, product]}
+    review-market-insights: {type: process_step, label: Review product and customer insights, description: Compare sales trends with approved customer research before choosing campaign claims.}
+    draft-campaign: {type: process_step, label: Draft campaign materials, description: Prepare a campaign brief with source links and audience assumptions., agent: {outputs: [campaign-brief], gates: [{id: claims-supported, kind: review, description: Every product claim is supported by an approved source.}]}}
+    publish-campaign-draft: {type: process_step, label: Save campaign draft, description: Save the reviewed draft to the campaign workspace., agent: {executor: {kind: mcp, server: marketing-mcp, tool: save_campaign_draft, parameter_map: {campaign_id: campaign_id}}}}
+    product-performance-semantic-view: {type: semantic_view, label: Product performance Semantic View, description: "Snowflake semantic definitions for product sales, units sold, and flavor performance.", snowflake_object: "DINO_EGG_ANALYTICS.PRODUCT.PRODUCT_PERFORMANCE", iri: "https://data.example.invalid/snowflake/semantic-views/product-performance"}
+    product-sales-virtual-graph: {type: virtual_graph, label: Product sales virtual RDF graph, description: Read-only RDF view over point-of-sale records; rows remain in the source warehouse., iri: "https://data.example.invalid/graphs/product-sales"}
+    product-catalog-r2rml: {type: r2rml_mapping, label: Product sales R2RML mapping, description: W3C R2RML Turtle mapping from product sales rows to RDF terms., path: resources/mappings/product-sales.ttl, format: Turtle, standard: "https://www.w3.org/TR/r2rml/", iri: "https://data.example.invalid/mappings/product-sales"}
+    customer-research-summary: {type: document, label: Customer research summary}
+    campaign-brief: {type: document, label: New flavor campaign brief}
+    campaign-draft: {type: campaign, label: New flavor campaign draft}
+  triples:
+    - {s: dinosaur-egg, p: HAS_TEAM, o: marketing-team}
+    - {s: marketer, p: MEMBER_OF, o: marketing-team}
+    - {s: marketing-team, p: OWNS, o: launch-flavor-campaign}
+    - {s: review-market-insights, p: READ, o: product-performance-semantic-view}
+    - {s: review-market-insights, p: READ, o: product-sales-virtual-graph}
+    - {s: review-market-insights, p: REFERENCES, o: product-catalog-r2rml}
+    - {s: review-market-insights, p: READ, o: customer-research-summary}
+    - {s: draft-campaign, p: USES, o: campaign-analysis-skill}
+    - {s: draft-campaign, p: WRITES_TO, o: campaign-brief}
+    - {s: publish-campaign-draft, p: USES, o: marketing-mcp}
+    - {s: publish-campaign-draft, p: WRITES_TO, o: campaign-draft}
+    - {s: launch-flavor-campaign, p: READ_PLAYBOOK, o: campaign-playbook}
+  workflows:
+    launch-flavor-campaign:
+      steps:
+        - {id: review-market-insights, next: draft-campaign}
+        - {id: draft-campaign, next: publish-campaign-draft}
+        - {id: publish-campaign-draft, next: end}

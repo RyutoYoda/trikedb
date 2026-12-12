@@ -55,7 +55,7 @@ class ReviewAppTests(unittest.TestCase):
         body = response.json()
         self.assertEqual(body["workspace"], "product-design")
         self.assertEqual(body["file"], "design.yaml")
-        self.assertEqual(len(body["workspaces"]), 7)
+        self.assertEqual(len(body["workspaces"]), 9)
         self.assertIn("design-discovery", body["graph"]["workflows"])
 
     def test_workspace_selector_rejects_unknown_graphs(self):
