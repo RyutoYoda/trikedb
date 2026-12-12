@@ -21,7 +21,7 @@ def main():
 
         workspace = page.locator("#workspace-filter")
         assert workspace.is_visible()
-        assert workspace.locator("option").count() == 7
+        assert workspace.locator("option").count() == 9
         assert workspace.input_value() == "accounting"
 
         page.locator("#section-workflows").click()
