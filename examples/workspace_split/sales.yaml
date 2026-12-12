@@ -4,54 +4,54 @@ ontology:
     HAS_TEAM: {description: company includes an organizational team}
     HAS_STEP: {description: workflow contains an ordered process step}
     NEXT_STEP: {description: process step leads to the next step}
-    OWNS: {description: team is accountable for a corporate travel account or sales process}
+    OWNS: {description: team is accountable for a wholesale account or sales process}
     MEMBER_OF: {description: person belongs to an organizational team}
-    READ: {description: workflow step reads a corporate travel account or opportunity record}
+    READ: {description: workflow step reads a wholesale account or opportunity record}
     WRITES_TO: {description: workflow step creates or updates an artifact}
     USES: {description: workflow step is associated with a Skill or MCP server}
     READ_PLAYBOOK: {description: workflow must read this Markdown playbook}
     QUALIFIED_AS: {description: opportunity meets the agreed qualification criteria}
     AFFECTED_BY: {description: opportunity changed through a dated sales event, domain: opportunity, range: event}
   nodes:
-    northstar-air: {type: company, label: Northstar Air}
+    dinosaur-egg: {type: company, label: Dinosaur Egg}
     sales-team: {type: team, label: Sales}
     corporate-sales-manager: {type: person, label: Account Executive}
-    crm-mcp: {type: mcp_server, label: CRM MCP, description: Read and update fictional corporate travel account records through the trusted host.}
-    sales-qualification-skill: {type: skill, label: Corporate travel qualification Skill, description: Capture the travel program needs, purchasing process, decision makers, and next action., path: resources/skills/opportunity-qualification/SKILL.md, priority: 65}
-    sales-handoff-playbook: {type: playbook, label: Corporate travel handoff playbook, description: Required context when transferring a corporate travel customer to delivery teams., path: resources/playbooks/corporate-travel-handoff.md, priority: 75}
-    qualify-opportunity: {type: workflow, label: Qualify a corporate travel account, summary: Confirm the travel program needs, stakeholders, and next action., tags: [sales, corporate-travel]}
-    review-opportunity: {type: process_step, label: Review partnership context, description: Review the fictional corporate travel account and capture qualification evidence., agent: {outputs: [qualification-note], gates: [{id: evidence-recorded, kind: review, description: Travel program scope, decision process, and next action are recorded.}]}}
+    crm-mcp: {type: mcp_server, label: CRM MCP, description: Read and update fictional wholesale account records through the trusted host.}
+    sales-qualification-skill: {type: skill, label: Wholesale qualification Skill, description: "Capture the product range needs, purchasing process, decision makers, and next action.", path: resources/skills/opportunity-qualification/SKILL.md, priority: 65}
+    sales-handoff-playbook: {type: playbook, label: Wholesale handoff playbook, description: Required context when transferring a wholesale customer to delivery teams., path: resources/playbooks/wholesale-customer-handoff.md, priority: 75}
+    qualify-opportunity: {type: workflow, label: Qualify a wholesale account, summary: "Confirm the product range needs, stakeholders, and next action.", tags: [sales, wholesale]}
+    review-opportunity: {type: process_step, label: Review partnership context, description: Review the fictional wholesale account and capture qualification evidence., agent: {outputs: [qualification-note], gates: [{id: evidence-recorded, kind: review, description: Retail program scope, decision process, and next action are recorded.}]}}
     update-opportunity: {type: process_step, label: Update partnership stage, description: Update the partnership record with the agreed status and owner.}
-    meridian-travel-group: {type: customer, label: Meridian Travel Group (fictional), description: Fictional corporate travel partner used only in this sample.}
-    flight-operations-mart: {type: data_model, label: Flight operations mart}
-    corporate-travel-opportunity-104: {type: opportunity, label: Corporate travel program renewal, value: 180000, currency: USD}
+    maple-market: {type: customer, label: Maple Market (fictional retailer), description: Fictional wholesale partner used only in this sample.}
+    product-performance-semantic-view: {type: semantic_view, label: Product performance Semantic View, description: "Snowflake semantic definitions for product sales, units sold, and flavor performance.", snowflake_object: "DINO_EGG_ANALYTICS.PRODUCT.PRODUCT_PERFORMANCE", iri: "https://data.example.invalid/snowflake/semantic-views/product-performance"}
+    wholesale-opportunity-104: {type: opportunity, label: Wholesale program renewal, value: 180000, currency: USD}
     qualification-note: {type: document, label: Opportunity qualification note}
     sales-event-104: {type: event, label: Evaluation workshop completed}
-    renew-corporate-travel-account: {type: workflow, label: Renew a corporate travel account, summary: Review account performance, confirm renewal needs, and capture the next agreement steps., tags: [sales, account-management]}
-    review-account-health: {type: process_step, label: Review account activity, description: Summarize travel program performance and open service issues., agent: {outputs: [account-review], gates: [{id: source-backed-review, kind: review, description: Every performance statement links to an approved source.}]}}
-    confirm-renewal-plan: {type: process_step, label: Confirm renewal plan, description: Record agreed scope, owners, and follow-up dates in the CRM.}
-    account-review: {type: document, label: Corporate account review}
+    renew-wholesale-account: {type: workflow, label: Renew a wholesale account, summary: "Review account performance, confirm renewal needs, and capture the next agreement steps.", tags: [sales, account-management]}
+    review-account-health: {type: process_step, label: Review account activity, description: Summarize retail program performance and open service issues., agent: {outputs: [account-review], gates: [{id: source-backed-review, kind: review, description: Every performance statement links to an approved source.}]}}
+    confirm-renewal-plan: {type: process_step, label: Confirm renewal plan, description: "Record agreed scope, owners, and follow-up dates in the CRM."}
+    account-review: {type: document, label: Retail account review}
   triples:
-    - {s: northstar-air, p: HAS_TEAM, o: sales-team}
+    - {s: dinosaur-egg, p: HAS_TEAM, o: sales-team}
     - {s: corporate-sales-manager, p: MEMBER_OF, o: sales-team}
-    - {s: sales-team, p: OWNS, o: corporate-travel-opportunity-104}
-    - {s: corporate-travel-opportunity-104, p: QUALIFIED_AS, o: meridian-travel-group, at: "2026-12-03", state: discovery}
-    - {s: review-opportunity, p: READ, o: corporate-travel-opportunity-104}
-    - {s: review-opportunity, p: READ, o: flight-operations-mart}
+    - {s: sales-team, p: OWNS, o: wholesale-opportunity-104}
+    - {s: wholesale-opportunity-104, p: QUALIFIED_AS, o: maple-market, at: "2026-12-03", state: discovery}
+    - {s: review-opportunity, p: READ, o: wholesale-opportunity-104}
+    - {s: review-opportunity, p: READ, o: product-performance-semantic-view}
     - {s: review-opportunity, p: USES, o: sales-qualification-skill}
     - {s: update-opportunity, p: USES, o: crm-mcp}
-    - {s: corporate-travel-opportunity-104, p: AFFECTED_BY, o: sales-event-104, at: "2026-12-03", by: corporate-sales-manager, state: discovery, prov: CRM activity}
-    - {s: review-account-health, p: READ, o: flight-operations-mart}
+    - {s: wholesale-opportunity-104, p: AFFECTED_BY, o: sales-event-104, at: "2026-12-03", by: corporate-sales-manager, state: discovery, prov: CRM activity}
+    - {s: review-account-health, p: READ, o: product-performance-semantic-view}
     - {s: confirm-renewal-plan, p: USES, o: crm-mcp}
     - {s: confirm-renewal-plan, p: WRITES_TO, o: account-review}
     - {s: qualify-opportunity, p: READ_PLAYBOOK, o: sales-handoff-playbook}
-    - {s: renew-corporate-travel-account, p: READ_PLAYBOOK, o: sales-handoff-playbook}
+    - {s: renew-wholesale-account, p: READ_PLAYBOOK, o: sales-handoff-playbook}
   workflows:
     qualify-opportunity:
       steps:
         - {id: review-opportunity, next: update-opportunity}
         - {id: update-opportunity, next: end}
-    renew-corporate-travel-account:
+    renew-wholesale-account:
       steps:
         - {id: review-account-health, next: confirm-renewal-plan}
         - {id: confirm-renewal-plan, next: end}

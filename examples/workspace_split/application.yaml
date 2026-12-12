@@ -1,4 +1,4 @@
-# Application engineering graph.
+# Engineering team graph.
 ontology:
   predicates:
     HAS_TEAM: {description: company includes an organizational team}
@@ -14,46 +14,46 @@ ontology:
     AFFECTED_BY: {description: a service was changed by a dated event, domain: service, range: event}
     REPORTED_BY: {description: incident was reported by a person or monitoring system}
   nodes:
-    northstar-air: {type: company, label: Northstar Air}
-    application-team: {type: team, label: Application Engineering}
-    application-engineer: {type: person, label: Application Engineer}
+    dinosaur-egg: {type: company, label: Dinosaur Egg}
+    engineering-team: {type: team, label: Engineering}
+    software-engineer: {type: person, label: Software Engineer}
     github-mcp: {type: mcp_server, label: Source Control MCP, description: Inspect repositories and release metadata through the trusted host connection.}
-    release-skill: {type: skill, label: Release verification Skill, description: Review changes, checks, rollout, and rollback evidence., path: resources/skills/release-verification/SKILL.md, priority: 70}
+    release-skill: {type: skill, label: Release verification Skill, description: "Review changes, checks, rollout, and rollback evidence.", path: resources/skills/release-verification/SKILL.md, priority: 70}
     release-playbook: {type: playbook, label: Service release playbook, description: Safe deployment and post-release verification steps., path: resources/playbooks/service-release.md, priority: 80}
-    release-service: {type: workflow, label: Release the operations control portal, summary: Validate a change, deploy it, and confirm the service is healthy., tags: [application, engineering, release]}
-    review-change: {type: process_step, label: Review change and checks, description: Review the pull request, automated checks, and deployment plan., agent: {outputs: [release-record], gates: [{id: checks-green, kind: test, description: Required checks pass on the exact release commit.}]}}
-    deploy-service: {type: process_step, label: Deploy and verify portal, description: Deploy using the approved process and inspect health and key logs., agent: {outputs: [service-release], gates: [{id: service-healthy, kind: e2e, description: The deployed service passes its health check.}]}}
-    operations-control-portal: {type: service, label: Operations control portal}
-    flight-operations-mart: {type: data_model, label: Flight operations mart}
+    release-service: {type: workflow, label: Release the online store, summary: "Validate a change, deploy it, and confirm the service is healthy.", tags: [engineering, release]}
+    review-change: {type: process_step, label: Review change and checks, description: "Review the pull request, automated checks, and deployment plan.", agent: {outputs: [release-record], gates: [{id: checks-green, kind: test, description: Required checks pass on the exact release commit.}]}}
+    deploy-service: {type: process_step, label: Deploy and verify online store, description: Deploy using the approved process and inspect health and key logs., agent: {outputs: [service-release], gates: [{id: service-healthy, kind: e2e, description: The deployed service passes its health check.}]}}
+    online-store: {type: service, label: Dinosaur Egg online store}
+    product-catalog-api: {type: service, label: Product catalog API}
     release-record: {type: document, label: Release review record}
-    service-release: {type: deployment, label: Operations control portal release}
-    production-incident: {type: incident, label: Delayed flight status updates}
+    service-release: {type: deployment, label: Dinosaur Egg online store release}
+    production-incident: {type: incident, label: Delayed product catalog updates}
     incident-monitor: {type: system, label: Service monitoring}
-    respond-to-flight-status-incident: {type: workflow, label: Respond to delayed flight status updates, summary: Triage a status feed delay, restore service, and confirm recovery., tags: [application, incident]}
-    inspect-status-feed: {type: process_step, label: Inspect the status feed, description: Check service health and identify the affected schedule updates., agent: {outputs: [incident-review], gates: [{id: impact-reviewed, kind: review, description: Impact and recovery evidence are recorded.}]}}
-    verify-status-recovery: {type: process_step, label: Verify status recovery, description: Confirm current flight status updates arrive and appear in the operations portal.}
-    incident-review: {type: document, label: Flight status incident review}
+    respond-to-product-catalog-incident: {type: workflow, label: Respond to a product catalog issue, summary: "Triage a catalog update delay, restore service, and confirm recovery.", tags: [engineering, incident]}
+    inspect-status-feed: {type: process_step, label: Inspect the catalog update feed, description: Check service health and identify delayed product records., agent: {outputs: [incident-review], gates: [{id: impact-reviewed, kind: review, description: Impact and recovery evidence are recorded.}]}}
+    verify-status-recovery: {type: process_step, label: Verify catalog recovery, description: Confirm current product catalog updates arrive and appear in the online store.}
+    incident-review: {type: document, label: Product catalog incident review}
   triples:
-    - {s: northstar-air, p: HAS_TEAM, o: application-team}
-    - {s: application-engineer, p: MEMBER_OF, o: application-team}
-    - {s: application-team, p: OWNS, o: operations-control-portal}
-    - {s: operations-control-portal, p: DEPENDS_ON, o: flight-operations-mart}
+    - {s: dinosaur-egg, p: HAS_TEAM, o: engineering-team}
+    - {s: software-engineer, p: MEMBER_OF, o: engineering-team}
+    - {s: engineering-team, p: OWNS, o: online-store}
+    - {s: online-store, p: DEPENDS_ON, o: product-catalog-api}
     - {s: review-change, p: USES, o: github-mcp}
     - {s: review-change, p: USES, o: release-skill}
     - {s: deploy-service, p: WRITES_TO, o: service-release}
-    - {s: operations-control-portal, p: AFFECTED_BY, o: service-release, at: "2026-12-02T10:30:00Z", by: application-engineer, state: healthy, prov: deployment record}
+    - {s: online-store, p: AFFECTED_BY, o: service-release, at: "2026-12-02T10:30:00Z", by: software-engineer, state: healthy, prov: deployment record}
     - {s: production-incident, p: REPORTED_BY, o: incident-monitor, at: "2026-12-02T09:05:00Z", state: resolved}
     - {s: inspect-status-feed, p: READ, o: production-incident}
     - {s: inspect-status-feed, p: USES, o: github-mcp}
     - {s: verify-status-recovery, p: WRITES_TO, o: incident-review}
-    - {s: respond-to-flight-status-incident, p: READ_PLAYBOOK, o: release-playbook}
+    - {s: respond-to-product-catalog-incident, p: READ_PLAYBOOK, o: release-playbook}
     - {s: release-service, p: READ_PLAYBOOK, o: release-playbook}
   workflows:
     release-service:
       steps:
         - {id: review-change, next: deploy-service}
         - {id: deploy-service, next: end}
-    respond-to-flight-status-incident:
+    respond-to-product-catalog-incident:
       steps:
         - {id: inspect-status-feed, next: verify-status-recovery}
         - {id: verify-status-recovery, next: end}

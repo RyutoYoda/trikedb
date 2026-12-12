@@ -1,10 +1,12 @@
-# Northstar Air: a read-only union of six independently maintained teams.
+# Dinosaur Egg: a read-only union of independently maintained department graphs.
 # Paths are relative to this manifest.
 graphs:
   accounting: accounting.yaml
   data: data.yaml
-  application-engineering: application.yaml
+  engineering: application.yaml
   sales: sales.yaml
   people-operations: people.yaml
   product-design: design.yaml
+  marketing: marketing.yaml
+  product-development: product-development.yaml
   shared-agent-resources: resources.yaml

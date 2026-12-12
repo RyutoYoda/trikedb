@@ -1,4 +1,4 @@
-# People and Crew Operations graph.
+# People Operations graph.
 ontology:
   predicates:
     HAS_TEAM: {description: company includes an organizational team}
@@ -13,47 +13,47 @@ ontology:
     READ_PLAYBOOK: {description: workflow must read this Markdown playbook}
     AFFECTED_BY: {description: people record was changed by a dated event, domain: employee, range: event}
   nodes:
-    northstar-air: {type: company, label: Northstar Air}
-    people-team: {type: team, label: People and Crew Operations}
+    dinosaur-egg: {type: company, label: Dinosaur Egg}
+    people-team: {type: team, label: People Operations}
     people-partner: {type: person, label: People Partner}
-    people-mcp: {type: mcp_server, label: People and Crew Operations MCP, description: Access approved onboarding records through the trusted host connection.}
-    onboarding-skill: {type: skill, label: Onboarding checklist Skill, description: Confirm access, introductions, and role-specific first-week setup., path: resources/skills/employee-onboarding/SKILL.md, priority: 65}
-    onboarding-playbook: {type: playbook, label: Crew member onboarding playbook, description: Coordinate a consistent first week while respecting private crew member data., path: resources/playbooks/crew-onboarding.md, priority: 80}
-    onboard-employee: {type: workflow, label: Onboard a new crew member, summary: Prepare access, introduce the team, and confirm first-week setup., tags: [people, onboarding]}
-    prepare-onboarding: {type: process_step, label: Prepare onboarding, description: Confirm role, start date, equipment, and required access., agent: {outputs: [onboarding-plan], gates: [{id: access-reviewed, kind: review, description: Access matches the crew member's role and approved request.}]}}
+    people-mcp: {type: mcp_server, label: People Operations MCP, description: Access approved onboarding records through the trusted host connection.}
+    onboarding-skill: {type: skill, label: Onboarding checklist Skill, description: "Confirm access, introductions, and role-specific first-week setup.", path: resources/skills/employee-onboarding/SKILL.md, priority: 65}
+    onboarding-playbook: {type: playbook, label: Employee onboarding playbook, description: Coordinate a consistent first week while respecting private employee data., path: resources/playbooks/employee-onboarding.md, priority: 80}
+    onboard-employee: {type: workflow, label: Onboard a new employee, summary: "Prepare access, introduce the team, and confirm first-week setup.", tags: [people, onboarding]}
+    prepare-onboarding: {type: process_step, label: Prepare onboarding, description: "Confirm role, start date, equipment, and required access.", agent: {outputs: [onboarding-plan], gates: [{id: access-reviewed, kind: review, description: Access matches the employee's role and approved request.}]}}
     welcome-employee: {type: process_step, label: Complete first-week check-in, description: Confirm introductions and resolve onboarding blockers.}
-    crew-member-042: {type: employee, label: Alex Morgan (fictional)}
-    application-team: {type: team, label: Application Engineering}
-    application-engineering-manager: {type: person, label: Application Engineering Manager}
+    sample-employee-042: {type: employee, label: Sample employee 042}
+    engineering-team: {type: team, label: Engineering}
+    engineering-manager: {type: person, label: Engineering Manager}
     onboarding-plan: {type: document, label: Onboarding plan}
-    onboarding-event: {type: event, label: First-week crew check-in completed}
-    recurrent-crew-training: {type: workflow, label: Coordinate recurrent crew training, summary: Check required training records and schedule outstanding sessions., tags: [people, crew, training]}
+    onboarding-event: {type: event, label: First-week employee check-in completed}
+    recurrent-employee-training: {type: workflow, label: Coordinate recurrent employee training, summary: Check required training records and schedule outstanding sessions., tags: [people, employee, training]}
     check-training-records: {type: process_step, label: Check training records, description: Confirm recurrent training dates and approved completion records., agent: {outputs: [training-review], gates: [{id: training-current, kind: review, description: Required training status is checked against an approved record.}]}}
-    schedule-training-session: {type: process_step, label: Schedule training session, description: Assign an available session and notify the crew member through the approved process.}
-    crew-training-records: {type: table, label: Crew training records}
-    training-review: {type: document, label: Crew training review}
+    schedule-training-session: {type: process_step, label: Schedule training session, description: Assign an available session and notify the employee through the approved process.}
+    employee-training-records: {type: table, label: Employee training records}
+    training-review: {type: document, label: Employee training review}
   triples:
-    - {s: northstar-air, p: HAS_TEAM, o: people-team}
+    - {s: dinosaur-egg, p: HAS_TEAM, o: people-team}
     - {s: people-partner, p: MEMBER_OF, o: people-team}
     - {s: people-team, p: OWNS, o: onboard-employee}
-    - {s: crew-member-042, p: MEMBER_OF, o: application-team}
-    - {s: crew-member-042, p: REPORTS_TO, o: application-engineering-manager}
-    - {s: application-engineering-manager, p: MEMBER_OF, o: application-team}
+    - {s: sample-employee-042, p: MEMBER_OF, o: engineering-team}
+    - {s: sample-employee-042, p: REPORTS_TO, o: engineering-manager}
+    - {s: engineering-manager, p: MEMBER_OF, o: engineering-team}
     - {s: prepare-onboarding, p: USES, o: onboarding-skill}
-    - {s: prepare-onboarding, p: READ, o: crew-member-042}
+    - {s: prepare-onboarding, p: READ, o: sample-employee-042}
     - {s: welcome-employee, p: USES, o: people-mcp}
-    - {s: crew-member-042, p: AFFECTED_BY, o: onboarding-event, at: "2026-12-04", by: people-partner, state: onboarded, prov: onboarding checklist}
-    - {s: check-training-records, p: READ, o: crew-training-records}
+    - {s: sample-employee-042, p: AFFECTED_BY, o: onboarding-event, at: "2026-12-04", by: people-partner, state: onboarded, prov: onboarding checklist}
+    - {s: check-training-records, p: READ, o: employee-training-records}
     - {s: schedule-training-session, p: USES, o: people-mcp}
     - {s: schedule-training-session, p: WRITES_TO, o: training-review}
     - {s: onboard-employee, p: READ_PLAYBOOK, o: onboarding-playbook}
-    - {s: recurrent-crew-training, p: READ_PLAYBOOK, o: onboarding-playbook}
+    - {s: recurrent-employee-training, p: READ_PLAYBOOK, o: onboarding-playbook}
   workflows:
     onboard-employee:
       steps:
         - {id: prepare-onboarding, next: welcome-employee}
         - {id: welcome-employee, next: end}
-    recurrent-crew-training:
+    recurrent-employee-training:
       steps:
         - {id: check-training-records, next: schedule-training-session}
         - {id: schedule-training-session, next: end}

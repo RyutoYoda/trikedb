@@ -1,4 +1,4 @@
-# Data team graph. The shared flight-operations-mart ID connects finance, sales, and data.
+# Data team graph. Shared product assets connect data, accounting, sales, marketing, and product development.
 ontology:
   predicates:
     HAS_TEAM: {description: company includes an organizational team}
@@ -7,54 +7,64 @@ ontology:
     MEMBER_OF: {description: person belongs to an organizational team}
     OWNS: {description: team is accountable for a data product or capability}
     INGESTS_TO: {description: ingestion job writes records to a table}
-    TRANSFORMS_TO: {description: transformation produces a modeled dataset}
+    DEPENDS_ON: {description: data product depends on an upstream source}
+    MAPS_TO: {description: R2RML mapping exposes relational rows in a virtual RDF graph}
     READ: {description: workflow step reads a source or dataset}
+    REFERENCES: {description: workflow step consults a mapping or supporting document}
     WRITES_TO: {description: workflow step creates or updates an artifact}
     USES: {description: workflow step is associated with a Skill or MCP server}
     READ_PLAYBOOK: {description: workflow must read this Markdown playbook}
-    AFFECTED_BY: {description: a data asset was changed by a dated event, domain: [data_model, table], range: event}
-    DEPENDS_ON: {description: data product depends on an upstream source}
+    AFFECTED_BY: {description: a data asset was changed by a dated event, domain: [semantic_view, table], range: event}
   nodes:
-    northstar-air: {type: company, label: Northstar Air}
+    dinosaur-egg: {type: company, label: Dinosaur Egg}
     data-team: {type: team, label: Data Platform}
     data-engineer: {type: person, label: Data Engineer}
-    warehouse-mcp: {type: mcp_server, label: Warehouse MCP, description: Inspect warehouse metadata and query approved sources through the trusted host.}
-    data-quality-skill: {type: skill, label: Data quality checks, description: Check freshness, uniqueness, and reconciliation before publishing., path: resources/skills/data-quality/SKILL.md, priority: 70}
-    data-release-playbook: {type: playbook, label: Data product release playbook, description: Release checklist for a governed flight performance dataset., path: resources/playbooks/flight-data-release.md, priority: 75}
-    publish-data-product: {type: workflow, label: Publish a flight operations data product, summary: Validate sources, build the modeled dataset, and publish it for operations and finance teams., tags: [data, analytics, release]}
-    inspect-source: {type: process_step, label: Inspect source freshness, description: Check source coverage and latest successful ingestion., agent: {outputs: [source-check], gates: [{id: source-fresh, kind: test, description: Source freshness is within the documented service target.}]}}
-    build-flight-operations-mart: {type: process_step, label: Build flight operations mart, description: Run transformations and compare totals with finance-approved records., agent: {outputs: [flight-operations-mart], gates: [{id: totals-match, kind: test, description: Flight counts and on-time totals reconcile with approved source records.}]}}
-    flight-schedule-import: {type: job, label: Flight schedule import job, schedule: every 15 minutes}
-    flight-schedule-records: {type: table, label: Flight schedule records}
-    flight-operations-mart: {type: data_model, label: Flight operations mart}
+    warehouse-mcp: {type: mcp_server, label: Warehouse MCP, description: Inspect approved warehouse metadata and query sources through the trusted host.}
+    data-quality-skill: {type: skill, label: Data quality checks, description: "Check freshness, uniqueness, and reconciliation before publishing.", path: resources/skills/data-quality/SKILL.md, priority: 70}
+    data-release-playbook: {type: playbook, label: Product data release playbook, description: Validate and publish a governed product analytics dataset., path: resources/playbooks/product-data-release.md, priority: 75}
+    publish-product-data: {type: workflow, label: Publish product analytics data, summary: "Check source freshness, inspect the virtual graph and Snowflake metrics, then publish a reviewed report.", tags: [data, analytics, product]}
+    inspect-source: {type: process_step, label: Check source freshness, description: Confirm point-of-sale records have arrived for the expected period., agent: {outputs: [source-check], gates: [{id: source-fresh, kind: test, description: The latest source data meets the documented freshness target.}]}}
+    analyze-product-performance: {type: process_step, label: Analyze product performance, description: Compare product sales facts in the R2RML virtual graph with measures defined by the Snowflake Semantic View.}
+    publish-product-report: {type: process_step, label: Publish the reviewed report, description: Share the approved product performance report with the business teams., agent: {outputs: [product-performance-report], gates: [{id: totals-match, kind: review, description: Report totals match the source and all measures use the agreed definitions.}]}}
+    pos-sales-import: {type: job, label: Point-of-sale import job, schedule: every 15 minutes}
+    pos-sales-records: {type: table, label: Point-of-sale records}
+    product-catalog-r2rml: {type: r2rml_mapping, label: Product sales R2RML mapping, description: W3C R2RML Turtle mapping from product sales rows to RDF terms., path: resources/mappings/product-sales.ttl, format: Turtle, standard: "https://www.w3.org/TR/r2rml/", iri: "https://data.example.invalid/mappings/product-sales"}
+    product-sales-virtual-graph: {type: virtual_graph, label: Product sales virtual RDF graph, description: Read-only RDF view over point-of-sale records; rows remain in the source warehouse., iri: "https://data.example.invalid/graphs/product-sales"}
+    product-performance-semantic-view: {type: semantic_view, label: Product performance Semantic View, description: "Snowflake semantic definitions for product sales, units sold, and flavor performance.", snowflake_object: "DINO_EGG_ANALYTICS.PRODUCT.PRODUCT_PERFORMANCE", iri: "https://data.example.invalid/snowflake/semantic-views/product-performance"}
     source-check: {type: document, label: Source freshness check}
-    data-release-event: {type: event, label: Flight operations mart refreshed}
-    investigate-data-quality: {type: workflow, label: Investigate a flight data quality alert, summary: Trace a quality alert to its source and document whether the dataset is safe to refresh., tags: [data, quality]}
-    triage-flight-data-alert: {type: process_step, label: Triage the data alert, description: Identify affected source partitions, time range, and downstream products., agent: {outputs: [data-quality-investigation], gates: [{id: impact-known, kind: review, description: Affected data and downstream consumers are identified.}]}}
-    document-data-resolution: {type: process_step, label: Document the resolution, description: Record the verified cause, owner, and recovery evidence.}
-    flight-data-alert: {type: incident, label: Missing arrival-time updates}
+    product-performance-report: {type: document, label: Product performance report}
+    data-release-event: {type: event, label: Product performance report published}
+    investigate-data-quality: {type: workflow, label: Investigate a product data quality alert, summary: Trace a data alert to its source and document whether downstream analysis is affected., tags: [data, quality]}
+    triage-product-data-alert: {type: process_step, label: Triage the data alert, description: "Identify affected source partitions, time range, and downstream products.", agent: {outputs: [data-quality-investigation], gates: [{id: impact-known, kind: review, description: Affected data and downstream consumers are identified.}]}}
+    document-data-resolution: {type: process_step, label: Document the resolution, description: "Record the verified cause, owner, and recovery evidence."}
+    product-data-alert: {type: incident, label: Missing point-of-sale updates}
     data-quality-investigation: {type: document, label: Data quality investigation}
   triples:
-    - {s: northstar-air, p: HAS_TEAM, o: data-team}
+    - {s: dinosaur-egg, p: HAS_TEAM, o: data-team}
     - {s: data-engineer, p: MEMBER_OF, o: data-team}
-    - {s: data-team, p: OWNS, o: flight-operations-mart}
-    - {s: flight-schedule-import, p: INGESTS_TO, o: flight-schedule-records, schedule: every 15 minutes}
-    - {s: flight-operations-mart, p: DEPENDS_ON, o: flight-schedule-records}
-    - {s: inspect-source, p: READ, o: flight-schedule-records}
+    - {s: data-team, p: OWNS, o: product-performance-semantic-view}
+    - {s: pos-sales-import, p: INGESTS_TO, o: pos-sales-records, schedule: every 15 minutes}
+    - {s: product-performance-semantic-view, p: DEPENDS_ON, o: pos-sales-records}
+    - {s: product-catalog-r2rml, p: MAPS_TO, o: product-sales-virtual-graph}
+    - {s: inspect-source, p: READ, o: pos-sales-records}
     - {s: inspect-source, p: USES, o: warehouse-mcp}
-    - {s: build-flight-operations-mart, p: USES, o: data-quality-skill}
-    - {s: flight-operations-mart, p: AFFECTED_BY, o: data-release-event, at: "2026-12-01T06:00:00Z", by: data-engineer, state: published, prov: analytics release log}
-    - {s: publish-data-product, p: READ_PLAYBOOK, o: data-release-playbook}
-    - {s: triage-flight-data-alert, p: READ, o: flight-data-alert}
-    - {s: triage-flight-data-alert, p: USES, o: warehouse-mcp}
+    - {s: analyze-product-performance, p: READ, o: product-sales-virtual-graph}
+    - {s: analyze-product-performance, p: READ, o: product-performance-semantic-view}
+    - {s: analyze-product-performance, p: REFERENCES, o: product-catalog-r2rml}
+    - {s: publish-product-report, p: USES, o: data-quality-skill}
+    - {s: product-performance-semantic-view, p: AFFECTED_BY, o: data-release-event, at: "2026-12-01T06:00:00Z", by: data-engineer, state: published, prov: product analytics release record}
+    - {s: publish-product-data, p: READ_PLAYBOOK, o: data-release-playbook}
+    - {s: triage-product-data-alert, p: READ, o: product-data-alert}
+    - {s: triage-product-data-alert, p: USES, o: warehouse-mcp}
     - {s: document-data-resolution, p: WRITES_TO, o: data-quality-investigation}
     - {s: investigate-data-quality, p: READ_PLAYBOOK, o: data-release-playbook}
   workflows:
-    publish-data-product:
+    publish-product-data:
       steps:
-        - {id: inspect-source, next: build-flight-operations-mart}
-        - {id: build-flight-operations-mart, next: end}
+        - {id: inspect-source, next: analyze-product-performance}
+        - {id: analyze-product-performance, next: publish-product-report}
+        - {id: publish-product-report, next: end}
     investigate-data-quality:
       steps:
-        - {id: triage-flight-data-alert, next: document-data-resolution}
+        - {id: triage-product-data-alert, next: document-data-resolution}
         - {id: document-data-resolution, next: end}
