@@ -21,6 +21,8 @@
 
 **エージェントが読めるナレッジグラフを、差分が読める1ファイルに。**
 
+**まずはこちら:** [QuickstartをColabで試す](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart_jp.ipynb) · [全パターン入りYAMLテンプレート](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml) · [ライブグラフを見る](https://ryutoyoda.github.io/trikedb/) · [オントロジー編集UIをデプロイする](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md)
+
 エージェントはコードなら読める。読めないのは、コードに書かれていないほうだ
 ——どのジョブがどのテーブルを作るのか、誰が持ち主なのか、よく似た2つの
 サービスのどちらが生きているのか。だから推測する。そして出てくるのは、
