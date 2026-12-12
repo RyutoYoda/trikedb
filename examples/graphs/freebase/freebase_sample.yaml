@@ -385,7 +385,7 @@ ontology:
     Only Move 4 Tha Money (So We Comin' Up): {type: music}
     Gotta Get Mine: {type: music}
     Gang Related: {type: music}
-    オール・アイズ・オン・ミー: {type: music}
+    All Eyez on Me: {type: music}
     Political hip hop: {type: music}
     Hit 'Em Up: {type: music}
     Right Now: {type: music}
@@ -1519,7 +1519,7 @@ ontology:
       o: Only Move 4 Tha Money (So We Comin' Up)
     - {s: Tupac Shakur, p: music.featured_artist.recordings, o: Gotta Get Mine}
     - {s: Tupac Shakur, p: music.producer.releases_produced, o: Gang Related}
-    - {s: Tupac Shakur, p: music.producer.releases_produced, o: オール・アイズ・オン・ミー}
+    - {s: Tupac Shakur, p: music.producer.releases_produced, o: All Eyez on Me}
     - {s: Tupac Shakur, p: music.artist.genre, o: Political hip hop}
     - {s: Tupac Shakur, p: music.producer.tracks_produced, o: Hit 'Em Up}
     - {s: Tupac Shakur, p: music.featured_artist.recordings, o: Right Now}
