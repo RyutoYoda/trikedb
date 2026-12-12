@@ -1,7 +1,7 @@
 # TrikeDB ontology editor example
 
 This fictional browser app edits a TrikeDB graph and its linked Markdown files.
-The sample includes a workspace selector over the fictional Northstar Air team's
+The sample includes a workspace selector over the fictional Dinosaur Egg team's
 graphs. Deploy the Cloudflare Worker to your own account using the steps below,
 or run the separate container example on ECS or another platform. The sample
 data is fictional and contains no personal information, company data, or
@@ -44,7 +44,7 @@ The TrikeDB graph viewer explores the graph and filters node types and
 relationships. The editor changes the same YAML and its linked Markdown files.
 Use the viewer for graph-wide exploration and the editor for reviewed changes.
 
-The Northstar Air sample includes multiple teams, workflows, Playbooks,
+The Dinosaur Egg sample includes multiple teams, workflows, Playbooks,
 Skills, MCP server nodes, and shared agent resources. The Cloudflare Worker
 bundles those team graphs for its initial preview and can switch to a selected
 GitHub repository after the GitHub App is connected. The App private key is
