@@ -763,12 +763,12 @@ const nodes = new vis.DataSet(ids.map(id => {
   return n;
 }));
 // A hub's edges all start at the same point, so their midpoints — where the
-// label goes — land on top of each other and a dozen predicates pile into
-// one unreadable smear. Hand each edge of a hub a different lane so the fan
-// reads as a list. A node with one or two edges keeps lane 0, on the line
-// where the label belongs; only a crowd gets spread out. Small graphs have
-// no crowd, so they are left alone entirely.
+// label goes — land on top of each other and predicates pile into one smear.
+// Large graphs need lanes everywhere; small graphs need them only when a
+// node has a real fan-out. Triple count alone misses the tiny examples that
+// teach the graph: ten facts can already put several labels through one hub.
 const spreadLabels = TRIPLES.length > 150;
+const spreadSmallHubLabels = !spreadLabels && Object.values(degree).some(n => n >= 3);
 const LANES = [0, -11, 11, -22, 22, -33, 33];
 const laneCount = Object.create(null);
 const eventEdgeIds = [];
@@ -777,7 +777,7 @@ const edges = new vis.DataSet(TRIPLES.map((t, i) => {
   const e = { id: i, from: nodeIds.get(t.s), to: nodeIds.get(t.o), label: t.p,
               color: { color: PREDICATES[t.p], highlight: "#ffffff" } };
   const font = {};
-  if (spreadLabels) {
+  if (spreadLabels || spreadSmallHubLabels) {
     const hub = (degree[t.s] || 0) >= (degree[t.o] || 0) ? t.s : t.o;
     const k = (laneCount[hub] = (laneCount[hub] || 0) + 1) - 1;
     font.vadjust = LANES[k % LANES.length];
