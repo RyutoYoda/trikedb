@@ -1,25 +1,25 @@
-# 例：架空のAcme社のデータ基盤
+# Example: data platform at the fictional Acme company
 #
-# SaaSから取込ジョブを通ってDWHのテーブルへ届く流れをまとめたグラフです。
-# 変更履歴、廃止、移行も記録し、エージェントが存在しないテーブル名を
-# 作り出さずに、データの流れを読み取れる例にしています。
+# This graph shows data flowing from SaaS sources through ingestion jobs into warehouse tables.
+# It also records changes, deprecation, and migrations so an agent does not invent
+# nonexistent table names when tracing data lineage.
 #
-# このファイルの並び順はYAMLとして必須ではありません。
-# 読みやすさのため、ontology の中を述語、ノード、関係（トリプル）、
-# ワークフローの順にまとめています。
-# 述語には説明だけを書くことも、domain / rangeで接続できるノード種別を
-# 制約することもできます。制約に合わない関係は追加時に拒否されます。
-# ontology はグラフ全体の親です。述語・ノード・トリプル・ワークフローは
-# すべて ontology の中に記述します。
+# YAML does not require this section order.
+# For readability, the ontology is organized as predicates, nodes, relations (triples),
+# and workflows.
+# Predicates can have descriptions only, or use domain / range to constrain the node types
+# that may be connected. Relations that violate these constraints are rejected on write.
+# The ontology is the root of the graph. Predicates, nodes, triples, and workflows
+# are all declared under ontology.
 ontology:
   predicates:
     HAS_STEP: {description: "workflow -> process step"}
     NEXT_STEP: {description: "process step -> next process step"}
     PROVIDES: {description: "SaaS vendor -> ingestion job", domain: saas, range: job}
     INGESTS_TO: {description: "ingestion job -> warehouse table", domain: job, range: table}
-    # 変更履歴の内容は文章なので、ここでは主語（変更された対象）だけを制約します。
+    # Change event descriptions are free text, so constrain only the subject (the affected resource).
     AFFECTED_BY: {description: "warehouse table -> change event", domain: table}
-    # 再実行の対象はテーブルではなくジョブです。種別制約で取り違えを防ぎます。
+    # A restart applies to a job, not a table. Type constraints prevent that mix-up.
     RESTARTED: {description: "ingestion job -> what an operator did to it", domain: job}
     SUPPLEMENTS: {description: "table -> table it fills gaps for", domain: table, range: table}
     MIGRATED_TO: {description: "deprecated table -> its replacement", domain: table, range: table}
@@ -75,89 +75,89 @@ ontology:
     LEGACY_CONTACTS_DUMP: {type: table, schema: ACME_LEGACY, deprecated: true}
     cloud-data-warehouse:
       type: platform
-      label: クラウドDWH
+      label: Cloud Data Warehouse
       category: cloud DWH
       role: analytical warehouse
       description: governed cloud data platform
     elt-transformation-tool:
       type: platform
-      label: ELT変換ツール
+      label: ELT Transformation Tool
       category: ELT tool
       role: transformation and testing
       description: version-controlled data models
     bronze-layer:
       type: data_layer
-      label: Bronze層（生データ）
+      label: Bronze Layer (Raw Data)
       architecture: medallion
       layer: bronze
       description: raw immutable landing data
     silver-layer:
       type: data_layer
-      label: Silver層（整形済み）
+      label: Silver Layer (Cleaned Data)
       architecture: medallion
       layer: silver
       description: cleaned and conformed data
     gold-layer:
       type: data_layer
-      label: Gold層（業務 mart）
+      label: Gold Layer (Business Marts)
       architecture: medallion
       layer: gold
       description: business-ready marts
     customer-dimension:
       type: data_model
-      label: 顧客ディメンション
+      label: Customer Dimension
       modeling: dimensional
       kind: dimension
       description: conformed customer dimension
     daily-spend-fact:
       type: data_model
-      label: 日次広告費ファクト
+      label: Daily Ad Spend Fact
       modeling: dimensional
       kind: fact
       description: daily campaign spend fact
     pii-policy:
       type: policy
-      label: 個人情報管理ポリシー
+      label: PII Governance Policy
       domain: data-governance
       description: customer PII classification and access policy
     quality-policy:
       type: policy
-      label: データ品質ポリシー
+      label: Data Quality Policy
       domain: data-governance
       description: freshness
       uniqueness:
       and reconciliation rules:
     bi-tool:
       type: platform
-      label: BIツール
+      label: BI Tool
       category: BI tool
       role: dashboards and self-service analysis
       description: visualization and analytics interface
     customer-semantic-layer:
       type: semantic_layer
-      label: 顧客BI／セマンティックレイヤー
+      label: Customer Semantic Layer
       category: semantic layer
       description: governed metrics for customer and spend analytics
     bronze-customer-table:
       type: table
-      label: Bronze顧客テーブル
+      label: Bronze Customer Table
       layer: bronze
       schema: ACME_BRONZE
       description: immutable customer source records
     customer-elt-model:
       type: data_model
-      label: 顧客ELTモデル
+      label: Customer ELT Model
       modeling: dimensional
       description: transformation model for customer records
     customer-elt-job:
       type: job
-      label: 顧客ELTジョブ
+      label: Customer ELT Job
       category: ELT tool
       description: scheduled customer transformation and quality checks
 
     daily-customer-data-refresh:
       type: workflow
-      label: 顧客データ日次更新
+      label: Daily Customer Data Refresh
       summary: Ingest CRM records, validate privacy-sensitive fields, and publish the customer table
       tags: [domain:customer-data, cadence:daily]
       workflow_facets:
@@ -167,35 +167,35 @@ ontology:
           values: [Data Platform]
     extract-customer-records:
       type: process_step
-      label: 顧客レコード取得
+      label: Extract Customer Records
       description: Run the CRM sync and land the latest contact records.
     land-customer-bronze-table:
       type: process_step
-      label: Bronze層：顧客テーブル格納
+      label: Land Customer Table in Bronze
       description: Store the source records as an immutable table in the cloud DWH.
     build-customer-model:
       type: process_step
-      label: ELTモデル：顧客モデル
+      label: Build Customer ELT Model
       description: Define the version-controlled transformation model for customer data.
     run-customer-job:
       type: process_step
-      label: ELTジョブ：顧客変換実行
+      label: Run Customer ELT Job
       description: Execute the transformation job and run data-quality checks.
     validate-customer-records:
       type: process_step
-      label: 顧客レコード検証
+      label: Validate Customer Records
       description: Check schema, privacy constraints, and the latest CRM change event.
     request-data-review:
       type: process_step
-      label: データレビュー依頼
+      label: Request Data Review
       description: Route unresolved changes to the data-platform owner for review.
     publish-customer-table:
       type: process_step
-      label: 顧客テーブル公開
+      label: Publish Customer Table
       description: Make the validated table available to downstream analytics.
     daily-ad-spend-reconciliation:
       type: workflow
-      label: 広告費日次照合
+      label: Daily Ad Spend Reconciliation
       summary: Collect campaign spend, reconcile the warehouse total, and flag manual backfills
       tags: [domain:marketing-analytics, cadence:daily]
       workflow_facets:
@@ -205,23 +205,23 @@ ontology:
           values: [Finance reporting]
     collect-ad-spend:
       type: process_step
-      label: 広告費取得
+      label: Collect Ad Spend
       description: Run the daily collector and land campaign-level spend.
     reconcile-ad-spend:
       type: process_step
-      label: 広告費合計照合
+      label: Reconcile Ad Spend Total
       description: Compare the feed with the warehouse total and check unit conversion.
     review-ad-spend:
       type: process_step
-      label: 例外レビュー
+      label: Review Exceptions
       description: Investigate a mismatch or manual backfill before publishing.
     publish-ad-spend:
       type: process_step
-      label: 広告費レポート公開
+      label: Publish Ad Spend Report
       description: Release the reconciled daily spend to reporting consumers.
     incident-response:
       type: workflow
-      label: 取込障害対応
+      label: Ingestion Incident Response
       summary: Triage a failed ingestion job, restore service, and record the operator action
       tags: [domain:operations, cadence:on-demand]
       workflow_facets:
@@ -231,51 +231,51 @@ ontology:
           values: [Lambda]
     detect-ingestion-failure:
       type: process_step
-      label: 取込障害検知
+      label: Detect Ingestion Failure
       description: Identify a stalled or failed ingestion run from monitoring.
     triage-ingestion-failure:
       type: process_step
-      label: 障害切り分け
+      label: Triage Ingestion Failure
       description: Check the job cursor, source API, and affected warehouse table.
     restart-ingestion-job:
       type: process_step
-      label: 取込ジョブ再実行
+      label: Restart Ingestion Job
       description: Restart the job and confirm that the next run is progressing.
     record-incident-action:
       type: process_step
-      label: 対応記録
+      label: Record Incident Action
       description: Preserve the operator, timestamp, and resulting state in the graph.
     bi-metric-serving:
       type: workflow
-      label: BIメトリクス提供
-      summary: Gold層のデータを指標化し、利用者向けの分析ビューとして提供する
+      label: Serve BI Metrics
+      summary: Turn Gold layer data into metrics and publish analytics views for business users.
       tags: [domain:analytics, cadence:daily]
       workflow_facets:
-        - label: 入力
-          values: [Gold層]
-        - label: 提供先
-          values: [BIツール]
+        - label: Input
+          values: [Gold Layer]
+        - label: Consumers
+          values: [BI Tool]
     select-gold-data:
       type: process_step
-      label: Gold層データ選択
+      label: Select Gold Layer Data
       description: Select certified customer and spend marts for analytics.
     define-bi-metrics:
       type: process_step
-      label: 指標定義
+      label: Define Metrics
       description: Define governed dimensions, measures, and business terms.
     publish-bi-metrics:
       type: process_step
-      label: BI指標公開
+      label: Publish BI Metrics
       description: Publish the semantic model to dashboards and self-service analysis.
   triples:
-  # 関係（トリプル）はここにまとめます。workflows内で定義したstepも
-  # グラフ上のノードになります。以下でstep IDとジョブ・テーブルを結ぶと、
-  # 工程の順序を変えずに、関連する技術情報をワークフロー画面に表示できます。
+  # Relations (triples) are grouped here. Steps declared under workflows are also
+  # graph nodes. Connect step IDs to jobs and tables to show technical context
+  # in the workflow view without changing the step order.
   #
-  # sは関係の結び元、pは関係名、oは結び先です。
-  # YAMLでは {s: ..., p: ..., o: ...} と1行にも書けますが、この例は
-  # 手で読み書きしやすいよう、関係をすべて複数行形式に統一しています。
-  # 顧客データ日次更新：工程とジョブ・テーブルの関係
+  # s is the subject, p is the predicate, and o is the object.
+  # A triple can also fit on one line as {s: ..., p: ..., o: ...}; this example
+  # uses the expanded form throughout for easier hand editing.
+  # Daily customer data refresh: process steps and jobs / tables
     - s: extract-customer-records
       p: USES_JOB
       o: crm-sync-job
@@ -306,7 +306,7 @@ ontology:
     - s: publish-customer-table
       p: WRITES_TABLE
       o: RAW_CRM_CONTACTS
-  # 広告費日次照合：工程とジョブ・テーブルの関係
+  # Daily ad spend reconciliation: process steps and jobs / tables
     - s: collect-ad-spend
       p: USES_JOB
       o: ads-spend-collector
@@ -322,7 +322,7 @@ ontology:
     - s: publish-ad-spend
       p: WRITES_TABLE
       o: RAW_AD_SPEND_DAILY
-  # 取込障害対応：工程とジョブ・テーブルの関係
+  # Ingestion incident response: process steps and jobs / tables
     - s: triage-ingestion-failure
       p: USES_JOB
       o: crm-sync-job
@@ -332,8 +332,8 @@ ontology:
     - s: restart-ingestion-job
       p: USES_JOB
       o: crm-sync-job
-  # ワークフローが使う基盤・層・ポリシーとの関係です。
-  # これらは工程の順序に追加されるステップではなく、工程の背景情報です。
+  # Relations from workflows to platforms, data layers, and policies.
+  # These provide context for steps; they do not add steps to the workflow order.
     - s: extract-customer-records
       p: USES_PLATFORM
       o: cloud-data-warehouse
@@ -395,7 +395,7 @@ ontology:
       p: ENFORCES_POLICY
       o: quality-policy
 
-  # SaaSベンダー -> 取込ジョブ
+  # SaaS vendors -> ingestion jobs
     - s: salesflow-crm
       p: PROVIDES
       o: crm-sync-job
@@ -410,7 +410,7 @@ ontology:
       o: crm-nightly-dump
       deprecated: true
 
-  # 取込ジョブ -> DWHテーブル
+  # Ingestion jobs -> warehouse tables
     - s: crm-sync-job
       p: INGESTS_TO
       o: RAW_CRM_CONTACTS
@@ -430,9 +430,9 @@ ontology:
       o: LEGACY_CONTACTS_DUMP
       deprecated: true
 
-  # 変更履歴です。変更されたノードにつなぎ、いつ、誰が、何をしたかと
-  # 変更後の状態を記録します。たとえばRAW_AD_SPEND_MANUALの現在の状態を
-  # グラフから確認でき、説明文を別途読み直す必要がありません。
+  # Change history is linked to the affected node and records when, who, what, and
+  # the resulting state. For example, the current state of RAW_AD_SPEND_MANUAL can be
+  # queried from the graph without rereading a separate narrative.
     - s: RAW_AD_SPEND_DAILY
       p: AFFECTED_BY
       o: adastra API v3 — spend now reported in micros (was cents)
@@ -451,8 +451,8 @@ ontology:
       at: 2025-07-02
       by: data-platform
       state: pending-review
-  # 同じテーブルに複数の変更履歴を残せます。履歴はすべて保持され、
-  # ノードの状態は最新の履歴に基づきます。
+  # Multiple events can be kept for the same table. The full history is retained,
+  # while the node state reflects the latest event.
     - s: RAW_AD_SPEND_DAILY
       p: AFFECTED_BY
       o: micros conversion applied to the 2024 backfill as well
@@ -478,8 +478,8 @@ ontology:
       by: data-platform
       state: rolled-back
 
-  # 廃止と補完の関係です。移行元と移行先を結び、移行日や実施者、
-  # 移行後の状態をその関係に記録します。
+  # Deprecation and supplementation relations connect the old and new sources and record
+  # the migration date, actor, and resulting state.
     - s: LEGACY_CONTACTS_DUMP
       p: MIGRATED_TO
       o: RAW_CRM_CONTACTS
@@ -492,9 +492,9 @@ ontology:
       o: RAW_AD_SPEND_DAILY
       note: manual backfill covering spend before 2024
 
-# 同じグラフに、担当者が行う作業の順序も記述できます。
-# 工程の流れはworkflowsに書き、ジョブやテーブルなどの関連情報は
-# 前半のtriplesで工程IDに結び付けます。
+# The same graph can also describe the order of work performed by people or agents.
+# Put process order under workflows, and link jobs, tables, and other context
+# to step IDs with the triples above.
   workflows:
     daily-customer-data-refresh:
       steps:

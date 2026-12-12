@@ -73,7 +73,7 @@ ontology:
     Still Ballin': {type: music}
     Tupac Shakur: {type: music}
     One Day at a Time: {type: music}
-    オール・アイズ・オン・ミー: {type: music}
+    All Eyez on Me: {type: music}
     The Pledge (remix): {type: music}
     I Wonder If Heaven Got a Ghetto: {type: music}
     World Wide (remix): {type: music}
@@ -166,7 +166,7 @@ ontology:
       o: Gang Related
     - s: Tupac Shakur
       p: music.producer.releases_produced
-      o: オール・アイズ・オン・ミー
+      o: All Eyez on Me
     - s: Tupac Shakur
       p: music.artist.genre
       o: Political hip hop
