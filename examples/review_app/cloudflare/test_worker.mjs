@@ -66,7 +66,7 @@ test("the Worker serves workspace-scoped state without publishing", async () => 
   assert.equal(state.publishing, false);
   assert.equal(state.file, accounting.file);
   assert.equal(state.workspace, "accounting");
-  assert.equal(state.workspaces.length, 7);
+  assert.equal(state.workspaces.length, 9);
   assert.equal(accounting.graph.nodes["monthly-finance-close"].summary,
     "Reconcile balances, review exceptions, and publish the approved close report.");
   const design = await (await request("/api/state?workspace=product-design")).json();
