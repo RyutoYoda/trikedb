@@ -408,10 +408,11 @@ def handle(message, protocol_version=PROTOCOL_VERSION):
             # the graph covers and how to approach it; the sample text
             # below is about the demo graph, so replace it with yours.
             "instructions": (
-                "A read-only knowledge graph about Northstar Air, a "
-                "fictional company with Accounting, Data Platform, Application "
-                "Engineering, Sales, People Operations, and Product Design teams. "
-                "Its team graphs share company, team, and data-product nodes. "
+                "A read-only knowledge graph about Dinosaur Egg, a fictional "
+                "ice cream company with Accounting, Data Platform, Engineering, "
+                "Sales, People Operations, Product Design, Marketing, and Product "
+                "Development teams. Its team graphs share company, team, and "
+                "product-data nodes, including a virtual graph and Semantic View. "
                 "Call match or sparql directly when "
                 "you know the node name; otherwise start with search to "
                 "find candidates and confirm them. If the graph does not "
