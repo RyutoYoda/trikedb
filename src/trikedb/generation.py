@@ -129,9 +129,20 @@ def _parse_model_yaml(output: str) -> dict:
         document = yaml.safe_load(text)
     except yaml.YAMLError as exc:
         raise ValueError(f"model output is not valid YAML: {exc}") from exc
-    if not isinstance(document, dict) or not isinstance(document.get("ontology"), dict):
+    if not isinstance(document, dict):
         raise ValueError("model output must contain an ontology mapping")
-    ontology = document["ontology"]
+    ontology = document.get("ontology")
+    if ontology is None:
+        # Some compatible models follow the template sections but omit the
+        # outer `ontology:` key. Accept that equivalent body shape and always
+        # serialize the public draft with the required wrapper below.
+        sections = {"predicates", "nodes", "triples", "workflows"}
+        if sections.intersection(document):
+            ontology = document
+    if not isinstance(ontology, dict):
+        raise ValueError(
+            "model output must contain ontology: or top-level predicates, nodes, triples, or workflows"
+        )
     part = {
         "predicates": ontology.get("predicates") or {},
         "nodes": ontology.get("nodes") or {},

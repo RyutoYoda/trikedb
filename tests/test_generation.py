@@ -52,6 +52,16 @@ def test_library_api_generates_a_valid_draft_and_does_not_write_to_graph(monkeyp
     assert "example-release-flow" not in graph["nodes"]
 
 
+def test_parser_accepts_model_output_without_outer_ontology_key():
+    from textwrap import dedent
+    from trikedb.generation import _parse_model_yaml
+
+    unwrapped = dedent("\n".join(OUTPUT.splitlines()[1:]))
+    part = _parse_model_yaml(unwrapped)
+    assert "uploaded-note" in part["nodes"]
+    assert part["triples"][0]["p"] == "RECORDED_IN"
+
+
 def test_library_api_chunks_and_merges_overlapping_extractions(monkeypatch):
     calls = []
 
