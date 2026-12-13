@@ -51,10 +51,14 @@ LAYERS = {
     "extract": 4,        # document -> candidate triples
     "embeddings": 4,
     "agent_workflow": 4,  # agent-facing run planning and local execution ledger
+    "generation": 4,    # application use case; provider and document IO are ports
+    "generation_documents": 4,  # input-format adapter for ontology generation
+    "generation_providers": 4,  # outbound model-provider adapters
     # 5 — entry points.
     "cli": 5,
     "mcp_server": 5,
     "serve": 5,
+    "generation_api": 5,  # public composition entry point for generation
     # 6 — compatibility shims that only re-export.
     "semantic": 6,
     "semantics": 6,
