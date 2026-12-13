@@ -28,9 +28,13 @@ def test_library_api_generates_a_valid_draft_and_does_not_write_to_graph(monkeyp
     seen = {}
 
     # The backend fixture returns one deterministic YAML answer.
-    def backend(model, *, api_key=None, base_url=None):
+    def backend(model, *, api_key=None, base_url=None, api_mode="responses"):
         seen["model"] = model
-        return lambda prompt: (seen.setdefault("prompt", prompt), OUTPUT)[1]
+        def complete(prompt, **kwargs):
+            seen["prompt"] = prompt
+            seen["system_prompt"] = kwargs.get("system_prompt")
+            return OUTPUT
+        return complete
 
     monkeypatch.setattr(generation_api, "model_callable", backend)
     draft = generate_ontology_yaml(
@@ -39,8 +43,9 @@ def test_library_api_generates_a_valid_draft_and_does_not_write_to_graph(monkeyp
     )
 
     assert seen["model"] == "Qwen/Qwen3.5-4B"
-    assert "COMPLETE YAML TEMPLATE" in seen["prompt"]
-    assert "example-release-flow" in seen["prompt"]
+    assert "COMPLETE TrikeDB YAML pattern template" in seen["prompt"]
+    assert "R2RML mapping" in seen["system_prompt"]
+    assert "example-release-flow" in seen["system_prompt"]
     assert draft.nodes == 2 and draft.triples == 1 and draft.chunks == 1
     graph = yaml.safe_load(draft.yaml)["ontology"]
     assert graph["triples"][0]["prov"] == "sales-note.md"
@@ -50,11 +55,10 @@ def test_library_api_generates_a_valid_draft_and_does_not_write_to_graph(monkeyp
 def test_library_api_chunks_and_merges_overlapping_extractions(monkeypatch):
     calls = []
 
-    def backend(model, *, api_key=None, base_url=None):
-        def complete(prompt):
+    def backend(model, *, api_key=None, base_url=None, api_mode="responses"):
+        def complete(prompt, **kwargs):
             calls.append(prompt)
-            return OUTPUT if len(calls) == 1 else OUTPUT.replace(
-                "uploaded-note", "second-note")
+            return OUTPUT if len(calls) == 1 else OUTPUT.replace("uploaded-note", "second-note")
         return complete
 
     monkeypatch.setattr(generation_api, "model_callable", backend)
@@ -69,19 +73,53 @@ def test_library_api_chunks_and_merges_overlapping_extractions(monkeypatch):
 def test_model_provider_receives_only_the_selected_model_configuration(monkeypatch):
     captured = {}
 
-    def backend(model, *, api_key=None, base_url=None):
-        captured.update(model=model, api_key=api_key, base_url=base_url)
-        return lambda prompt: OUTPUT
+    def backend(model, *, api_key=None, base_url=None, api_mode="responses"):
+        captured.update(model=model, api_key=api_key, base_url=base_url, api_mode=api_mode)
+        return lambda prompt, **kwargs: OUTPUT
 
     monkeypatch.setattr(generation_api, "model_callable", backend)
     generate_ontology_yaml(
         b"A short source note.", filename="note.txt", model="gpt-6-luna",
         api_key="provided-in-memory", base_url="https://api.example.test/v1",
+        api_mode="chat_completions",
     )
     assert captured == {
         "model": "gpt-6-luna", "api_key": "provided-in-memory",
         "base_url": "https://api.example.test/v1",
+        "api_mode": "chat_completions",
     }
+
+
+def test_chat_completions_provider_sends_shared_guidelines_as_system(monkeypatch):
+    from types import SimpleNamespace
+    from trikedb.generation_providers import model_callable
+
+    captured = {}
+
+    class FakeOpenAI:
+        def __init__(self, **kwargs):
+            captured["client"] = kwargs
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+        def create(self, **kwargs):
+            captured["request"] = kwargs
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="ontology: {}"))])
+
+    monkeypatch.setitem(__import__("sys").modules, "openai", SimpleNamespace(OpenAI=FakeOpenAI))
+    complete = model_callable(
+        "@cf/ibm-granite/granite-4.0-h-micro",
+        api_key="cf-token",
+        base_url="https://api.cloudflare.com/client/v4/accounts/account-id/ai/v1",
+        api_mode="chat_completions",
+    )
+    assert complete("source prompt", system_prompt="shared rules") == "ontology: {}"
+    assert captured["client"]["api_key"] == "cf-token"
+    assert captured["request"]["model"] == "@cf/ibm-granite/granite-4.0-h-micro"
+    assert captured["request"]["messages"] == [
+        {"role": "system", "content": "shared rules"},
+        {"role": "user", "content": "source prompt"},
+    ]
+    assert captured["request"]["temperature"] == 0
 
 
 def test_library_template_copy_is_the_public_template():
@@ -99,8 +137,8 @@ def test_generation_refuses_credential_like_fields(monkeypatch):
         "    uploaded-note:\n      type: document\n      label: Uploaded note\n      api_key: leaked",
     )
 
-    def backend(model, *, api_key=None, base_url=None):
-        return lambda prompt: unsafe
+    def backend(model, *, api_key=None, base_url=None, api_mode="responses"):
+        return lambda prompt, **kwargs: unsafe
 
     monkeypatch.setattr(generation_api, "model_callable", backend)
     import pytest
