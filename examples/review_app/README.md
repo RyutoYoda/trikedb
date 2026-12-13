@@ -193,6 +193,8 @@ make several sequential model requests. Generated drafts are capped at 80
 nodes, 160 relationships, and 120 KB. Only additive changes pass the review
 route; edits or deletions to existing definitions are rejected. See
 [`trikedb_quickstart.ipynb`](../trikedb_quickstart.ipynb) for the Google Colab
-example. It uses the same model and shared guidelines through Cloudflare's
-OpenAI-compatible Chat Completions API, so both entry points require a
-Cloudflare account and Workers AI API token.
+example. It uses the same shared generation guidelines through Gemini's OpenAI-compatible
+Chat Completions API, with a Gemini API key stored in Colab Secrets. The editor
+continues to use Cloudflare Workers AI and requires no model API key. The two
+entry points therefore share extraction rules, while their models and providers
+can differ.
