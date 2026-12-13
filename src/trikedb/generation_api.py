@@ -22,7 +22,8 @@ def generate_ontology_yaml(
     A Hugging Face model ID runs locally using Transformers. A model name such
     as ``gpt-6-luna`` uses the OpenAI API and ``OPENAI_API_KEY``. Set
     ``base_url`` for an OpenAI-compatible endpoint. Install ``trikedb[generation]``
-    for the optional model and spreadsheet adapters.
+    for the OpenAI API and spreadsheet adapters, or ``trikedb[generation-openweight]``
+    for local Hugging Face model support.
     """
     if not isinstance(model, str) or not model.strip():
         raise ValueError("model must be a non-empty model name")

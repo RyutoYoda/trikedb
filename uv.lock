@@ -4679,10 +4679,12 @@ dev = [
     { name = "uvicorn" },
 ]
 generation = [
-    { name = "accelerate", version = "1.15.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "accelerate", version = "1.16.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "openai" },
     { name = "openpyxl" },
+]
+generation-openweight = [
+    { name = "accelerate", version = "1.15.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "accelerate", version = "1.16.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "transformers", version = "5.20.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "transformers", version = "5.27.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
@@ -4728,7 +4730,7 @@ snowflake = [
 
 [package.metadata]
 requires-dist = [
-    { name = "accelerate", marker = "extra == 'generation'", specifier = ">=1.0" },
+    { name = "accelerate", marker = "extra == 'generation-openweight'", specifier = ">=1.0" },
     { name = "botocore", marker = "extra == 'all'", specifier = ">=1.41.5" },
     { name = "botocore", marker = "extra == 'remote'", specifier = ">=1.41.5" },
     { name = "fsspec", marker = "extra == 'all'", specifier = ">=2024.2" },
@@ -4777,12 +4779,12 @@ requires-dist = [
     { name = "starlette", marker = "extra == 'all'", specifier = ">=0.37" },
     { name = "starlette", marker = "extra == 'dev'", specifier = ">=0.37" },
     { name = "starlette", marker = "extra == 'serve'", specifier = ">=0.37" },
-    { name = "transformers", marker = "extra == 'generation'", specifier = ">=4.57" },
+    { name = "transformers", marker = "extra == 'generation-openweight'", specifier = ">=4.57" },
     { name = "uvicorn", marker = "extra == 'all'", specifier = ">=0.27" },
     { name = "uvicorn", marker = "extra == 'dev'", specifier = ">=0.27" },
     { name = "uvicorn", marker = "extra == 'serve'", specifier = ">=0.27" },
 ]
-provides-extras = ["mcp", "remote", "snowflake", "bigquery", "shacl", "owl", "semantic", "generation", "networkx", "oxigraph", "serve", "oauth", "all", "dev"]
+provides-extras = ["mcp", "remote", "snowflake", "bigquery", "shacl", "owl", "semantic", "generation", "generation-openweight", "networkx", "oxigraph", "serve", "oauth", "all", "dev"]
 
 [[package]]
 name = "triton"

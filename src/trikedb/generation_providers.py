@@ -24,7 +24,7 @@ def model_callable(model: str, *, api_key: str | None = None,
         from transformers import AutoModelForCausalLM, AutoTokenizer
     except ImportError as exc:
         raise ImportError(
-            "Open-Weight generation needs Transformers and PyTorch; install trikedb[generation]"
+            "Open-Weight generation needs Transformers and PyTorch; install trikedb[generation-openweight]"
         ) from exc
     tokenizer = AutoTokenizer.from_pretrained(model)
     loaded_model = AutoModelForCausalLM.from_pretrained(
