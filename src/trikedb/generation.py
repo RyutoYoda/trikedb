@@ -314,6 +314,12 @@ def _validate_generation_completeness(text: str) -> None:
         if isinstance(metadata, dict) and metadata.get("type") == "workflow"
     }
     errors = []
+    for node_id, metadata in nodes.items():
+        description = metadata.get("description") if isinstance(metadata, dict) else None
+        if isinstance(description, str) and description.rstrip().endswith(("'", "’")):
+            errors.append(
+                f"ontology.nodes.{node_id}.description ends with an unmatched apostrophe and appears truncated"
+            )
     for workflow_id in sorted(workflow_nodes):
         definition = workflows.get(workflow_id) or {}
         authored_steps = definition.get("steps", []) if isinstance(definition, dict) else []
