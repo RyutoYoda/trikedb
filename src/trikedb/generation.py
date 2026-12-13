@@ -286,12 +286,49 @@ def _merge_parts(parts: list[dict], source: str) -> dict:
 
 def _validate_yaml(text: str) -> None:
     from . import TrikeDB, persistence
+    _validate_generation_completeness(text)
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "ontology.yaml"
         path.write_text(text, encoding="utf-8")
         db = TrikeDB(path, autosave=False)
         persistence.validate_nested(db)
         _validate_rdfs_and_shacl(db)
+
+
+def _validate_generation_completeness(text: str) -> None:
+    """Reject syntactically valid but unusable node-only generation results."""
+    document = yaml.safe_load(text) or {}
+    ontology = document.get("ontology") or {}
+    nodes = ontology.get("nodes") or {}
+    triples = ontology.get("triples") or []
+    workflows = ontology.get("workflows") or {}
+
+    if len(nodes) > 1 and not triples:
+        raise ValueError(
+            "generation produced multiple nodes but no relationships; add only "
+            "triples supported by the source document"
+        )
+
+    workflow_nodes = {
+        node_id for node_id, metadata in nodes.items()
+        if isinstance(metadata, dict) and metadata.get("type") == "workflow"
+    }
+    errors = []
+    for workflow_id in sorted(workflow_nodes):
+        definition = workflows.get(workflow_id) or {}
+        authored_steps = definition.get("steps", []) if isinstance(definition, dict) else []
+        linked_steps = [
+            triple.get("o") for triple in triples
+            if isinstance(triple, dict)
+            and triple.get("s") == workflow_id
+            and triple.get("p") == "HAS_STEP"
+        ]
+        if not authored_steps and not linked_steps:
+            errors.append(
+                f"workflow node {workflow_id!r} has no declared steps in workflows or HAS_STEP triples"
+            )
+    if errors:
+        raise ValueError("incomplete workflow definition:\n- " + "\n- ".join(errors))
 
 
 def _validate_rdfs_and_shacl(db) -> None:
