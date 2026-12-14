@@ -64,6 +64,13 @@ def create_ontology_draft(
     for index, chunk in enumerate(chunks, start=1):
         context = _extracted_context(parts)
         prompt = (
+            "CRITICAL TrikeDB data model: nodes only declare entities; they do not connect "
+            "to each other by themselves. Every source-stated relationship must be a triple "
+            "(s=source node ID, p=declared predicate, o=target node ID). Define every p used "
+            "in ontology.predicates, including a predicate reused from the template. A workflow "
+            "is a separate ordered procedure: if the source describes one, define workflow and "
+            "step nodes, add HAS_STEP/NEXT_STEP triples, and also put the ordered steps in "
+            "ontology.workflows. The workflows section never replaces triples.\n\n"
             f"COMPLETE TrikeDB YAML pattern template (format reference only):\n{template}\n\n"
             f"EARLIER CHUNK CONTEXT (reuse IDs and predicates; do not repeat facts):\n"
             f"{yaml.safe_dump(context, allow_unicode=True, sort_keys=False)}\n"

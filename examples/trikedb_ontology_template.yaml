@@ -1,5 +1,7 @@
 # A fictional Dinosaur Egg ice cream company example covering TrikeDB's main authoring patterns.
 # The ontology is the document root; predicates, nodes, triples, and workflows live under it.
+# Nodes declare entities; triples connect those entities. Declaring nodes alone does not create relationships.
+# Every predicate used in a triple must be defined under predicates.
 # Section order is flexible. This example uses vocabulary -> resources -> relations -> workflows.
 # Users define predicates as the vocabulary for their graph. Agents can also retrieve relations like READ
 # as context through graph search. TrikeDB integration predicates are HAS_STEP/NEXT_STEP (workflow structure),
@@ -209,7 +211,8 @@ ontology:
       iri: "https://data.example.invalid/events/recipe-approval-2042"
 
   triples:
-    # Relations between nodes, including relations to workflow steps, are ordinary triples.
+    # Every relationship is a triple: s/o refer to declared node IDs; p is a declared predicate.
+    # Workflow structure also appears here as HAS_STEP/NEXT_STEP; workflows below adds ordered execution details.
     # Connect process steps to MCP servers with triples.
     # The agent.executor on publish-product also pins the tool used on that connection.
     - s: dinosaur-egg
@@ -340,7 +343,8 @@ ontology:
           language: en
 
   # Workflow IDs and step IDs must refer to nodes declared above.
-  # This order creates HAS_STEP / NEXT_STEP relations; every step must be a node declared above.
+  # This ordered procedure complements (does not replace) the HAS_STEP / NEXT_STEP triples above.
+  # Every step must also be a node declared above.
   workflows:
     new-flavor-launch:
       steps:
