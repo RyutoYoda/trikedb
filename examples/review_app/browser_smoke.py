@@ -24,10 +24,14 @@ def main():
         state = response.json()
         assert len(state.get("workspaces", [])) == 9, state
         workspace = page.locator("#workspace-filter")
-        workspace.wait_for(
-            state="visible",
-            timeout=10_000,
-        )
+        try:
+            workspace.wait_for(state="visible", timeout=10_000)
+        except Exception as error:
+            raise AssertionError(
+                "workspace selector stayed hidden; "
+                f"status={page.locator('#status').inner_text()!r}; "
+                f"page errors={errors!r}"
+            ) from error
         assert workspace.is_visible()
         assert workspace.locator("option").count() == 9
         assert workspace.input_value() == "accounting"
