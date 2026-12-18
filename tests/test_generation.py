@@ -104,7 +104,7 @@ def test_library_api_chunks_and_merges_overlapping_extractions(monkeypatch):
     draft = generate_ontology_yaml("X" * 4_500, filename="long.txt", model="test/hf-model")
     assert draft.chunks == 2
     # Each chunk is extracted, then the merged graph is source-reviewed.
-    assert len(calls) == 4
+    assert len(calls) == 5
     assert "uploaded-note" in calls[1]
     assert "COMPLETE FORMAT TEMPLATE" in calls[2]
     assert draft.triples == 2

@@ -24,7 +24,10 @@ def main():
         state = response.json()
         assert len(state.get("workspaces", [])) == 9, state
         workspace = page.locator("#workspace-filter")
-        workspace.wait_for(state="visible")
+        workspace.wait_for(
+            state="visible",
+            timeout=10_000,
+        )
         assert workspace.is_visible()
         assert workspace.locator("option").count() == 9
         assert workspace.input_value() == "accounting"
