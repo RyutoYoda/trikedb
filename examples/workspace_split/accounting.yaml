@@ -31,7 +31,7 @@ ontology:
     reconcile-ledger: {type: process_step, label: Reconcile ledger balances, description: Compare general-ledger balances with approved point-of-sale revenue and ingredient purchases., agent: {outputs: [reconciliation-result], gates: [{id: balances-reconciled, kind: review, description: Every variance has an owner and explanation.}]}}
     approve-close: {type: process_step, label: Approve close report, description: Review reconciliation evidence and publish the signed report.}
     general-ledger: {type: ledger, label: General ledger}
-    product-performance-semantic-view: {type: semantic_view, label: Product performance Semantic View, description: "Snowflake semantic definitions for product sales, units sold, and flavor performance.", snowflake_object: "DINO_EGG_ANALYTICS.PRODUCT.PRODUCT_PERFORMANCE", iri: "https://data.example.invalid/snowflake/semantic-views/product-performance"}
+    product-performance-semantic-view: {type: semantic_view, label: "Product performance Semantic View", description: "Snowflake semantic definitions for product sales, units sold, and flavor performance.", snowflake_object: "DINO_EGG_ANALYTICS.PRODUCT.PRODUCT_PERFORMANCE", iri: "https://data.example.invalid/snowflake/semantic-views/product-performance"}
     reconciliation-result: {type: document, label: Reconciliation result}
     close-report: {type: document, label: Monthly finance close report}
     close-event-2026-11: {type: event, label: November finance close approved}
