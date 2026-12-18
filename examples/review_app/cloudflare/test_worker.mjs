@@ -37,7 +37,10 @@ test("Workers AI creates an additive nested YAML draft from document text", asyn
     ai: {
       async run(model, input) {
         modelInput = { model, input };
-        return { response: `ontology:\n  predicates:\n    RECORDED_IN: {description: A record belongs to a source}\n  nodes:\n    uploaded-sales-note: {type: document, label: Uploaded sales note}\n    uploaded-store: {type: store, label: Uploaded store}\n    recorded-sales-workflow: {type: workflow, label: Record sales}\n    record-sales-step: {type: process_step, label: Record sales}\n  triples:\n    - {s: uploaded-sales-note, p: RECORDED_IN, o: uploaded-store}\n  workflows:\n    recorded-sales-workflow:\n      label: Record sales\n      steps:\n        - {id: record-sales-step, next: [end]}\n` };
+        return { output: [
+          { type: "reasoning", summary: [] },
+          { type: "message", content: [{ type: "output_text", text: `ontology:\n  predicates:\n    RECORDED_IN: {description: A record belongs to a source}\n  nodes:\n    uploaded-sales-note: {type: document, label: Uploaded sales note}\n    uploaded-store: {type: store, label: Uploaded store}\n    recorded-sales-workflow: {type: workflow, label: Record sales}\n    record-sales-step: {type: process_step, label: Record sales}\n  triples:\n    - {s: uploaded-sales-note, p: RECORDED_IN, o: uploaded-store}\n  workflows:\n    recorded-sales-workflow:\n      label: Record sales\n      steps:\n        - {id: record-sales-step, next: [end]}\n` }] },
+        ] };
       },
     },
     template,
@@ -47,11 +50,50 @@ test("Workers AI creates an additive nested YAML draft from document text", asyn
     sourceName: "sales-note.txt",
   });
   assert.equal(modelInput.model, "@cf/ibm-granite/granite-4.0-h-micro");
-  assert.equal(modelInput.input.messages[0].content, generationGuidelines);
+  assert.ok(modelInput.input.messages[0].content.startsWith(generationGuidelines));
+  assert.match(modelInput.input.messages[0].content, /CALLER MODE: editor-additive/);
   assert.match(modelInput.input.messages[1].content, /sales-note\.txt/);
   assert.match(modelInput.input.messages[1].content, /The uploaded note says sales/);
   assert.match(result.yaml, /uploaded-sales-note/);
   assert.deepEqual(result.added, { predicates: 1, nodes: 4, triples: 1, workflows: 1 });
+});
+
+test("ontology generation extracts text from legacy Workers AI choices responses", async () => {
+  const template = await readFile(new URL("../../trikedb_ontology_template.yaml", import.meta.url), "utf8");
+  let calls = 0;
+  const yaml = `ontology:\n  predicates:\n    RECORDED_IN: {description: A record belongs to a source}\n  nodes:\n    uploaded-note: {type: document, label: Uploaded note}\n    uploaded-store: {type: store, label: Uploaded store}\n  triples:\n    - {s: uploaded-note, p: RECORDED_IN, o: uploaded-store}\n`;
+  const result = await generateOntologyDraft({
+    ai: { async run() { calls += 1; return { id: "response-id", choices: [{ text: yaml, finish_reason: "stop" }] }; } },
+    template,
+    guidelines: generationGuidelines,
+    workspace: accounting,
+    documentText: "The uploaded note records sales for the store.",
+    sourceName: "sales-note.txt",
+  });
+  assert.ok(calls >= 1);
+  assert.match(result.yaml, /uploaded-note/);
+});
+
+test("GPT-OSS uses Responses API with low reasoning and extracts its text output", async () => {
+  const template = await readFile(new URL("../../trikedb_ontology_template.yaml", import.meta.url), "utf8");
+  let requestInput;
+  const yaml = `ontology:\n  predicates:\n    RECORDED_IN: {description: A record belongs to a source}\n  nodes:\n    uploaded-note: {type: document, label: Uploaded note}\n    uploaded-store: {type: store, label: Uploaded store}\n  triples:\n    - {s: uploaded-note, p: RECORDED_IN, o: uploaded-store}\n`;
+  const result = await generateOntologyDraft({
+    ai: { async run(_model, input) {
+      requestInput = input;
+      return { output: [{ type: "message", content: [{ type: "output_text", text: yaml }] }] };
+    } },
+    model: "@cf/openai/gpt-oss-20b",
+    template,
+    guidelines: generationGuidelines,
+    workspace: accounting,
+    documentText: "The uploaded note records sales for the store.",
+    sourceName: "sales-note.txt",
+  });
+  assert.ok(Array.isArray(requestInput.input));
+  assert.equal(requestInput.reasoning.effort, "low");
+  assert.equal(requestInput.messages, undefined);
+  assert.match(result.yaml, /uploaded-note/);
 });
 
 test("document generation chunks long sources and deduplicates overlapping facts", async () => {
@@ -72,6 +114,17 @@ test("document generation chunks long sources and deduplicates overlapping facts
   triples:
     - {s: uploaded-note, p: RECORDED_IN, o: uploaded-store}
 ` };
+        if (calls === 3) return { response: `ontology:
+  predicates:
+    RECORDED_IN: {description: A record belongs to a source}
+  nodes:
+    uploaded-note: {type: document, label: Uploaded note}
+    second-note: {type: document, label: Second note}
+    uploaded-store: {type: store, label: Uploaded store}
+  triples:
+    - {s: uploaded-note, p: RECORDED_IN, o: uploaded-store}
+    - {s: second-note, p: RECORDED_IN, o: uploaded-store}
+` };
         return { response: `ontology:
   predicates:
     RECORDED_IN: {description: A record belongs to a source}
@@ -90,10 +143,11 @@ test("document generation chunks long sources and deduplicates overlapping facts
     documentText: "A".repeat(4_500),
     sourceName: "long-source.txt",
   });
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.match(prompts[0][1].content, /complete TrikeDB YAML pattern template/i);
   assert.match(prompts[0][0].content, /Example source:/);
   assert.match(prompts[1][1].content, /uploaded-note/);
+  assert.match(prompts[2][1].content, /Review mode: compare every generated fact with the source document/);
   assert.deepEqual(result.added, { predicates: 1, nodes: 3, triples: 2, workflows: 0 });
 });
 
@@ -101,7 +155,15 @@ test("the generation API checks origin, model binding, and source length", async
   const template = await readFile(new URL("../../trikedb_ontology_template.yaml", import.meta.url), "utf8");
   const aiEnv = {
     ...env,
-    AI: { async run() { return { response: "ontology: {}" }; } },
+    AI: { async run() { return { response: `ontology:
+  predicates:
+    RECORDED_IN: {description: A record belongs to a source}
+  nodes:
+    source-note: {type: document, label: Source note}
+    source-store: {type: store, label: Source store}
+  triples:
+    - {s: source-note, p: RECORDED_IN, o: source-store}
+` }; } },
     ASSETS: { async fetch(request) {
       if (new URL(request.url).pathname === "/ontology-generation-template.yaml") return new Response(template);
       if (new URL(request.url).pathname === "/ontology-generation-guidelines.md") return new Response(generationGuidelines);

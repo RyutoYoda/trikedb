@@ -87,18 +87,11 @@ need them:
 
 Want a deployable visual editor with workspace selection and YAML diff review?
 See the fictional [ontology editor example](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md).
-Try the [Cloudflare Worker editor](https://trikedb-ontology-editor-demo.r-libra6788.workers.dev/)
-below. It uses fictional Dinosaur Egg data and supports editing, YAML diff
-preview, and GitHub App draft PRs. The live demo is private behind Cloudflare
-Access.
 
 <p align="center">
   <a href="https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md">
     <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/edit_ontology.png" width="1000" alt="TrikeDB ontology editor showing a branching workflow with connected steps" />
   </a>
-</p>
-<p align="center">
-  <a href="https://trikedb-ontology-editor-demo.r-libra6788.workers.dev/">Open the live Cloudflare Worker editor demo ↗</a>
 </p>
 
 ```bash

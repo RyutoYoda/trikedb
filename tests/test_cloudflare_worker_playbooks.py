@@ -542,7 +542,7 @@ def test_worker_serves_modern_mcp_discovery_and_cacheable_tools_list(tmp_path):
     assert result["resultType"] == "complete"
     assert "2026-07-28" in result["supportedVersions"]
     assert result["capabilities"] == {"tools": {}}
-    assert result["_meta"]["io.modelcontextprotocol/serverInfo"]["version"] == "2.2.5"
+    assert result["_meta"]["io.modelcontextprotocol/serverInfo"]["version"] == entry.TRIKEDB_VERSION
 
     tool_list = _modern_request("tools/list", rpc_id=2)
     response = asyncio.run(worker.fetch(MCPHttpRequest(
@@ -634,6 +634,7 @@ def test_worker_keeps_legacy_initialize_compatibility_over_http(tmp_path):
     assert response.status == 200
     assert result["protocolVersion"] == "2025-11-25"
     assert "resultType" not in result
+    assert result["serverInfo"]["version"] == entry.TRIKEDB_VERSION
 
 
 def test_worker_ledger_identity_is_hashed_and_dev_open_is_shared():

@@ -14,6 +14,33 @@ def main():
         page = browser.new_page(viewport={"width": 1500, "height": 1000}, locale="ja-JP")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        generated_yaml = """ontology:
+  predicates: {}
+  nodes:
+    sample-product:
+      type: product
+      label: Sample product
+  triples: []
+  workflows: {}
+"""
+
+        def mock_generation(route):
+            if route.request.url.endswith("/api/ontology/generator-status"):
+                route.fulfill(json={
+                    "enabled": True,
+                    "models": [{"id": "test-model", "label": "Test model"}],
+                    "default_model": "test-model",
+                })
+            elif route.request.url.endswith("/api/ontology/generate"):
+                route.fulfill(json={
+                    "yaml": generated_yaml,
+                    "model": "test-model",
+                    "added": {"predicates": 0, "nodes": 1, "triples": 0, "workflows": 0},
+                })
+            else:
+                route.continue_()
+
+        page.route("**/api/ontology/**", mock_generation)
         page.goto(
             os.environ.get("REVIEW_APP_URL", "http://127.0.0.1:8765/"),
             wait_until="domcontentloaded",
@@ -35,6 +62,32 @@ def main():
         assert workspace.is_visible()
         assert workspace.locator("option").count() == 9
         assert workspace.input_value() == "accounting"
+
+        # A completed generation is a browser draft immediately, and survives
+        # a reload so closing the modal or refreshing cannot discard the work.
+        page.locator("#generate-ontology-open").wait_for(state="visible")
+        page.locator("#generate-ontology-open").click()
+        page.locator("#generation-files").set_input_files({
+            "name": "source.md", "mimeType": "text/markdown",
+            "buffer": b"A sample product is available.",
+        })
+        page.locator("#generation-run").click()
+        page.wait_for_function("""() => {
+          const saved = JSON.parse(localStorage.getItem('trikedb-review-example:accounting'));
+          return saved?.generated_yaml?.includes('sample-product');
+        }""")
+        saved = page.evaluate(
+            "JSON.parse(localStorage.getItem('trikedb-review-example:accounting'))"
+        )
+        assert saved["source"] == "source.md"
+        assert len(saved["reason"]) >= 5
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_function("document.querySelector('#change-count').textContent === '1'")
+        page.locator("#review").click()
+        assert page.locator("#review-dialog").is_visible()
+        assert "test-model" in page.locator("#review-intro").inner_text()
+        assert page.locator("#preview").is_enabled()
+        page.locator("#review-dialog [data-close='review-dialog']").click()
 
         page.locator("#section-workflows").click()
         page.locator(".step-wrap .card").first.wait_for()

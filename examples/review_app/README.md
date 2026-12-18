@@ -162,7 +162,9 @@ and local environment files are ignored by Git.
 ### Generate a YAML draft from a document
 
 The editor can extract text from `.md`, `.txt`, `.csv`, `.docx`, and `.xlsx`
-files and ask Cloudflare Workers AI for an additive ontology YAML draft. For
+files and ask Cloudflare Workers AI for an additive ontology YAML draft. This
+is a preview feature: output quality and completeness are not guaranteed.
+Review every generated node, relationship, and workflow against the source. For
 Google Docs, download the document as `.docx` first. The app sends extracted
 text to the selected Workers AI model; it does not upload or retain the original
 file. The draft stays in the browser until the user reviews it and explicitly
@@ -191,10 +193,7 @@ template and format-only few-shot examples, then merges duplicate facts and
 stops on conflicting definitions or any invalid chunk. One file may therefore
 make several sequential model requests. Generated drafts are capped at 80
 nodes, 160 relationships, and 120 KB. Only additive changes pass the review
-route; edits or deletions to existing definitions are rejected. See
-[`trikedb_quickstart.ipynb`](../trikedb_quickstart.ipynb) for the Google Colab
-example. It uses the same shared generation guidelines through Gemini's OpenAI-compatible
-Chat Completions API, with a Gemini API key stored in Colab Secrets. The editor
-continues to use Cloudflare Workers AI and requires no model API key. The two
-entry points therefore share extraction rules, while their models and providers
-can differ.
+route; edits or deletions to existing definitions are rejected. The Google
+Colab quickstart focuses on defining, querying, searching, and visualizing a
+graph. Document-to-YAML generation is available in this editor and uses
+Cloudflare Workers AI; it does not require a model API key.

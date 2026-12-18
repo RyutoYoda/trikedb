@@ -403,7 +403,7 @@ def handle(message, protocol_version=PROTOCOL_VERSION):
         return _result(rpc_id, {
             "protocolVersion": _negotiated_protocol_version(params),
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": SERVER_NAME, "version": "0.1.0"},
+            "serverInfo": {"name": SERVER_NAME, "version": TRIKEDB_VERSION},
             # Instructions reach the model before any tool call. Say what
             # the graph covers and how to approach it; the sample text
             # below is about the demo graph, so replace it with yours.

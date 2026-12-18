@@ -152,9 +152,18 @@ export function validateGraph(graph) {
   for (const edge of graph.triples) {
     const literalObject = edge?.rdf_terms?.o?.kind === "literal"
       && String(edge.rdf_terms.o.value) === String(edge.o);
-    if (!Object.hasOwn(graph.ontology.predicates, edge.p)
-        || (!graph.nodes[edge.s] && !Object.hasOwn(graph.workflows, edge.s) && !ids.has(edge.s))
-        || (!literalObject && !graph.nodes[edge.o] && !Object.hasOwn(graph.workflows, edge.o) && !ids.has(edge.o))) throw new Error("Invalid relationship endpoint");
+    if (!Object.hasOwn(graph.ontology.predicates, edge.p)) {
+      throw new Error(`Triple predicate ${JSON.stringify(edge.p)} is not declared`);
+    }
+    if (!graph.nodes[edge.s] && !Object.hasOwn(graph.workflows, edge.s) && !ids.has(edge.s)) {
+      throw new Error(`Triple subject ${JSON.stringify(edge.s)} is not a declared node, workflow, or workflow step`);
+    }
+    if (edge?.rdf_terms?.o?.kind === "literal" && !literalObject) {
+      throw new Error("RDF literal value must match triple object o");
+    }
+    if (!literalObject && !graph.nodes[edge.o] && !Object.hasOwn(graph.workflows, edge.o) && !ids.has(edge.o)) {
+      throw new Error(`Triple object ${JSON.stringify(edge.o)} is not a declared node, workflow, workflow step, or typed RDF literal`);
+    }
   }
   for (const workflow of Object.values(graph.workflows)) {
     const local = new Set((workflow.steps || []).map((step) => step.id));

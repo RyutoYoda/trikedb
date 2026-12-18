@@ -85,15 +85,11 @@ RDFスナップショットも出力できます。[仮想グラフの説明](ht
 
 ワークスペース選択とYAML差分確認ができるデプロイ可能な編集画面は、架空データを使う
 [オントロジーエディターの例](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md)を参照。
-下の[Cloudflare Worker公開デモ](https://trikedb-ontology-editor-demo.r-libra6788.workers.dev/)で、架空のDinosaur Eggデータを編集し、YAML差分を確認できます。GitHubへのPR保存には認証設定が必要なため、この公開デモでは無効です。
 
 <p align="center">
   <a href="https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md">
     <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/edit_ontology.png" width="1000" alt="分岐するワークフローと工程間の矢印を表示した TrikeDB オントロジー編集画面" />
   </a>
-</p>
-<p align="center">
-  <a href="https://trikedb-ontology-editor-demo.r-libra6788.workers.dev/">Cloudflare Workerの編集UIを開く ↗</a>
 </p>
 
 ```bash

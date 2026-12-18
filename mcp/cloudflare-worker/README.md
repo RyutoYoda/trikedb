@@ -94,9 +94,9 @@ authenticated email gets a separate ledger scope. A shared bearer token gives
 its holders a shared scope. Do not use
 `DEV_OPEN` for private workflows or a public route with D1 enabled.
 
-This Worker uses the published `trikedb` package. After TrikeDB 2.2.5 is
-published, regenerate the Worker dependency lock so its Pyodide lock resolves
-that release before deploying this feature.
+This Worker uses the published `trikedb` package. When upgrading it, regenerate
+the Worker dependency lock so the Pyodide build resolves the intended release
+before deploying.
 
 A shared token is suitable only when every caller can securely store and
 send the same secret. ChatGPT's custom MCP setup now offers authentication
