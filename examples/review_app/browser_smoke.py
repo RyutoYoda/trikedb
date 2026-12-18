@@ -16,7 +16,7 @@ def main():
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(
             os.environ.get("REVIEW_APP_URL", "http://127.0.0.1:8765/"),
-            wait_until="networkidle",
+            wait_until="domcontentloaded",
         )
 
         response = page.request.get(f"{page.url.rstrip('/')}/api/state")
