@@ -18,6 +18,7 @@ import posixpath
 import re
 import secrets
 import tempfile
+import threading
 import time
 from urllib.parse import quote
 from importlib.metadata import version
@@ -56,8 +57,21 @@ PLAYBOOK_FILE = re.compile(r"^(?!/)(?!.*(?:^|/)\.\.(?:/|$))[A-Za-z0-9_./-]+\.md$
 yaml = YAML(typ="rt")
 yaml.preserve_quotes = True
 yaml.width = 120
+YAML_LOCK = threading.RLock()
 app = FastAPI(title="TrikeDB ontology editor example", docs_url=None, redoc_url=None)
 logger = logging.getLogger(__name__)
+
+
+def load_yaml(text: str):
+    """Load YAML through the shared round-trip parser without thread races."""
+    with YAML_LOCK:
+        return yaml.load(text)
+
+
+def dump_yaml(document, stream) -> None:
+    """Serialize YAML through the shared round-trip parser without thread races."""
+    with YAML_LOCK:
+        yaml.dump(document, stream)
 
 
 def _graph_sections(document: dict) -> tuple[dict, bool]:
@@ -436,7 +450,7 @@ def _selected_graph_path(workspace: str | None) -> tuple[str, dict[str, str]]:
     if not workspace:
         return manifest_path, {}
     manifest_text, _, _ = canonical(manifest_path)
-    entries = _workspace_entries(yaml.load(manifest_text))
+    entries = _workspace_entries(load_yaml(manifest_text))
     if not entries:
         raise HTTPException(400, "This graph does not define workspaces")
     key = workspace
@@ -478,7 +492,7 @@ def _text(value: object, name: str, limit: int = 200) -> str:
 
 
 def _playbook_paths(original: str, proposal: Proposal | None = None) -> set[str]:
-    document = yaml.load(original)
+    document = load_yaml(original)
     sections, _ = _graph_sections(document) if isinstance(document, dict) else ({}, False)
     nodes = sections.get("nodes", {})
     triples = sections.get("triples", [])
@@ -564,7 +578,7 @@ def _playbook_content_changes(proposal: Proposal) -> dict[str, str]:
 
 
 def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str, str] | None = None) -> str:
-    document = yaml.load(original)
+    document = load_yaml(original)
     if not isinstance(document, dict):
         raise HTTPException(409, "Graph YAML must be a mapping")
     sections, _ = _graph_sections(document)
@@ -792,7 +806,7 @@ def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str
             raise HTTPException(400, "Unsupported operation")
     _nest_graph_document(document)
     buffer = io.StringIO()
-    yaml.dump(document, buffer)
+    dump_yaml(document, buffer)
     updated = buffer.getvalue()
     if playbook_files is None:
         paths = _playbook_paths(updated)
@@ -818,7 +832,7 @@ def apply_operations(original: str, proposal: Proposal, playbook_files: dict[str
                 skill = graph.node(node_id)
                 if skill.get("type") == "skill":
                     _read_skill_source(skill, graph.path)
-            candidate_doc = yaml.load(updated)
+            candidate_doc = load_yaml(updated)
             candidate_sections, _ = _graph_sections(candidate_doc)
             for workflow_id in candidate_sections.get("workflows") or {}:
                 _definition(graph, workflow_id)
@@ -934,7 +948,7 @@ def state(request: Request):
         require_editor(request)
     manifest_path = REPO_FILE if configured() else GRAPH.name
     manifest_text, _, _ = canonical(manifest_path)
-    entries = _workspace_entries(yaml.load(manifest_text))
+    entries = _workspace_entries(load_yaml(manifest_text))
     workspace = request.query_params.get("workspace")
     if not workspace:
         workspace = next(iter(entries), None)
@@ -943,7 +957,7 @@ def state(request: Request):
     else:
         graph_path = manifest_path
     original, sha, token = canonical(graph_path)
-    parsed = _editor_graph(yaml.load(original))
+    parsed = _editor_graph(load_yaml(original))
     playbook_files = _load_playbook_files(
         _playbook_paths(original), token, graph_path=graph_path,
         workspace_scoped=bool(workspace),
@@ -1154,7 +1168,7 @@ def prepared_suggestion(request: Request, number: int, comment_id: int):
             graph = TrikeDB(candidate, validate_on_load=True)
             from trikedb.agent_workflow import _definition
 
-            candidate_doc = yaml.load(updated)
+            candidate_doc = load_yaml(updated)
             candidate_sections, _ = _graph_sections(candidate_doc)
             for workflow_id in candidate_sections.get("workflows") or {}:
                 _definition(graph, workflow_id)
