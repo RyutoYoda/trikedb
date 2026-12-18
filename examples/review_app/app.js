@@ -6,6 +6,7 @@ import {
   relationLabel,
   suggestedNodeType,
 } from "/editor-domain.js";
+import { unzipSync } from "/libs/fflate.js";
 
 const NODE_TYPE_LABELS = {
   concept: "typeConcept", service: "typeService", system: "typeSystem",
@@ -26,6 +27,9 @@ let state,
   pendingNodeRelation = null,
   draftBaseSha = "",
   previewHash = "",
+  generatedYamlDraft = "",
+  generatedDraftSummary = "",
+  generationSourceName = "",
   editorToken = "";
 let language =
   localStorage.getItem("trikedb-review-language") ||
@@ -39,6 +43,25 @@ const messages = {
     graphContent: "GRAPH CONTENT",
     explore: "Explore and edit",
     search: "Search names or IDs",
+    generateOntology: "Generate ontology from a file (Preview)",
+    generateCaps: "AI DRAFT",
+    generateHelp: "Upload Markdown, text, CSV, DOCX (Google Docs export), or Excel XLSX. Long documents are split into chunks and can make several model requests. Extracted text is sent to Cloudflare Workers AI and is not stored by this app. Avoid sensitive or personal information.",
+    generateFiles: "Source files",
+    generateModel: "Model",
+    generateRun: "Generate YAML draft",
+    useGeneratedDraft: "Review this YAML draft",
+    downloadYaml: "Download YAML",
+    generateModelNote: "Workers AI includes 10,000 free Neurons per account per day. Usage beyond it requires a Paid plan and is billed.",
+    generateNoFiles: "Choose at least one supported file.",
+    generateExistingDraft: "Review or discard the current editor changes before generating a file draft.",
+    generateFileType: "Supported files: .md, .txt, .csv, .docx, .xlsx",
+    generateSummary: "Added {predicates} predicates, {nodes} nodes, {triples} relationships, and {workflows} workflows with {model}.",
+    generateBusy: "Reading files and generating a draft…",
+    generateLimit: "Files must total at most 5 MB and extracted text must stay under 20,000 characters.",
+    generateFailed: "Could not generate a YAML draft.",
+    generateDownloadName: "ontology-draft.yaml",
+    generateReviewIntro: "AI generated an additive YAML draft. Review the full diff before creating a draft PR.",
+    generateCleared: "The AI draft was cleared because you started a manual edit.",
     workflows: "Workflows",
     nodesRelations: "Nodes and relations",
     playbooks: "Playbooks & Skills",
@@ -234,6 +257,25 @@ const messages = {
     graphContent: "グラフの内容",
     explore: "追加・編集",
     search: "名前・IDで検索",
+    generateOntology: "ファイルからオントロジーを生成（プレビュー）",
+    generateCaps: "AIの下書き",
+    generateHelp: "Markdown、テキスト、CSV、DOCX（Google Docsからエクスポート）、Excel XLSXをアップロードできます。長い文書は分割して処理するため、モデルを複数回呼び出すことがあります。抽出したテキストはCloudflare Workers AIに送信され、このアプリには保存されません。機密情報や個人情報は含めないでください。",
+    generateFiles: "元ファイル",
+    generateModel: "モデル",
+    generateRun: "YAML案を生成",
+    useGeneratedDraft: "このYAML案をレビュー",
+    downloadYaml: "YAMLをダウンロード",
+    generateModelNote: "Workers AIにはアカウントごとに1日10,000 Neuronsの無料枠があります。超過分はPaidプランで課金されます。",
+    generateNoFiles: "対応ファイルを1つ以上選んでください。",
+    generateExistingDraft: "ファイルから生成する前に、編集中の変更をレビューするか破棄してください。",
+    generateFileType: "対応形式：.md、.txt、.csv、.docx、.xlsx",
+    generateSummary: "{model}で、述語{predicates}件、ノード{nodes}件、関係{triples}件、ワークフロー{workflows}件を追加しました。",
+    generateBusy: "ファイルを読み取り、YAML案を生成しています…",
+    generateLimit: "ファイル合計は5 MB以下、抽出テキストは20,000文字以下にしてください。",
+    generateFailed: "YAML案を生成できませんでした。",
+    generateDownloadName: "ontology-draft.yaml",
+    generateReviewIntro: "AIが追加用のYAML案を作成しました。ドラフトPRの前に差分全体を確認してください。",
+    generateCleared: "手動編集を始めたため、AIのYAML案をクリアしました。",
     workflows: "ワークフロー",
     nodesRelations: "ノード・関係",
     playbooks: "Playbook・Skill",
@@ -759,7 +801,7 @@ function saveDraft() {
     }),
   );
   clearPreview();
-  $("change-count").textContent = draft.length;
+  $("change-count").textContent = generatedYamlDraft ? 1 : draft.length;
   $("undo").disabled = $("undo-change").disabled = !draft.length;
   $("redo").disabled = !redoDraft.length;
   $("publish").disabled = true;
@@ -792,6 +834,11 @@ function addChanges(changes) {
   if (draft.length + changes.length > 30) {
     status("A draft can contain at most 30 changes.");
     return false;
+  }
+  if (generatedYamlDraft) {
+    generatedYamlDraft = "";
+    generatedDraftSummary = "";
+    status(t("generateCleared"));
   }
   draft.push(...changes);
   redoDraft = [];
@@ -1715,6 +1762,9 @@ async function load() {
       `${state.file} · ${state.publishing ? t("githubBadge") : t("sourceBadge")}`;
     draft = [];
     redoDraft = [];
+    generatedYamlDraft = "";
+    generatedDraftSummary = "";
+    generationSourceName = "";
     loadDraft();
     render();
     status(
@@ -1744,17 +1794,217 @@ async function api(path, body) {
     throw new Error(result.detail || `Request failed (${response.status})`);
   return result;
 }
+const GENERATION_MAX_FILE_BYTES = 5 * 1024 * 1024;
+const GENERATION_MAX_TEXT = 20_000;
+function parseXml(bytes, name) {
+  const document = new DOMParser().parseFromString(new TextDecoder().decode(bytes), "application/xml");
+  if (document.querySelector("parsererror")) throw new Error(`Could not read Excel ${name}`);
+  return document;
+}
+function xmlElements(root, name) {
+  return [...root.getElementsByTagName("*")].filter((element) => element.localName === name);
+}
+function excelCellValue(cell, sharedStrings) {
+  const type = cell.getAttribute("t");
+  const value = xmlElements(cell, "v")[0]?.textContent ?? "";
+  if (type === "s") return sharedStrings[Number(value)] ?? "";
+  if (type === "inlineStr") return xmlElements(cell, "is")[0]?.textContent ?? "";
+  if (type === "b") return value === "1" ? "TRUE" : "FALSE";
+  return value;
+}
+function columnIndex(reference) {
+  const letters = reference.match(/^[A-Z]+/i)?.[0]?.toUpperCase() || "A";
+  return [...letters].reduce((value, letter) => value * 26 + letter.charCodeAt(0) - 64, 0) - 1;
+}
+function extractExcel(arrayBuffer) {
+  let expandedBytes = 0;
+  let fileCount = 0;
+  const files = unzipSync(new Uint8Array(arrayBuffer), {
+    filter(entry) {
+      fileCount += 1;
+      expandedBytes += entry.originalSize;
+      if (fileCount > 2_000 || expandedBytes > 10 * 1024 * 1024) {
+        throw new Error("Excel workbook expands beyond the 10 MB safety limit");
+      }
+      return true;
+    },
+  });
+  const get = (path) => files[path] ? parseXml(files[path], path) : null;
+  const workbook = get("xl/workbook.xml");
+  const relationships = get("xl/_rels/workbook.xml.rels");
+  if (!workbook || !relationships) throw new Error("This file is not a supported .xlsx workbook");
+  const targets = new Map(xmlElements(relationships, "Relationship").map((entry) => [entry.getAttribute("Id"), entry.getAttribute("Target")]));
+  const sharedStringsDoc = get("xl/sharedStrings.xml");
+  const sharedStrings = sharedStringsDoc
+    ? xmlElements(sharedStringsDoc, "si").map((entry) => xmlElements(entry, "t").map((text) => text.textContent).join(""))
+    : [];
+  const sheets = [];
+  for (const sheet of xmlElements(workbook, "sheet")) {
+    const relationId = sheet.getAttribute("r:id") || sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+    const target = targets.get(relationId);
+    if (!target) continue;
+    const path = target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
+    const document = get(path);
+    if (!document) continue;
+    const rows = [];
+    for (const row of xmlElements(document, "row")) {
+      const cells = [];
+      for (const cell of xmlElements(row, "c")) cells[columnIndex(cell.getAttribute("r") || "A1")] = excelCellValue(cell, sharedStrings);
+      rows.push(cells.map((value) => String(value ?? "").replace(/[\t\r\n]+/g, " ")).join("\t"));
+    }
+    sheets.push(`### Sheet: ${sheet.getAttribute("name") || "Sheet"}\n${rows.join("\n")}`);
+  }
+  if (!sheets.length) throw new Error("No readable sheets were found in the Excel workbook");
+  return sheets.join("\n\n");
+}
+function validateCompressedDocument(arrayBuffer) {
+  let expandedBytes = 0;
+  let fileCount = 0;
+  unzipSync(new Uint8Array(arrayBuffer), {
+    filter(entry) {
+      fileCount += 1;
+      expandedBytes += entry.originalSize;
+      if (fileCount > 2_000 || expandedBytes > 10 * 1024 * 1024) {
+        throw new Error("DOCX expands beyond the 10 MB safety limit");
+      }
+      return false;
+    },
+  });
+}
+async function extractDocument(file) {
+  const extension = file.name.split(".").at(-1).toLowerCase();
+  if (!["md", "markdown", "txt", "csv", "docx", "xlsx"].includes(extension)) {
+    throw new Error(`${file.name}: ${t("generateFileType")}`);
+  }
+  if (file.size > GENERATION_MAX_FILE_BYTES) throw new Error(`${file.name}: ${t("generateLimit")}`);
+  if (extension === "docx") {
+    if (!window.mammoth) throw new Error("DOCX reader did not load");
+    const arrayBuffer = await file.arrayBuffer();
+    validateCompressedDocument(arrayBuffer);
+    const result = await window.mammoth.extractRawText({ arrayBuffer });
+    return result.value;
+  }
+  if (extension === "xlsx") return extractExcel(await file.arrayBuffer());
+  return file.text();
+}
+function openOntologyGenerator() {
+  $("generation-error").textContent = "";
+  $("generation-result-wrap").hidden = true;
+  $("generation-use").hidden = true;
+  if (draft.length) {
+    $("generation-error").textContent = t("generateExistingDraft");
+  }
+  $("generate-ontology-dialog").showModal();
+}
+async function loadGeneratorStatus() {
+  try {
+    const response = await fetch("/api/ontology/generator-status", { cache: "no-store" });
+    if (!response.ok) return;
+    const result = await response.json();
+    $("generate-ontology-open").hidden = !result.enabled;
+    if (!result.enabled) return;
+    const select = $("generation-model");
+    select.replaceChildren(...result.models.map((model) => {
+      const option = item("option", "", model.label);
+      option.value = model.id;
+      option.selected = model.id === result.default_model;
+      return option;
+    }));
+    $("generation-model-note").textContent = t("generateModelNote");
+    $("generation-files-note").textContent = t("generateFileType");
+  } catch { $("generate-ontology-open").hidden = true; }
+}
+$("generate-ontology-open").addEventListener("click", openOntologyGenerator);
+$("generation-files").addEventListener("change", () => {
+  const files = [...$("generation-files").files];
+  $("generation-error").textContent = "";
+  $("generation-result-wrap").hidden = true;
+  $("generation-use").hidden = true;
+  generatedYamlDraft = "";
+  generatedDraftSummary = "";
+  $("generation-files-note").textContent = files.length
+    ? `${files.length} file${files.length === 1 ? "" : "s"} · ${files.map((file) => file.name).join(", ")}`
+    : t("generateFileType");
+});
+$("generation-run").addEventListener("click", async () => {
+  const files = [...$("generation-files").files];
+  $("generation-error").textContent = "";
+  $("generation-result-wrap").hidden = true;
+  $("generation-use").hidden = true;
+  if (!files.length) { $("generation-error").textContent = t("generateNoFiles"); return; }
+  if (files.length > 10 || files.reduce((sum, file) => sum + file.size, 0) > GENERATION_MAX_FILE_BYTES) {
+    $("generation-error").textContent = t("generateLimit");
+    return;
+  }
+  if (draft.length) { $("generation-error").textContent = t("generateExistingDraft"); return; }
+  const button = $("generation-run");
+  button.disabled = true;
+  const originalLabel = button.textContent;
+  button.textContent = t("generateBusy");
+  try {
+    const sections = await Promise.all(files.map(async (file) => `--- ${file.name.slice(0, 240)} ---\n${await extractDocument(file)}`));
+    const documentText = sections.join("\n\n");
+    if (!documentText.trim() || documentText.length > GENERATION_MAX_TEXT) throw new Error(t("generateLimit"));
+    const result = await api("/api/ontology/generate", {
+      workspace: state.workspace,
+      model: $("generation-model").value,
+      source_name: files.map((file) => file.name).join(", ").slice(0, 240),
+      document_text: documentText,
+    });
+    generatedYamlDraft = result.yaml;
+    generationSourceName = files.map((file) => file.name).join(", ").slice(0, 240);
+    const count = result.added || {};
+    generatedDraftSummary = t("generateSummary")
+      .replace("{predicates}", count.predicates || 0)
+      .replace("{nodes}", count.nodes || 0)
+      .replace("{triples}", count.triples || 0)
+      .replace("{workflows}", count.workflows || 0)
+      .replace("{model}", result.model || $("generation-model").value);
+    $("generation-result-summary").textContent = generatedDraftSummary;
+    $("generation-result").textContent = result.yaml;
+    $("generation-result-wrap").hidden = false;
+    $("generation-use").hidden = false;
+    $("change-count").textContent = "1";
+  } catch (error) {
+    $("generation-error").textContent = error.message || t("generateFailed");
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
+});
+$("generation-download").addEventListener("click", () => {
+  if (!generatedYamlDraft) return;
+  const blob = new Blob([generatedYamlDraft], { type: "text/yaml;charset=utf-8" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = t("generateDownloadName");
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+$("generation-use").addEventListener("click", () => {
+  if (!generatedYamlDraft || draft.length) {
+    $("generation-error").textContent = t("generateExistingDraft");
+    return;
+  }
+  draftBaseSha = state.sha;
+  $("source").value = generationSourceName;
+  $("reason").value = language === "ja" ? "アップロードした資料からオントロジー案を作成" : "Generate an ontology draft from uploaded files";
+  $("generate-ontology-dialog").close();
+  openReview();
+});
+function hasDraft() { return Boolean(draft.length || generatedYamlDraft); }
 function proposal() {
   return {
     base_sha: draftBaseSha || state.sha,
     operations: draft,
+    ...(generatedYamlDraft ? { generated_yaml: generatedYamlDraft } : {}),
     source: $("source").value.trim(),
     reason: $("reason").value.trim(),
     ...(state.workspace ? { workspace: state.workspace } : {}),
   };
 }
 function validateProposalInputs() {
-  if (!draft.length) {
+  if (!hasDraft()) {
     $("review-error").textContent = t("missingChanges");
     return false;
   }
@@ -1802,23 +2052,25 @@ $("workspace-filter").addEventListener("change", async (event) => {
   await load();
 });
 function openReview() {
-  if (!draft.length) clearPreview();
-  if (draft.length) $("pr-success").hidden = true;
+  if (!hasDraft()) clearPreview();
+  if (hasDraft()) $("pr-success").hidden = true;
   $("operations").replaceChildren(
-    ...draft.map((change) =>
+    ...(generatedYamlDraft ? [item("p", "", t("generateReviewIntro"))] : draft.map((change) =>
       item(
         "p",
         "",
         `${change.action} ${change.kind}: ${change.id || `${change.s} ${change.p} ${change.o}`}`,
       ),
-    ),
+    )),
   );
-  $("review-intro").textContent = draft.length
+  $("review-intro").textContent = generatedYamlDraft
+    ? generatedDraftSummary
+    : draft.length
     ? `${draft.length} ${t("changeCount")} ${state.file}`
     : t("noChanges");
-  const stale = draft.length && draftBaseSha !== state.sha;
-  $("preview").disabled = !draft.length || stale;
-  $("publish").disabled = !draft.length || !previewHash || !state.publishing;
+  const stale = hasDraft() && draftBaseSha !== state.sha;
+  $("preview").disabled = !hasDraft() || stale;
+  $("publish").disabled = !hasDraft() || !previewHash || !state.publishing;
   $("review-error").textContent = stale ? t("invalidDraft") : "";
   $("review-dialog").showModal();
 }
@@ -1855,6 +2107,9 @@ $("publish").addEventListener("click", async () => {
     await refreshPrStatus();
     draft = [];
     redoDraft = [];
+    generatedYamlDraft = "";
+    generatedDraftSummary = "";
+    generationSourceName = "";
     saveDraft();
     $("publish").disabled = true;
     $("preview").disabled = true;
@@ -1868,6 +2123,9 @@ $("pr-success-close").addEventListener("click", () => $("review-dialog").close()
 $("discard").addEventListener("click", () => {
   draft = [];
   redoDraft = [];
+  generatedYamlDraft = "";
+  generatedDraftSummary = "";
+  generationSourceName = "";
   saveDraft();
   $("review-dialog").close();
   status("Draft discarded.");
@@ -1985,6 +2243,7 @@ $("language").addEventListener("click", () => {
   language = language === "ja" ? "en" : "ja";
   localStorage.setItem("trikedb-review-language", language);
   translatePage();
+  loadGeneratorStatus();
 });
 for (const button of document.querySelectorAll("[data-close]"))
   button.addEventListener("click", () => {
@@ -1994,6 +2253,7 @@ for (const button of document.querySelectorAll("[data-close]"))
 translatePage();
 load();
 setupStatus();
+loadGeneratorStatus();
 fetch("/api/meta", { cache: "no-store" })
   .then((response) => response.json())
   .then((metadata) => {

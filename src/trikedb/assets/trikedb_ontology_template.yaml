@@ -1,0 +1,358 @@
+# A fictional Dinosaur Egg ice cream company example covering TrikeDB's main authoring patterns.
+# The ontology is the document root; predicates, nodes, triples, and workflows live under it.
+# Nodes declare entities; triples connect those entities. Declaring nodes alone does not create relationships.
+# Every predicate used in a triple must be defined under predicates.
+# Section order is flexible. This example uses vocabulary -> resources -> relations -> workflows.
+# Users define predicates as the vocabulary for their graph. Agents can also retrieve relations like READ
+# as context through graph search. TrikeDB integration predicates are HAS_STEP/NEXT_STEP (workflow structure),
+# USES (Skill/MCP association), and READ_PLAYBOOK (Markdown playbook reading enforcement).
+#
+# Runtime actions are ordinary triples with at/by/state/prov attributes, not a separate section.
+# R2RML mappings and SHACL shapes are maintained in standard Turtle files.
+ontology:
+  # Use readable predicate names; set iri to the full IRI when aligning with a standard vocabulary.
+  predicates:
+    HAS_STEP:
+      description: Workflow contains a process step
+    HAS_WORKFLOW:
+      description: Organization performs a workflow
+    HAS_TEAM:
+      description: Company has an organizational team
+    MEMBER_OF:
+      description: Person belongs to a team
+    OWNS:
+      description: Team owns a responsibility
+    SUPPORTS:
+      description: Team supports a workflow
+    PRODUCES:
+      description: Company makes and sells a product
+    NEXT_STEP:
+      description: Process step leads to the next step
+    USES:
+      description: Process step uses a service, MCP server, or Skill
+    WRITES_TO:
+      description: Process step creates or updates data or a document
+    REFERENCES:
+      description: Process step consults a reference
+    FOLLOWS:
+      description: Process step follows a rule or policy
+    READ_PLAYBOOK:
+      description: Playbook that must be read before a workflow starts
+      domain: workflow
+      range: playbook
+    READ:
+      description: Data or document read as input by a process step
+    MAPS_TO:
+      description: RDF graph virtually generated from relational data by an R2RML mapping
+    AFFECTED_BY:
+      description: Change event that affected a resource
+    CORRESPONDS_TO_STEP:
+      iri: "http://purl.org/net/p-plan#correspondsToStep"
+      description: Runtime activity corresponds to a planned process step
+    USED:
+      iri: "http://www.w3.org/ns/prov#used"
+      description: Runtime activity used an input
+    WAS_ASSOCIATED_WITH:
+      iri: "http://www.w3.org/ns/prov#wasAssociatedWith"
+      description: Agent responsible for a runtime activity
+    WAS_GENERATED_BY:
+      iri: "http://www.w3.org/ns/prov#wasGeneratedBy"
+      description: Runtime activity that generated an output
+    VALUE:
+      iri: "http://www.w3.org/ns/prov#value"
+      description: Value stored as an RDF literal
+
+  nodes:
+    # type controls graph colors, node-type filters, and the type shown in the details panel.
+    # label is shown on the graph and as the details heading (defaults to the ID).
+    # description appears in the details panel. This example orders fields as type -> label -> description.
+    # Use short names as YAML references and iri for canonical RDF identifiers.
+    dinosaur-egg:
+      type: company
+      label: Dinosaur Egg
+      description: Fictional company that makes and sells ice cream.
+    sales-team:
+      type: team
+      label: Sales
+    engineering-team:
+      type: team
+      label: Engineering
+    design-team:
+      type: team
+      label: Design
+    marketing-team:
+      type: team
+      label: Marketing
+    product-development-team:
+      type: team
+      label: Product Development
+    sales-representative:
+      type: person
+      label: Sales Representative
+    software-engineer:
+      type: person
+      label: Software Engineer
+    product-designer:
+      type: person
+      label: Product Designer
+    marketer:
+      type: person
+      label: Marketer
+    product-developer:
+      type: person
+      label: Product Developer
+    analyze-product-performance:
+      type: process_step
+      label: Analyze Product Performance
+      description: Query product data through a Snowflake Semantic View and an R2RML virtual RDF graph.
+    new-flavor-launch:
+      type: workflow
+      label: Plan and Launch a New Flavor
+      summary: Review a flavor idea, validate ingredients and allergens, and publish it to the product catalog.
+      tags: [product, quality]
+    review-flavor-idea:
+      type: process_step
+      label: Review Flavor Idea
+      description: Review the product concept, target customers, and launch timing.
+    validate-recipe:
+      type: process_step
+      label: Validate Recipe and Allergens
+      description: Check the recipe, ingredient data, and allergen labeling.
+      # Optional: add agent settings only for steps managed by agent_workflow.
+      agent:
+        outputs: [quality-review-results]
+        gates:
+          - id: allergens-reviewed
+            kind: test
+            description: Verify evidence for ingredient data and allergen labels.
+        affects:
+          - concept: vanilla-comet-product
+            operation: update
+            fields: [description]
+    publish-product:
+      type: process_step
+      label: Publish Product to Catalog
+      description: Publish the validated flavor to the product catalog.
+      # executor pins the tool that runs this step.
+      # The USES triple below also records the MCP server as a graph relation.
+      # parameter_map maps MCP tool argument names to agent_workflow input names.
+      agent:
+        executor:
+          kind: mcp
+          server: product-catalog-mcp
+          tool: publish_product
+          parameter_map:
+            product_id: flavor_id
+    quality-review-results:
+      type: document
+      label: Ingredient and Allergen Review Results
+      description: Review record for the recipe, ingredient data, and allergen labels.
+    product-catalog-mcp:
+      type: mcp_server
+      label: Product Catalog MCP
+      description: Connection for creating, reviewing, and publishing product records.
+    product-catalog-r2rml:
+      type: r2rml_mapping
+      label: Product Catalog R2RML Mapping
+      description: W3C R2RML Turtle mapping that exposes relational product tables as RDF.
+      iri: "https://data.example.invalid/mappings/product-catalog"
+      format: Turtle
+      standard: "https://www.w3.org/TR/r2rml/"
+    product-catalog-virtual-graph:
+      type: virtual_graph
+      label: Product Catalog Virtual RDF Graph
+      description: Logical RDF graph over Snowflake product tables, accessed through R2RML without copying the data.
+      iri: "https://data.example.invalid/graphs/product-catalog"
+    product-performance-semantic-view:
+      type: semantic_view
+      label: Product Sales Semantic View
+      description: Fictional Snowflake Semantic View for product sales volume and trends at Dinosaur Egg.
+      iri: "https://data.example.invalid/snowflake/semantic-views/product-performance"
+      snowflake_object: "DINO_EGG_ANALYTICS.PRODUCT.PRODUCT_PERFORMANCE"
+    company-agent-playbook:
+      type: playbook
+      label: Company-wide Agent Playbook
+      description: Shared guidance for agents used by Dinosaur Egg teams.
+      path: workspace_split/resources/playbooks/company-agent-baseline.md
+      priority: 100
+      scope: global
+    ingredient-data-quality-skill:
+      type: skill
+      label: Ingredient Data Quality Skill
+      description: Procedure for finding missing or conflicting ingredient data.
+      path: workspace_split/resources/skills/data-quality/SKILL.md
+      priority: 70
+    vanilla-comet-product:
+      type: product
+      label: Vanilla Comet
+      description: Fictional vanilla ice cream with cocoa nibs, made by Dinosaur Egg.
+      iri: "https://data.example.invalid/products/vanilla-comet"
+    ingredient-specification:
+      type: document
+      label: Ingredient Data Specification
+      description: How to record ingredient names, quantities, and allergen information.
+    allergen-control-policy:
+      type: rule
+      label: Allergen Labeling Policy
+      description: Review ingredients and manufacturing processes, then apply required allergen labels.
+    ingredient-lot-2042:
+      type: "http://www.w3.org/ns/prov#Entity"
+      label: Ingredient Lot LOT-2042
+      iri: "https://data.example.invalid/ingredients/lots/LOT-2042"
+    recipe-check-run-2042:
+      type: "http://www.w3.org/ns/prov#Activity"
+      iri: "https://data.example.invalid/runs/recipe-check-2042"
+    quality-reviewer:
+      type: "http://www.w3.org/ns/prov#Agent"
+      iri: "https://data.example.invalid/agents/quality-reviewer"
+    recipe-approval-event-2042:
+      type: event
+      label: Recipe Quality Review Completed
+      iri: "https://data.example.invalid/events/recipe-approval-2042"
+
+  triples:
+    # Every relationship is a triple: s/o refer to declared node IDs; p is a declared predicate.
+    # Workflow structure also appears here as HAS_STEP/NEXT_STEP; workflows below adds ordered execution details.
+    # Connect process steps to MCP servers with triples.
+    # The agent.executor on publish-product also pins the tool used on that connection.
+    - s: dinosaur-egg
+      p: HAS_WORKFLOW
+      o: new-flavor-launch
+    - s: dinosaur-egg
+      p: HAS_TEAM
+      o: sales-team
+    - s: dinosaur-egg
+      p: HAS_TEAM
+      o: engineering-team
+    - s: dinosaur-egg
+      p: HAS_TEAM
+      o: design-team
+    - s: dinosaur-egg
+      p: HAS_TEAM
+      o: marketing-team
+    - s: dinosaur-egg
+      p: HAS_TEAM
+      o: product-development-team
+    - s: sales-representative
+      p: MEMBER_OF
+      o: sales-team
+    - s: software-engineer
+      p: MEMBER_OF
+      o: engineering-team
+    - s: product-designer
+      p: MEMBER_OF
+      o: design-team
+    - s: marketer
+      p: MEMBER_OF
+      o: marketing-team
+    - s: product-developer
+      p: MEMBER_OF
+      o: product-development-team
+    - s: product-development-team
+      p: OWNS
+      o: new-flavor-launch
+    - s: sales-team
+      p: SUPPORTS
+      o: new-flavor-launch
+    - s: engineering-team
+      p: SUPPORTS
+      o: new-flavor-launch
+    - s: design-team
+      p: SUPPORTS
+      o: new-flavor-launch
+    - s: marketing-team
+      p: SUPPORTS
+      o: new-flavor-launch
+    - s: dinosaur-egg
+      p: PRODUCES
+      o: vanilla-comet-product
+    - s: validate-recipe
+      p: USES
+      o: ingredient-data-quality-skill
+    - s: publish-product
+      p: USES
+      o: product-catalog-mcp
+    - s: product-catalog-r2rml
+      p: MAPS_TO
+      o: product-catalog-virtual-graph
+    # READ_PLAYBOOK identifies a Markdown playbook that TrikeDB distributes and requires before work.
+    # The legacy name HAS_PLAYBOOK is also recognized when loading older graphs.
+    - s: new-flavor-launch
+      p: READ_PLAYBOOK
+      o: company-agent-playbook
+
+    # READ / WRITES_TO / REFERENCES / FOLLOWS are ordinary graph relations.
+    # Agents can retrieve them from the graph; the predicates alone do not perform or enforce those actions.
+    - s: review-flavor-idea
+      p: READ
+      o: ingredient-lot-2042
+    # READ / REFERENCES declare relationships. They do not execute SQL or connect to an R2RML virtual graph.
+    # The execution host must provide the Snowflake connection and
+    # R2RMLVirtualGraph (see docs/VIRTUAL_GRAPH.md).
+    - s: analyze-product-performance
+      p: READ
+      o: product-performance-semantic-view
+    - s: analyze-product-performance
+      p: READ
+      o: product-catalog-virtual-graph
+    - s: analyze-product-performance
+      p: REFERENCES
+      o: product-catalog-r2rml
+    - s: publish-product
+      p: WRITES_TO
+      o: vanilla-comet-product
+    - s: validate-recipe
+      p: REFERENCES
+      o: ingredient-specification
+    - s: validate-recipe
+      p: FOLLOWS
+      o: allergen-control-policy
+
+    # Runtime actions and change history are recorded as triple attributes.
+    # This prov field is a source note, separate from PROV-O predicates.
+    - s: vanilla-comet-product
+      p: AFFECTED_BY
+      o: recipe-approval-event-2042
+      at: "2026-12-11T10:30:00+09:00"
+      by: quality-reviewer
+      state: approved
+      prov: company-agent-baseline.md#quality-review
+
+    # p is the predicate name declared above. Its standard vocabulary IRI is recorded in the definition.
+    - s: recipe-check-run-2042
+      p: CORRESPONDS_TO_STEP
+      o: validate-recipe
+    - s: recipe-check-run-2042
+      p: USED
+      o: ingredient-lot-2042
+    - s: recipe-check-run-2042
+      p: WAS_ASSOCIATED_WITH
+      o: quality-reviewer
+    - s: quality-review-results
+      p: WAS_GENERATED_BY
+      o: recipe-check-run-2042
+
+    # rdf_terms preserves RDF literals with language tags or datatypes.
+    - s: vanilla-comet-product
+      p: VALUE
+      o: "Contains vanilla, cocoa nibs, eggs, and milk"
+      rdf_terms:
+        o:
+          kind: literal
+          value: "Contains vanilla, cocoa nibs, eggs, and milk"
+          language: en
+
+  # Workflow IDs and step IDs must refer to nodes declared above.
+  # This ordered procedure complements (does not replace) the HAS_STEP / NEXT_STEP triples above.
+  # Every step must also be a node declared above.
+  workflows:
+    new-flavor-launch:
+      steps:
+        - id: analyze-product-performance
+          next: review-flavor-idea
+        - id: review-flavor-idea
+          next: validate-recipe
+        - id: validate-recipe
+          next: publish-product
+        - id: publish-product
+          next: end

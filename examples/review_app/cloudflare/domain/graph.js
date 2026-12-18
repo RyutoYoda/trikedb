@@ -150,9 +150,11 @@ export function applyOperations(original, operations, source) {
 export function validateGraph(graph) {
   const ids = stepIds(graph);
   for (const edge of graph.triples) {
+    const literalObject = edge?.rdf_terms?.o?.kind === "literal"
+      && String(edge.rdf_terms.o.value) === String(edge.o);
     if (!Object.hasOwn(graph.ontology.predicates, edge.p)
         || (!graph.nodes[edge.s] && !Object.hasOwn(graph.workflows, edge.s) && !ids.has(edge.s))
-        || (!graph.nodes[edge.o] && !Object.hasOwn(graph.workflows, edge.o) && !ids.has(edge.o))) throw new Error("Invalid relationship endpoint");
+        || (!literalObject && !graph.nodes[edge.o] && !Object.hasOwn(graph.workflows, edge.o) && !ids.has(edge.o))) throw new Error("Invalid relationship endpoint");
   }
   for (const workflow of Object.values(graph.workflows)) {
     const local = new Set((workflow.steps || []).map((step) => step.id));

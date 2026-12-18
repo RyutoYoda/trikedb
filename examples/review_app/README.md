@@ -158,3 +158,43 @@ scoped Access allow policy, and do not expose the Worker anonymously.
 The build bundles the workspace manifest's YAML files, Markdown resources,
 editor assets, and logo into `dist/`. `dist/`, `node_modules/`, Wrangler state,
 and local environment files are ignored by Git.
+
+### Generate a YAML draft from a document
+
+The editor can extract text from `.md`, `.txt`, `.csv`, `.docx`, and `.xlsx`
+files and ask Cloudflare Workers AI for an additive ontology YAML draft. For
+Google Docs, download the document as `.docx` first. The app sends extracted
+text to the selected Workers AI model; it does not upload or retain the original
+file. The draft stays in the browser until the user reviews it and explicitly
+opens the normal YAML diff / draft PR flow. The model cannot update the graph on
+its own.
+
+The complete `examples/trikedb_ontology_template.yaml` is supplied internally
+as a format reference. Its fictional facts are explicitly excluded as evidence.
+The first-party default is Cloudflare-hosted
+`@cf/ibm-granite/granite-4.0-h-micro`; `@cf/openai/gpt-oss-20b` is also
+available from the model selector. No model API key is needed. Workers AI's
+free allocation is 10,000 Neurons per account per day; overage requires a Paid
+Workers plan and is billed, so monitor usage and keep the Worker behind Access.
+
+To enable this feature in your own deployment, the Wrangler config must include
+the `AI` binding (the example config already does):
+
+```jsonc
+"ai": { "binding": "AI" }
+```
+
+The browser limits each generation to 10 files, 5 MB per file, and 20,000
+extracted characters total. The Worker splits extracted text into overlapping
+4,000-character chunks, sends every chunk with the complete generic YAML
+template and format-only few-shot examples, then merges duplicate facts and
+stops on conflicting definitions or any invalid chunk. One file may therefore
+make several sequential model requests. Generated drafts are capped at 80
+nodes, 160 relationships, and 120 KB. Only additive changes pass the review
+route; edits or deletions to existing definitions are rejected. See
+[`trikedb_quickstart.ipynb`](../trikedb_quickstart.ipynb) for the Google Colab
+example. It uses the same shared generation guidelines through Gemini's OpenAI-compatible
+Chat Completions API, with a Gemini API key stored in Colab Secrets. The editor
+continues to use Cloudflare Workers AI and requires no model API key. The two
+entry points therefore share extraction rules, while their models and providers
+can differ.

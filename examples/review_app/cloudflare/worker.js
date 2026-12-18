@@ -1,5 +1,6 @@
 import { createEditorService } from "./application/editorService.js";
 import { BundledWorkspaceRepository } from "./adapters/bundledWorkspaceRepository.js";
+import { DEFAULT_MODEL, generateOntologyDraft } from "./application/ontologyGenerator.js";
 import {
   appJwt,
   createGithubPublisher,
@@ -130,6 +131,47 @@ export default {
       }
       if (request.method === "GET" && url.pathname === "/api/meta") {
         return json({ version: await new BundledWorkspaceRepository(env.ASSETS, request.url).version() });
+      }
+      if (request.method === "GET" && url.pathname === "/api/ontology/generator-status") {
+        const model = env.ONTOLOGY_GENERATION_DEFAULT_MODEL || DEFAULT_MODEL;
+        return json({
+          enabled: Boolean(env.AI && typeof env.AI.run === "function"),
+          default_model: model,
+          models: [
+            { id: DEFAULT_MODEL, label: "Granite 4.0 Micro · lower usage" },
+            { id: "@cf/openai/gpt-oss-20b", label: "GPT-OSS 20B · larger model" },
+          ],
+          max_document_characters: 20_000,
+        });
+      }
+      if (request.method === "POST" && url.pathname === "/api/ontology/generate") {
+        if (request.headers.get("origin") && request.headers.get("origin") !== url.origin) {
+          return failure(403, "Cross-origin generation refused");
+        }
+        if (!env.AI || typeof env.AI.run !== "function") return failure(503, "Workers AI is not enabled for this Worker");
+        const raw = await request.text();
+        if (raw.length > 65_536) return failure(413, "Generation request is too large");
+        const body = JSON.parse(raw);
+        const model = String(body.model || env.ONTOLOGY_GENERATION_DEFAULT_MODEL || DEFAULT_MODEL);
+        const allowedModels = new Set([DEFAULT_MODEL, "@cf/openai/gpt-oss-20b"]);
+        if (!allowedModels.has(model)) return failure(400, "Choose a supported model from the list");
+        const app = await createApplication(env, request);
+        const workspace = await app.getWorkspace(body.workspace || url.searchParams.get("workspace"));
+        if (!workspace) return failure(400, "Unknown workspace");
+        const templateResponse = await env.ASSETS.fetch(new Request(new URL("/ontology-generation-template.yaml", request.url)));
+        if (!templateResponse.ok) return failure(503, "The TrikeDB YAML template is missing");
+        const guidelinesResponse = await env.ASSETS.fetch(new Request(new URL("/ontology-generation-guidelines.md", request.url)));
+        if (!guidelinesResponse.ok) return failure(503, "The shared ontology-generation guidelines are missing");
+        const result = await generateOntologyDraft({
+          ai: env.AI,
+          model,
+          template: await templateResponse.text(),
+          guidelines: await guidelinesResponse.text(),
+          workspace,
+          documentText: body.document_text,
+          sourceName: body.source_name,
+        });
+        return json(result);
       }
       if (request.method === "GET" && url.pathname === "/api/state") {
         const workspace = await app.getWorkspace(url.searchParams.get("workspace"));

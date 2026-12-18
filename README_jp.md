@@ -54,6 +54,22 @@ git で普通に差分が出て、人間が読めて、エージェントは本�
 ——自前のサブセットではなく [Oxigraph](https://github.com/oxigraph/oxigraph)
 が実行する——か、単にファイルを開いて読めばいい。
 
+リレーショナルデータベースにある行も、標準的なR2RML Turtleマッピングを使って
+**仮想RDFグラフ**として参照できます。行は元のデータベースに置いたまま、読み取り専用の
+DB-API接続からSPARQLで取得します。同じマッピングから、他のグラフシステム向けに
+RDFスナップショットも出力できます。[仮想グラフの説明](https://github.com/RyutoYoda/trikedb/blob/main/docs/VIRTUAL_GRAPH.md)
+では、対応範囲とテスト、データウェアハウス接続、性能上の制約、Neo4j連携を説明しています。
+[標準仕様の対応状況](https://github.com/RyutoYoda/trikedb/blob/main/docs/STANDARDS_COMPATIBILITY.md)
+では、対応済みと今後対応予定のW3C機能を区別しています。
+
+まずはレベル1だけで十分です。リモートMCPや編集UIが必要になったら、次のレベルへ進めます。
+
+| レベル | 名前 | できること |
+|---|---|---|
+| 1 | **Triceratops** | オントロジーYAMLをGitHubで管理し、Python、CLI、ローカルMCPサーバーから使う。 |
+| 2 | **Brachio** | リモートMCPサーバーを動かし、ブラウザー上のAIエージェントからグラフを検索する。 |
+| 3 | **T‑Rex** | オントロジー編集UIをデプロイする。YAMLの変更を確認してドラフトPRを作成できる。文書からのオントロジー生成はプレビュー機能。 |
+
 <p align="center">
   <b>ライブデモ</b> —
   <a href="https://ryutoyoda.github.io/trikedb/">6チームと、チームをまたぐ会社のグラフを見る</a>

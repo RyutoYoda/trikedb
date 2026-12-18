@@ -92,6 +92,8 @@ jobs:
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
       - run: python examples/review_app/browser_smoke.py
+      - if: failure()
+        run: docker compose -f examples/review_app/compose.yaml logs --no-color review
       - if: always()
         run: docker compose -f examples/review_app/compose.yaml down -v
 

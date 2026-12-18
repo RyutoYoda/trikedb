@@ -63,6 +63,15 @@ warehouse connectors, performance limits, and Neo4j interoperability.
 The [standards compatibility](https://github.com/RyutoYoda/trikedb/blob/main/docs/STANDARDS_COMPATIBILITY.md)
 page distinguishes supported W3C features from planned ones.
 
+You can start with Level 1 and add the other deployment options only when you
+need them:
+
+| Level | Name | What you get |
+|---|---|---|
+| 1 | **Triceratops** | Keep the ontology YAML in GitHub and use TrikeDB from Python, the CLI, or a local MCP server. |
+| 2 | **Brachio** | Run a remote MCP server so browser-based AI agents can query your graph. |
+| 3 | **T‑Rex** | Deploy the visual ontology editor. Review and propose YAML changes as draft PRs, or preview document-to-ontology generation with Cloudflare Workers AI. |
+
 <p align="center">
   <b>Live demo</b> —
   <a href="https://ryutoyoda.github.io/trikedb/">explore six teams and their shared company graph</a>

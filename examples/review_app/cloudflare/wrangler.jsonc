@@ -3,6 +3,10 @@
   "main": "./worker.js",
   "compatibility_date": "2026-12-09",
   "workers_dev": true,
+  "ai": { "binding": "AI" },
+  "vars": {
+    "ONTOLOGY_GENERATION_DEFAULT_MODEL": "@cf/ibm-granite/granite-4.0-h-micro"
+  },
   "d1_databases": [
     {
       "binding": "EDITOR_DB",

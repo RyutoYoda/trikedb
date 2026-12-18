@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import worker from "./worker.js";
 import { createEditorService } from "./application/editorService.js";
+import { generateOntologyDraft } from "./application/ontologyGenerator.js";
 import { applyOperations, toNestedYaml } from "./domain/graph.js";
 import { relationLabel } from "../editor_domain.js";
 import { generateKeyPairSync, createVerify } from "node:crypto";
@@ -14,6 +15,7 @@ const data = JSON.parse(await readFile(new URL("./dist/demo-data.json", import.m
 const accounting = data.workspaces.accounting;
 const appScript = await readFile(new URL("./dist/app.js", import.meta.url), "utf8");
 const editorModule = await readFile(new URL("./dist/editor-domain.js", import.meta.url), "utf8");
+const generationGuidelines = await readFile(new URL("./dist/ontology-generation-guidelines.md", import.meta.url), "utf8");
 assert.match(appScript, /from ["']\/editor-domain\.js["']/);
 assert.match(editorModule, /COMMON_NODE_TYPES/);
 assert.equal(relationLabel("READ_PLAYBOOK", "ja", {
@@ -27,6 +29,106 @@ const env = {
   },
 };
 const request = (path, options) => worker.fetch(new Request(root + path, options), env);
+
+test("Workers AI creates an additive nested YAML draft from document text", async () => {
+  const template = await readFile(new URL("../../trikedb_ontology_template.yaml", import.meta.url), "utf8");
+  let modelInput;
+  const result = await generateOntologyDraft({
+    ai: {
+      async run(model, input) {
+        modelInput = { model, input };
+        return { response: `ontology:\n  predicates:\n    RECORDED_IN: {description: A record belongs to a source}\n  nodes:\n    uploaded-sales-note: {type: document, label: Uploaded sales note}\n    uploaded-store: {type: store, label: Uploaded store}\n    recorded-sales-workflow: {type: workflow, label: Record sales}\n    record-sales-step: {type: process_step, label: Record sales}\n  triples:\n    - {s: uploaded-sales-note, p: RECORDED_IN, o: uploaded-store}\n  workflows:\n    recorded-sales-workflow:\n      label: Record sales\n      steps:\n        - {id: record-sales-step, next: [end]}\n` };
+      },
+    },
+    template,
+    guidelines: generationGuidelines,
+    workspace: accounting,
+    documentText: "The uploaded note says sales were recorded for the store.",
+    sourceName: "sales-note.txt",
+  });
+  assert.equal(modelInput.model, "@cf/ibm-granite/granite-4.0-h-micro");
+  assert.equal(modelInput.input.messages[0].content, generationGuidelines);
+  assert.match(modelInput.input.messages[1].content, /sales-note\.txt/);
+  assert.match(modelInput.input.messages[1].content, /The uploaded note says sales/);
+  assert.match(result.yaml, /uploaded-sales-note/);
+  assert.deepEqual(result.added, { predicates: 1, nodes: 4, triples: 1, workflows: 1 });
+});
+
+test("document generation chunks long sources and deduplicates overlapping facts", async () => {
+  const template = await readFile(new URL("../../trikedb_ontology_template.yaml", import.meta.url), "utf8");
+  let calls = 0;
+  const prompts = [];
+  const result = await generateOntologyDraft({
+    ai: {
+      async run(_model, input) {
+        calls += 1;
+        prompts.push(input.messages);
+        if (calls === 1) return { response: `ontology:
+  predicates:
+    RECORDED_IN: {description: A record belongs to a source}
+  nodes:
+    uploaded-note: {type: document, label: Uploaded note}
+    uploaded-store: {type: store, label: Uploaded store}
+  triples:
+    - {s: uploaded-note, p: RECORDED_IN, o: uploaded-store}
+` };
+        return { response: `ontology:
+  predicates:
+    RECORDED_IN: {description: A record belongs to a source}
+  nodes:
+    second-note: {type: document, label: Second note}
+    uploaded-store: {type: store, label: Uploaded store}
+  triples:
+    - {s: uploaded-note, p: RECORDED_IN, o: uploaded-store}
+    - {s: second-note, p: RECORDED_IN, o: uploaded-store}
+` };
+      },
+    },
+    template,
+    guidelines: generationGuidelines,
+    workspace: accounting,
+    documentText: "A".repeat(4_500),
+    sourceName: "long-source.txt",
+  });
+  assert.equal(calls, 2);
+  assert.match(prompts[0][1].content, /complete TrikeDB YAML pattern template/i);
+  assert.match(prompts[0][0].content, /Example source:/);
+  assert.match(prompts[1][1].content, /uploaded-note/);
+  assert.deepEqual(result.added, { predicates: 1, nodes: 3, triples: 2, workflows: 0 });
+});
+
+test("the generation API checks origin, model binding, and source length", async () => {
+  const template = await readFile(new URL("../../trikedb_ontology_template.yaml", import.meta.url), "utf8");
+  const aiEnv = {
+    ...env,
+    AI: { async run() { return { response: "ontology: {}" }; } },
+    ASSETS: { async fetch(request) {
+      if (new URL(request.url).pathname === "/ontology-generation-template.yaml") return new Response(template);
+      if (new URL(request.url).pathname === "/ontology-generation-guidelines.md") return new Response(generationGuidelines);
+      return Response.json(data);
+    } },
+  };
+  const invoke = (body, headers = { "content-type": "application/json", origin: root }) => worker.fetch(
+    new Request(root + "/api/ontology/generate", { method: "POST", headers, body: JSON.stringify(body) }), aiEnv,
+  );
+  assert.equal((await (await worker.fetch(new Request(root + "/api/ontology/generator-status"), aiEnv)).json()).enabled, true);
+  assert.equal((await invoke({ workspace: "accounting", document_text: "text" }, { origin: "https://attacker.test" })).status, 403);
+  assert.equal((await invoke({ workspace: "accounting", model: "unknown/model", document_text: "text" })).status, 400);
+  assert.equal((await invoke({ workspace: "accounting", document_text: "x".repeat(20_001) })).status, 400);
+  const generatedResponse = await invoke({ workspace: "accounting", document_text: "A short source note." });
+  const generated = await generatedResponse.json();
+  assert.equal(generatedResponse.status, 200);
+  const review = await worker.fetch(new Request(root + "/api/preview", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: root },
+    body: JSON.stringify({
+      workspace: "accounting", base_sha: accounting.sha, source: "source-note.txt",
+      reason: "Reviewed generated draft", generated_yaml: generated.yaml,
+    }),
+  }), aiEnv);
+  assert.equal(review.status, 200);
+  assert.match((await review.json()).diff, /@@/);
+});
 
 function fakeDatabase() {
   const rows = { setup: null, pending: null };

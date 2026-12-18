@@ -16,10 +16,22 @@ def main():
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(
             os.environ.get("REVIEW_APP_URL", "http://127.0.0.1:8765/"),
-            wait_until="networkidle",
+            wait_until="domcontentloaded",
         )
 
+        response = page.request.get(f"{page.url.rstrip('/')}/api/state")
+        assert response.ok, f"/api/state returned {response.status}: {response.text()}"
+        state = response.json()
+        assert len(state.get("workspaces", [])) == 9, state
         workspace = page.locator("#workspace-filter")
+        try:
+            workspace.wait_for(state="visible", timeout=10_000)
+        except Exception as error:
+            raise AssertionError(
+                "workspace selector stayed hidden; "
+                f"status={page.locator('#status').inner_text()!r}; "
+                f"page errors={errors!r}"
+            ) from error
         assert workspace.is_visible()
         assert workspace.locator("option").count() == 9
         assert workspace.input_value() == "accounting"

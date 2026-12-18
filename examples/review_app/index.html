@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>TrikeDB · Edit ontology</title>
     <link rel="stylesheet" href="/app.css" />
+    <script src="/libs/mammoth.browser.min.js"></script>
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -72,6 +73,15 @@
           </button>
         </nav>
         <button
+          id="generate-ontology-open"
+          class="primary sidebar-action"
+          type="button"
+          hidden
+          data-i18n="generateOntology"
+        >
+          Generate ontology from a file (Preview)
+        </button>
+        <button
           id="new-workflow"
           class="secondary sidebar-action"
           type="button"
@@ -113,6 +123,40 @@
         </div>
       </main>
     </div>
+    <dialog id="generate-ontology-dialog">
+      <div class="dialog-head">
+        <div>
+          <small data-i18n="generateCaps">AI DRAFT</small>
+          <h2 data-i18n="generateOntology">Generate ontology from a file (Preview)</h2>
+        </div>
+        <button class="icon-close" data-close="generate-ontology-dialog" aria-label="Close">×</button>
+      </div>
+      <div class="review-body">
+        <p data-i18n="generateHelp">Upload Markdown, text, CSV, DOCX (Google Docs export), or Excel. The file text is sent to the selected Cloudflare Workers AI model. This app does not store the file.</p>
+        <label>
+          <span data-i18n="generateFiles">Source files</span>
+          <input id="generation-files" type="file" multiple accept=".md,.markdown,.txt,.csv,.docx,.xlsx" />
+        </label>
+        <label>
+          <span data-i18n="generateModel">Model</span>
+          <select id="generation-model"></select>
+        </label>
+        <p id="generation-model-note" class="muted"></p>
+        <p id="generation-files-note" class="muted"></p>
+        <div id="generation-error" class="error" role="alert"></div>
+        <div id="generation-result-wrap" hidden>
+          <p id="generation-result-summary" class="generation-summary"></p>
+          <pre id="generation-result" class="generation-result"></pre>
+          <div class="generation-actions">
+            <button id="generation-download" class="secondary" type="button" data-i18n="downloadYaml">Download YAML</button>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button id="generation-run" class="primary" type="button" data-i18n="generateRun">Generate draft</button>
+        <button id="generation-use" class="secondary" type="button" hidden data-i18n="useGeneratedDraft">Review this YAML draft</button>
+      </div>
+    </dialog>
     <dialog id="edit-dialog">
       <div class="dialog-head">
         <div>
