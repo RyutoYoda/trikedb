@@ -20,6 +20,7 @@ def main():
         )
 
         workspace = page.locator("#workspace-filter")
+        workspace.wait_for(state="visible")
         assert workspace.is_visible()
         assert workspace.locator("option").count() == 9
         assert workspace.input_value() == "accounting"

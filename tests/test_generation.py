@@ -26,12 +26,13 @@ OUTPUT = """ontology:
 
 def test_library_api_generates_a_valid_draft_and_does_not_write_to_graph(monkeypatch):
     seen = {}
+    prompts = []
 
     # The backend fixture returns one deterministic YAML answer.
     def backend(model, *, api_key=None, base_url=None, api_mode="responses"):
         seen["model"] = model
         def complete(prompt, **kwargs):
-            seen["prompt"] = prompt
+            prompts.append(prompt)
             seen["system_prompt"] = kwargs.get("system_prompt")
             return OUTPUT
         return complete
@@ -43,7 +44,8 @@ def test_library_api_generates_a_valid_draft_and_does_not_write_to_graph(monkeyp
     )
 
     assert seen["model"] == "Qwen/Qwen3.5-4B"
-    assert "COMPLETE TrikeDB YAML pattern template" in seen["prompt"]
+    assert "COMPLETE TrikeDB YAML pattern template" in prompts[0]
+    assert any("COMPLETE FORMAT TEMPLATE" in prompt for prompt in prompts[1:])
     assert "R2RML mapping" in seen["system_prompt"]
     assert "example-release-flow" in seen["system_prompt"]
     assert draft.nodes == 2 and draft.triples == 1 and draft.chunks == 1
@@ -74,8 +76,10 @@ def test_library_api_chunks_and_merges_overlapping_extractions(monkeypatch):
     monkeypatch.setattr(generation_api, "model_callable", backend)
     draft = generate_ontology_yaml("X" * 4_500, filename="long.txt", model="test/hf-model")
     assert draft.chunks == 2
-    assert len(calls) == 2
+    # Each chunk is extracted, then the merged graph is source-reviewed.
+    assert len(calls) == 4
     assert "uploaded-note" in calls[1]
+    assert "COMPLETE FORMAT TEMPLATE" in calls[2]
     assert draft.triples == 2
     assert "validate_nested" in draft.yaml or draft.yaml.startswith("ontology:")
 
