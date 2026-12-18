@@ -908,6 +908,13 @@ def editor_domain_javascript():
     return FileResponse(ROOT / "editor_domain.js", media_type="text/javascript")
 
 
+@app.get("/libs/{filename}")
+def browser_library(filename: str):
+    if filename not in {"fflate.js", "mammoth.browser.min.js"}:
+        raise HTTPException(404, "Browser library not found")
+    return FileResponse(ROOT / "libs" / filename, media_type="text/javascript")
+
+
 @app.get("/logo.png")
 def logo():
     return FileResponse(
