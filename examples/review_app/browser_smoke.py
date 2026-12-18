@@ -19,6 +19,10 @@ def main():
             wait_until="networkidle",
         )
 
+        response = page.request.get(f"{page.url.rstrip('/')}/api/state")
+        assert response.ok, f"/api/state returned {response.status}: {response.text()}"
+        state = response.json()
+        assert len(state.get("workspaces", [])) == 9, state
         workspace = page.locator("#workspace-filter")
         workspace.wait_for(state="visible")
         assert workspace.is_visible()

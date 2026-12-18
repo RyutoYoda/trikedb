@@ -23,6 +23,29 @@ OUTPUT = """ontology:
       o: source-store
 """
 
+MERGED_OUTPUT = """ontology:
+  predicates:
+    RECORDED_IN:
+      description: A note belongs to a source
+  nodes:
+    uploaded-note:
+      type: document
+      label: Uploaded note
+    second-note:
+      type: document
+      label: Second note
+    source-store:
+      type: store
+      label: Source store
+  triples:
+    - s: uploaded-note
+      p: RECORDED_IN
+      o: source-store
+    - s: second-note
+      p: RECORDED_IN
+      o: source-store
+"""
+
 
 def test_library_api_generates_a_valid_draft_and_does_not_write_to_graph(monkeypatch):
     seen = {}
@@ -70,7 +93,11 @@ def test_library_api_chunks_and_merges_overlapping_extractions(monkeypatch):
     def backend(model, *, api_key=None, base_url=None, api_mode="responses"):
         def complete(prompt, **kwargs):
             calls.append(prompt)
-            return OUTPUT if len(calls) == 1 else OUTPUT.replace("uploaded-note", "second-note")
+            if len(calls) == 1:
+                return OUTPUT
+            if len(calls) in (2, 3):
+                return OUTPUT.replace("uploaded-note", "second-note")
+            return MERGED_OUTPUT
         return complete
 
     monkeypatch.setattr(generation_api, "model_callable", backend)
