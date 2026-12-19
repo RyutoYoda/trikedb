@@ -17,8 +17,8 @@
         ><span data-i18n="workspace">Review workspace</span>
       </div>
       <div class="top-actions">
-        <button id="undo" class="secondary history-action" type="button" disabled aria-label="Undo" title="Undo (⌘Z / Ctrl+Z)">↶</button>
-        <button id="redo" class="secondary history-action" type="button" disabled aria-label="Redo" title="Redo (⇧⌘Z / Ctrl+Y)">↷</button>
+        <button id="undo" class="secondary history-action" type="button" disabled aria-label="Undo" data-i18n-aria="undo" title="Undo (⌘Z / Ctrl+Z)">↶</button>
+        <button id="redo" class="secondary history-action" type="button" disabled aria-label="Redo" data-i18n-aria="redo" title="Redo (⇧⌘Z / Ctrl+Y)">↷</button>
         <span id="source-badge" class="badge">Loading graph…</span
         ><a id="active-pr" class="secondary pr-status-link" target="_blank" rel="noopener noreferrer" hidden></a
         ><button id="feedback-open" class="secondary" type="button" hidden data-i18n="feedback">PR feedback</button
@@ -50,14 +50,14 @@
           id="search"
           type="search"
           placeholder="Search names or IDs"
-          aria-label="Search names or IDs"
+          aria-label="Search names or IDs" data-i18n-aria="search"
           data-i18n-placeholder="search"
         />
         <label id="workspace-filter-wrap" class="workspace-filter" hidden>
           <span data-i18n="workspaceFilter">Workspace</span>
-          <select id="workspace-filter" aria-label="Workspace"></select>
+          <select id="workspace-filter" aria-label="Workspace" data-i18n-aria="workspaceFilter"></select>
         </label>
-        <nav class="sections" aria-label="Sections">
+        <nav class="sections" aria-label="Sections" data-i18n-aria="sections">
           <button id="section-workflows" class="active">
             <span data-i18n="workflows">Workflows</span>
             <span id="workflow-count"></span></button
@@ -129,15 +129,19 @@
           <small data-i18n="generateCaps">AI DRAFT</small>
           <h2 data-i18n="generateOntology">Generate ontology from a file (Preview)</h2>
         </div>
-        <button class="icon-close" data-close="generate-ontology-dialog" aria-label="Close">×</button>
+        <button class="icon-close" data-close="generate-ontology-dialog" aria-label="Close" data-i18n-aria="close">×</button>
       </div>
       <div class="review-body">
         <p data-i18n="generateHelp">Upload Markdown, text, CSV, DOCX (Google Docs export), or Excel. The file text is sent to the selected Cloudflare Workers AI model. This app does not store the file.</p>
         <p class="generation-preview-notice" role="note" data-i18n="generatePreviewNotice">Preview feature. Accuracy and completeness are not guaranteed. Check every generated node, relationship, and workflow against the source before adopting it.</p>
-        <label>
+        <div class="field">
           <span data-i18n="generateFiles">Source files</span>
-          <input id="generation-files" type="file" multiple accept=".md,.markdown,.txt,.csv,.docx,.xlsx" />
-        </label>
+          <div class="file-picker">
+            <button id="generation-files-button" class="secondary" type="button" data-i18n="chooseFiles">Choose files</button>
+            <span id="generation-files-names" class="muted" data-i18n="noFilesChosen">No file chosen</span>
+          </div>
+          <input id="generation-files" class="visually-hidden" type="file" multiple accept=".md,.markdown,.txt,.csv,.docx,.xlsx" tabindex="-1" aria-hidden="true" />
+        </div>
         <label>
           <span data-i18n="generateModel">Model</span>
           <select id="generation-model"></select>
@@ -164,7 +168,7 @@
           <small data-i18n="edit">EDIT</small>
           <h2 id="edit-title">Edit</h2>
         </div>
-        <button class="icon-close" data-close="edit-dialog" aria-label="Close">
+        <button class="icon-close" data-close="edit-dialog" aria-label="Close" data-i18n-aria="close">
           ×
         </button>
       </div>
@@ -195,17 +199,17 @@
     </dialog>
     <dialog id="review-prs-dialog" class="review-dialog">
       <div class="dialog-head"><div><small data-i18n="feedbackCaps">PULL REQUEST</small><h2 data-i18n="reviewPrsTitle">Choose a graph PR to review</h2></div>
-        <button class="icon-close" type="button" data-close="review-prs-dialog" aria-label="Close">×</button></div>
+        <button class="icon-close" type="button" data-close="review-prs-dialog" aria-label="Close" data-i18n-aria="close">×</button></div>
       <div class="review-body"><p id="review-prs-status" role="status"></p><div id="review-prs-list"></div></div>
     </dialog>
     <dialog id="feedback-dialog" class="review-dialog">
       <div class="dialog-head"><div><small data-i18n="feedbackCaps">PULL REQUEST</small><h2 data-i18n="feedback">PR feedback</h2></div>
-        <button class="icon-close" type="button" data-close="feedback-dialog" aria-label="Close">×</button></div>
+        <button class="icon-close" type="button" data-close="feedback-dialog" aria-label="Close" data-i18n-aria="close">×</button></div>
       <div class="review-body"><p id="feedback-status" role="status"></p><div id="feedback-list"></div></div>
     </dialog>
     <dialog id="suggestion-dialog" class="review-dialog">
       <div class="dialog-head"><div><small data-i18n="suggestionCaps">REVIEW SUGGESTION</small><h2 data-i18n="suggestionTitle">Apply suggestion</h2></div>
-        <button class="icon-close" type="button" data-close="suggestion-dialog" aria-label="Close">×</button></div>
+        <button class="icon-close" type="button" data-close="suggestion-dialog" aria-label="Close" data-i18n-aria="close">×</button></div>
       <div class="review-body"><p id="suggestion-status" role="status"></p><pre id="suggestion-diff"></pre></div>
       <div class="dialog-actions"><button id="suggestion-apply" class="primary" type="button" disabled data-i18n="suggestionApply">Commit to PR</button></div>
     </dialog>
@@ -218,7 +222,7 @@
         <button
           class="icon-close"
           data-close="review-dialog"
-          aria-label="Close"
+          aria-label="Close" data-i18n-aria="close"
         >
           ×
         </button>
@@ -269,7 +273,7 @@
           <small data-i18n="setupCaps">SETUP</small>
           <h2 data-i18n="setup">Connect GitHub</h2>
         </div>
-        <button class="icon-close" data-close="setup-dialog" aria-label="Close">
+        <button class="icon-close" data-close="setup-dialog" aria-label="Close" data-i18n-aria="close">
           ×
         </button>
       </div>
@@ -327,7 +331,7 @@
     <dialog id="history-dialog">
       <div class="dialog-head">
         <div><small data-i18n="historyCaps">HISTORY</small><h2 id="history-title" data-i18n="history">History</h2></div>
-        <button class="icon-close" data-close="history-dialog" aria-label="Close">×</button>
+        <button class="icon-close" data-close="history-dialog" aria-label="Close" data-i18n-aria="close">×</button>
       </div>
       <div id="history-body" class="review-body" role="status"></div>
     </dialog>

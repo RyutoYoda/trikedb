@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -719,6 +720,25 @@ class ReviewAppTests(unittest.TestCase):
             )
             self.assertEqual(finish.status_code, 200)
             self.assertTrue(finish.json()["connected"])
+
+    def test_editor_i18n_keys_match_and_file_picker_is_localized(self):
+        here = Path(__file__).parent
+        app_js = (here / "app.js").read_text(encoding="utf-8")
+        index = (here / "index.html").read_text(encoding="utf-8")
+        en = app_js.split("\n  en: {")[1].split("\n  ja: {")[0]
+        ja = app_js.split("\n  ja: {")[1].split("\n  },\n};")[0]
+        keys = lambda block: set(re.findall(r"^    (\w+):", block, re.M))
+        self.assertEqual(keys(en), keys(ja))
+        # The native file-input button follows the browser locale, not the
+        # app language, so the visible picker must be our own button.
+        self.assertIn('id="generation-files-button"', index)
+        self.assertIn('data-i18n="chooseFiles"', index)
+        self.assertIn('id="generation-files" class="visually-hidden"', index)
+        self.assertIn('chooseFiles: "Choose files"', en)
+        self.assertIn('chooseFiles: "ファイルを選択"', ja)
+        # Every aria-label in the static page is translated with the page.
+        for label in re.findall(r'aria-label="[^"]+"([^>]*)>', index):
+            self.assertIn("data-i18n-aria", label)
 
 
 if __name__ == "__main__":
