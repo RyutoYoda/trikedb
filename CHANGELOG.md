@@ -5,6 +5,20 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.2.6
+
+- Add a preview document-to-ontology workflow in the Cloudflare editor. It
+  accepts Markdown, text, CSV, DOCX, and XLSX, validates additive YAML drafts,
+  and lets a person review a diff before creating a draft PR.
+- Add a Cloudflare Worker remote MCP example with stateless and legacy protocol
+  support, D1-backed workflow task contexts, and guarded workflow runs.
+- Add virtual RDF graphs through R2RML mappings, semantic search, and a
+  three-level adoption guide (Triceratops, Brachio, and T-Rex).
+- Keep generated editor proposals in the browser draft across reloads, remove
+  the private editor demo URL from the public README, and report one consistent
+  TrikeDB version through both remote MCP protocol generations. Correct the
+  supported-version guidance in the security policy.
+
 ## 2.2.5
 
 - Restore the graph-workbench screenshot in the PyPI project description using

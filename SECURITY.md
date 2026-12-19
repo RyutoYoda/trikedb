@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Security fixes land on the latest 1.x release. Earlier 0.x releases are not
-maintained; upgrade to the latest 1.x patch or minor release for fixes.
+Security fixes land on the latest 2.x release. Earlier releases are not
+maintained; upgrade to the latest 2.x patch release for fixes.
 
 ## Reporting a vulnerability
 

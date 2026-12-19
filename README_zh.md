@@ -52,6 +52,15 @@ ontology:
 [Oxigraph](https://github.com/oxigraph/oxigraph) 执行，而不是自己写的子集——
 或者干脆打开文件直接读。
 
+不必一开始就部署所有组件。可以先从 GitHub 中的 YAML 文件和 TrikeDB
+Python 包开始，再按需增加远程 MCP 或图形编辑器：
+
+| 级别 | 名称 | 功能 |
+|---|---|---|
+| 1 | **Triceratops** | 在 GitHub 中管理本体 YAML，并通过 Python、CLI 或本地 MCP 服务器使用 TrikeDB。 |
+| 2 | **Brachio** | 部署远程 MCP 服务器，让浏览器中的 AI 智能体查询知识图谱。 |
+| 3 | **T‑Rex** | 部署本体编辑器，审核 YAML 变更并创建草稿 PR；文档转本体功能目前为预览版。 |
+
 <p align="center">
   <b>在线演示</b> —
   <a href="https://ryutoyoda.github.io/trikedb/">探索六个团队及其共享的公司知识图谱</a>

@@ -64,6 +64,8 @@ def create_ontology_draft(
     for index, chunk in enumerate(chunks, start=1):
         context = _extracted_context(parts)
         prompt = (
+            "CALLER MODE: standalone. Return a complete, self-contained graph for this document; "
+            "declare every predicate used by the extracted triples.\n\n"
             "CRITICAL TrikeDB data model: nodes only declare entities; they do not connect "
             "to each other by themselves. Every source-stated relationship must be a triple "
             "(s=source node ID, p=declared predicate, o=target node ID). Define every p used "

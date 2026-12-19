@@ -4627,7 +4627,7 @@ wheels = [
 
 [[package]]
 name = "trikedb"
-version = "2.2.5"
+version = "2.2.6"
 source = { editable = "." }
 dependencies = [
     { name = "pyoxigraph" },
@@ -4681,6 +4681,8 @@ dev = [
 generation = [
     { name = "openai" },
     { name = "openpyxl" },
+    { name = "owlrl" },
+    { name = "pyshacl" },
 ]
 generation-openweight = [
     { name = "accelerate", version = "1.15.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -4757,6 +4759,7 @@ requires-dist = [
     { name = "openpyxl", marker = "extra == 'generation'", specifier = ">=3.1" },
     { name = "owlrl", marker = "extra == 'all'", specifier = ">=6.0.2" },
     { name = "owlrl", marker = "extra == 'dev'", specifier = ">=6.0.2" },
+    { name = "owlrl", marker = "extra == 'generation'", specifier = ">=6.0.2" },
     { name = "owlrl", marker = "extra == 'owl'", specifier = ">=6.0.2" },
     { name = "pyjwt", extras = ["crypto"], marker = "extra == 'all'", specifier = ">=2.8" },
     { name = "pyjwt", extras = ["crypto"], marker = "extra == 'dev'", specifier = ">=2.8" },
@@ -4767,6 +4770,7 @@ requires-dist = [
     { name = "pyoxigraph", marker = "extra == 'oxigraph'", specifier = ">=0.4" },
     { name = "pyshacl", marker = "extra == 'all'", specifier = ">=0.25" },
     { name = "pyshacl", marker = "extra == 'dev'", specifier = ">=0.25" },
+    { name = "pyshacl", marker = "extra == 'generation'", specifier = ">=0.25" },
     { name = "pyshacl", marker = "extra == 'shacl'", specifier = ">=0.25" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7" },
     { name = "pyyaml", specifier = ">=6.0" },

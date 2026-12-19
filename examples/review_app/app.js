@@ -46,6 +46,7 @@ const messages = {
     generateOntology: "Generate ontology from a file (Preview)",
     generateCaps: "AI DRAFT",
     generateHelp: "Upload Markdown, text, CSV, DOCX (Google Docs export), or Excel XLSX. Long documents are split into chunks and can make several model requests. Extracted text is sent to Cloudflare Workers AI and is not stored by this app. Avoid sensitive or personal information.",
+    generatePreviewNotice: "Preview feature. Accuracy and completeness are not guaranteed. Check every generated node, relationship, and workflow against the source before adopting it.",
     generateFiles: "Source files",
     generateModel: "Model",
     generateRun: "Generate YAML draft",
@@ -59,6 +60,10 @@ const messages = {
     generateBusy: "Reading files and generating a draft…",
     generateLimit: "Files must total at most 5 MB and extracted text must stay under 20,000 characters.",
     generateFailed: "Could not generate a YAML draft.",
+    generateEmptyResponse: "The AI model returned no text, so YAML validation did not run. Retry or switch to the larger model.",
+    generateResponseFields: "Response fields",
+    generateRepairFailed: "The model could not produce valid TrikeDB YAML after 3 automatic repair attempts. Try the larger model or a shorter source. Details: ",
+    generateGraphRepairFailed: "The generated draft still failed graph validation after 3 automatic repair attempts. Try the larger model or a shorter source. Details: ",
     generateDownloadName: "ontology-draft.yaml",
     generateReviewIntro: "AI generated an additive YAML draft. Review the full diff before creating a draft PR.",
     generateCleared: "The AI draft was cleared because you started a manual edit.",
@@ -260,6 +265,7 @@ const messages = {
     generateOntology: "ファイルからオントロジーを生成（プレビュー）",
     generateCaps: "AIの下書き",
     generateHelp: "Markdown、テキスト、CSV、DOCX（Google Docsからエクスポート）、Excel XLSXをアップロードできます。長い文書は分割して処理するため、モデルを複数回呼び出すことがあります。抽出したテキストはCloudflare Workers AIに送信され、このアプリには保存されません。機密情報や個人情報は含めないでください。",
+    generatePreviewNotice: "プレビュー機能です。生成内容の正確性・網羅性は保証されません。採用前に、生成されたノード・関係・ワークフローを元ファイルと照合してください。",
     generateFiles: "元ファイル",
     generateModel: "モデル",
     generateRun: "YAML案を生成",
@@ -273,6 +279,10 @@ const messages = {
     generateBusy: "ファイルを読み取り、YAML案を生成しています…",
     generateLimit: "ファイル合計は5 MB以下、抽出テキストは20,000文字以下にしてください。",
     generateFailed: "YAML案を生成できませんでした。",
+    generateEmptyResponse: "AIモデルから文章が返らず、YAML形式の検証前に停止しました。もう一度試すか、大きいモデルに切り替えてください。",
+    generateResponseFields: "応答フィールド",
+    generateRepairFailed: "3回自動修正しましたが、TrikeDB YAML形式にできませんでした。大きいモデルか、短い文書を試してください。詳細: ",
+    generateGraphRepairFailed: "3回自動修正しましたが、グラフの検証を通過できませんでした。大きいモデルか、短い文書を試してください。詳細: ",
     generateDownloadName: "ontology-draft.yaml",
     generateReviewIntro: "AIが追加用のYAML案を作成しました。ドラフトPRの前に差分全体を確認してください。",
     generateCleared: "手動編集を始めたため、AIのYAML案をクリアしました。",
@@ -796,6 +806,9 @@ function saveDraft() {
     JSON.stringify({
       sha: draftBaseSha || state.sha,
       operations: draft,
+      generated_yaml: generatedYamlDraft,
+      generated_summary: generatedDraftSummary,
+      generation_source_name: generationSourceName,
       source: $("source").value,
       reason: $("reason").value,
     }),
@@ -818,12 +831,15 @@ function loadDraft() {
       draft = saved.operations.slice(0, 30);
       draftBaseSha = saved.sha;
     }
+    generatedYamlDraft = typeof saved?.generated_yaml === "string" ? saved.generated_yaml : "";
+    generatedDraftSummary = typeof saved?.generated_summary === "string" ? saved.generated_summary : "";
+    generationSourceName = typeof saved?.generation_source_name === "string" ? saved.generation_source_name : "";
     $("source").value = saved?.source || "";
     $("reason").value = saved?.reason || "";
   } catch {
     /* ignore malformed browser storage */
   }
-  $("change-count").textContent = draft.length;
+  $("change-count").textContent = generatedYamlDraft ? "1" : draft.length;
   $("undo").disabled = $("undo-change").disabled = !draft.length;
   $("redo").disabled = true;
 }
@@ -1891,7 +1907,7 @@ function openOntologyGenerator() {
   $("generation-error").textContent = "";
   $("generation-result-wrap").hidden = true;
   $("generation-use").hidden = true;
-  if (draft.length) {
+  if (hasDraft()) {
     $("generation-error").textContent = t("generateExistingDraft");
   }
   $("generate-ontology-dialog").showModal();
@@ -1916,12 +1932,18 @@ async function loadGeneratorStatus() {
 }
 $("generate-ontology-open").addEventListener("click", openOntologyGenerator);
 $("generation-files").addEventListener("change", () => {
+  if (hasDraft()) {
+    $("generation-error").textContent = t("generateExistingDraft");
+    $("generation-files").value = "";
+    return;
+  }
   const files = [...$("generation-files").files];
   $("generation-error").textContent = "";
   $("generation-result-wrap").hidden = true;
   $("generation-use").hidden = true;
   generatedYamlDraft = "";
   generatedDraftSummary = "";
+  saveDraft();
   $("generation-files-note").textContent = files.length
     ? `${files.length} file${files.length === 1 ? "" : "s"} · ${files.map((file) => file.name).join(", ")}`
     : t("generateFileType");
@@ -1936,7 +1958,7 @@ $("generation-run").addEventListener("click", async () => {
     $("generation-error").textContent = t("generateLimit");
     return;
   }
-  if (draft.length) { $("generation-error").textContent = t("generateExistingDraft"); return; }
+  if (hasDraft()) { $("generation-error").textContent = t("generateExistingDraft"); return; }
   const button = $("generation-run");
   button.disabled = true;
   const originalLabel = button.textContent;
@@ -1960,13 +1982,37 @@ $("generation-run").addEventListener("click", async () => {
       .replace("{triples}", count.triples || 0)
       .replace("{workflows}", count.workflows || 0)
       .replace("{model}", result.model || $("generation-model").value);
+    $("source").value = generationSourceName;
+    $("reason").value = language === "ja" ? "アップロードした資料からオントロジー案を作成" : "Generate an ontology draft from uploaded files";
+    draftBaseSha = state.sha;
+    saveDraft();
     $("generation-result-summary").textContent = generatedDraftSummary;
     $("generation-result").textContent = result.yaml;
     $("generation-result-wrap").hidden = false;
     $("generation-use").hidden = false;
     $("change-count").textContent = "1";
   } catch (error) {
-    $("generation-error").textContent = error.message || t("generateFailed");
+    const message = String(error.message || "");
+    if (message.includes("Workers AI returned no text")) {
+      const responseFields = message.match(/response fields: ([^)]+)\)\. YAML validation did not run\./)?.[1];
+      $("generation-error").textContent = `${t("generateEmptyResponse")}${responseFields ? ` (${t("generateResponseFields")}: ${responseFields})` : ""}`;
+    } else if (message.includes("Generation failed after 3 format repair attempts")) {
+      const detail = message.replace(/^Generation failed after 3 format repair attempts for chunk \d+: /, "");
+      const localizedDetail = detail === "Generated triple object must be text"
+        ? "トリプルの目的語（o）が文字列ではありません。"
+        : detail;
+      $("generation-error").textContent = `${t("generateRepairFailed")}${localizedDetail}`;
+    } else if (message.includes("Generation failed after 3 graph repair attempts")) {
+      const detail = message.replace(/^Generation failed after 3 graph repair attempts: /, "");
+      let localizedDetail = detail;
+      if (detail.startsWith("Triple subject ")) localizedDetail = "関係の主語が、既存または新規ノード・ワークフロー・ステップにありません。";
+      else if (detail.startsWith("Triple object ")) localizedDetail = "関係の目的語が、既存または新規ノード・ワークフロー・ステップ・型付きリテラルにありません。";
+      else if (detail.startsWith("Triple predicate ")) localizedDetail = "関係で使った述語が、既存または新規の述語一覧にありません。";
+      else if (detail.startsWith("RDF literal value")) localizedDetail = "RDFリテラルの値とトリプルの目的語が一致していません。";
+      $("generation-error").textContent = `${t("generateGraphRepairFailed")}${localizedDetail}`;
+    } else {
+      $("generation-error").textContent = message || t("generateFailed");
+    }
   } finally {
     button.disabled = false;
     button.textContent = originalLabel;
@@ -1987,8 +2033,6 @@ $("generation-use").addEventListener("click", () => {
     return;
   }
   draftBaseSha = state.sha;
-  $("source").value = generationSourceName;
-  $("reason").value = language === "ja" ? "アップロードした資料からオントロジー案を作成" : "Generate an ontology draft from uploaded files";
   $("generate-ontology-dialog").close();
   openReview();
 });
@@ -2033,6 +2077,9 @@ function saveDraftDetails() {
     JSON.stringify({
       sha: draftBaseSha || state.sha,
       operations: draft,
+      generated_yaml: generatedYamlDraft,
+      generated_summary: generatedDraftSummary,
+      generation_source_name: generationSourceName,
       source: $("source").value,
       reason: $("reason").value,
     }),

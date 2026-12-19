@@ -496,6 +496,16 @@ label textarea {
 .operations p {
   margin: 5px 0;
 }
+.generation-preview-notice {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #e8d39a;
+  border-left: 4px solid #c58b13;
+  border-radius: 8px;
+  background: #fff8e7;
+  color: #60480f;
+  font-weight: 600;
+}
 pre {
   max-height: 260px;
   overflow: auto;
