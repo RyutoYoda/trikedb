@@ -48,6 +48,12 @@ const messages = {
     generateHelp: "Upload Markdown, text, CSV, DOCX (Google Docs export), or Excel XLSX. Long documents are split into chunks and can make several model requests. Extracted text is sent to Cloudflare Workers AI and is not stored by this app. Avoid sensitive or personal information.",
     generatePreviewNotice: "Preview feature. Accuracy and completeness are not guaranteed. Check every generated node, relationship, and workflow against the source before adopting it.",
     generateFiles: "Source files",
+    chooseFiles: "Choose files",
+    noFilesChosen: "No file chosen",
+    generateSelectedFiles: "{count} file(s) · {names}",
+    close: "Close",
+    sections: "Sections",
+    editorTokenPrompt: "Editor token (kept only until this tab closes):",
     generateModel: "Model",
     generateRun: "Generate YAML draft",
     useGeneratedDraft: "Review this YAML draft",
@@ -267,6 +273,12 @@ const messages = {
     generateHelp: "Markdown、テキスト、CSV、DOCX（Google Docsからエクスポート）、Excel XLSXをアップロードできます。長い文書は分割して処理するため、モデルを複数回呼び出すことがあります。抽出したテキストはCloudflare Workers AIに送信され、このアプリには保存されません。機密情報や個人情報は含めないでください。",
     generatePreviewNotice: "プレビュー機能です。生成内容の正確性・網羅性は保証されません。採用前に、生成されたノード・関係・ワークフローを元ファイルと照合してください。",
     generateFiles: "元ファイル",
+    chooseFiles: "ファイルを選択",
+    noFilesChosen: "選択されていません",
+    generateSelectedFiles: "{count}件のファイル · {names}",
+    close: "閉じる",
+    sections: "セクション",
+    editorTokenPrompt: "編集用トークン（このタブを閉じるまで保持）:",
     generateModel: "モデル",
     generateRun: "YAML案を生成",
     useGeneratedDraft: "このYAML案をレビュー",
@@ -484,6 +496,9 @@ function translatePage() {
     element.textContent = t(element.dataset.i18n);
   for (const element of document.querySelectorAll("[data-i18n-placeholder]"))
     element.placeholder = t(element.dataset.i18nPlaceholder);
+  for (const element of document.querySelectorAll("[data-i18n-aria]"))
+    element.setAttribute("aria-label", t(element.dataset.i18nAria));
+  renderGenerationFileNames();
   $("language").textContent = language === "ja" ? "English" : "日本語";
   $("undo").setAttribute("aria-label", t("undo"));
   $("redo").setAttribute("aria-label", t("redo"));
@@ -1750,7 +1765,7 @@ async function load() {
       headers: editorToken ? { "X-Editor-Token": editorToken } : {},
     });
     if (response.status === 403 && state?.auth_mode !== "cloudflare_access") {
-      editorToken = prompt("Editor token / 編集用トークン:") || "";
+      editorToken = prompt(t("editorTokenPrompt")) || "";
       response = await fetch(stateUrl, {
         cache: "no-store",
         headers: editorToken ? { "X-Editor-Token": editorToken } : {},
@@ -1796,7 +1811,7 @@ async function load() {
 async function api(path, body) {
   if (state.publishing && !editorToken && state.auth_mode !== "cloudflare_access")
     editorToken =
-      prompt("Editor token (kept only until this tab closes):") || "";
+      prompt(t("editorTokenPrompt")) || "";
   const response = await fetch(path, {
     method: "POST",
     headers: {
@@ -1930,11 +1945,19 @@ async function loadGeneratorStatus() {
     $("generation-files-note").textContent = t("generateFileType");
   } catch { $("generate-ontology-open").hidden = true; }
 }
+function renderGenerationFileNames() {
+  const names = [...$("generation-files").files].map((file) => file.name);
+  $("generation-files-names").textContent = names.length
+    ? names.join(", ")
+    : t("noFilesChosen");
+}
+$("generation-files-button").addEventListener("click", () => $("generation-files").click());
 $("generate-ontology-open").addEventListener("click", openOntologyGenerator);
 $("generation-files").addEventListener("change", () => {
   if (hasDraft()) {
     $("generation-error").textContent = t("generateExistingDraft");
     $("generation-files").value = "";
+    renderGenerationFileNames();
     return;
   }
   const files = [...$("generation-files").files];
@@ -1944,8 +1967,11 @@ $("generation-files").addEventListener("change", () => {
   generatedYamlDraft = "";
   generatedDraftSummary = "";
   saveDraft();
+  renderGenerationFileNames();
   $("generation-files-note").textContent = files.length
-    ? `${files.length} file${files.length === 1 ? "" : "s"} · ${files.map((file) => file.name).join(", ")}`
+    ? t("generateSelectedFiles")
+        .replace("{count}", files.length)
+        .replace("{names}", files.map((file) => file.name).join(", "))
     : t("generateFileType");
 });
 $("generation-run").addEventListener("click", async () => {

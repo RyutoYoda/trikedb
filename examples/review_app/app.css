@@ -473,11 +473,29 @@ dialog::backdrop {
   overflow: auto;
   max-height: 65vh;
 }
-label {
+label,
+.field {
   display: grid;
   gap: 6px;
   font-weight: 650;
   margin: 0 0 15px;
+}
+.file-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400;
+}
+.file-picker .muted {
+  overflow-wrap: anywhere;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 label textarea {
   resize: vertical;
