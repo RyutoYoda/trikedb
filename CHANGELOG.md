@@ -5,6 +5,15 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.2.7 — 2026-12-20
+
+- Make the priority-100 global playbook require workflow discovery and
+  conversational approval before starting a task, then continue through every
+  workflow step while recording outputs, tool-use evidence, checks, and blockers.
+- Clarify the same workflow-first and verification expectations in the Python
+  and Cloudflare Worker MCP instructions, including applicable property-based
+  testing for implementation work.
+
 ## 2.2.6
 
 - Add a preview document-to-ontology workflow in the Cloudflare editor. It
