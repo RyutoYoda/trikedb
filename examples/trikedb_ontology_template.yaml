@@ -172,7 +172,7 @@ ontology:
     company-agent-playbook:
       type: playbook
       label: Company-wide Agent Playbook
-      description: Shared guidance for agents used by Dinosaur Egg teams.
+      description: Global workflow discovery, user approval, implementation criteria, applicable tests including PBT, evidence, and completion guidance.
       path: workspace_split/resources/playbooks/company-agent-baseline.md
       priority: 100
       scope: global
