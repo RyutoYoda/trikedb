@@ -1194,14 +1194,26 @@ def test_meta_only_node_appears_in_nodes():
     assert "lonely" in db.nodes()
 
 
-def test_html_includes_node_meta_and_flow():
+def test_html_general_graph_defaults_to_free_layout():
     db = TrikeDB()
     db.add("v", "PROVIDES", "j")
     db.set_node("v", type="saas", url="https://v.example")
     html = db.to_html()
     assert any(p.get("type") == "saas" for p in _html_value(html, "NODES_META").values())
-    assert "hierarchical" in html  # flow layout
+    assert "let flow = false" in html  # ordinary relations are not a process sequence
     assert "NODE_TYPES" in html
+
+
+def test_html_detected_workflow_defaults_to_flow_layout():
+    db = TrikeDB()
+    db.set_node("refresh", type="workflow")
+    db.set_node("extract", type="process_step")
+    db.set_node("publish", type="process_step")
+    db.add("refresh", "HAS_STEP", "extract")
+    db.add("refresh", "HAS_STEP", "publish")
+    db.add("extract", "NEXT_STEP", "publish")
+    html = db.to_html()
+    assert "let flow = true" in html
 
 
 def test_flow_columns_survive_a_rework_loop():

@@ -5,6 +5,12 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.2.9 — 2026-12-21
+
+- Default ordinary knowledge graphs to force-directed layout and reserve the
+  left-to-right layout for graphs that declare workflow order, preventing the
+  quickstart graph from stacking unrelated nodes and relation labels into rows.
+
 ## 2.2.8 — 2026-12-21
 
 - Add a first-class `ontology.mappings` YAML section for common R2RML virtual

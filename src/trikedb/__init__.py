@@ -8,7 +8,7 @@ from .db import OntologyError, Triple, TrikeDB
 from .r2rml import R2RMLVirtualGraph
 from .r2rml_yaml import mapping_to_turtle as r2rml_mapping_to_turtle
 
-__version__ = "2.2.8"
+__version__ = "2.2.9"
 __all__ = [
     "TrikeDB", "Triple", "OntologyError", "__version__", "R2RMLVirtualGraph",
     "r2rml_mapping_to_turtle",
