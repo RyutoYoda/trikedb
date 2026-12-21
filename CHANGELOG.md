@@ -5,6 +5,11 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.2.8 — 2026-12-21
+
+- Add a first-class `ontology.mappings` YAML section for common R2RML virtual
+  graph mappings. Compile mappings to standard R2RML RDF, keep Turtle export
+  explicit, and preserve mapping definitions alongside workflows in the editor.
 - Send TrikeDB's required agent baseline as built-in MCP server instructions
   before tool use. Keep it out of user-editable graphs and add workspace rules
   as separate global playbooks after the baseline.
