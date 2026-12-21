@@ -26,7 +26,8 @@ def main(argv=None) -> int:
         "init",
         help="write a starting graph, so the first thing you see is not an empty file",
     )
-    p_init.add_argument("file", nargs="?", help="where to write it, e.g. graph.yaml")
+    p_init.add_argument("file", nargs="?", default="graph.yaml",
+                        help="where to write the graph (default: graph.yaml)")
     p_init.add_argument(
         "-t", "--template", default="agent-memory", metavar="NAME",
         help="which starting graph to write (default: agent-memory). "
@@ -39,6 +40,10 @@ def main(argv=None) -> int:
     p_init.add_argument(
         "-f", "--force", action="store_true",
         help="overwrite the file if it already exists",
+    )
+    p_init.add_argument(
+        "--mcp-client", choices=("claude-code", "none"), default="none",
+        help="optionally write a repository-scoped MCP config for Claude Code",
     )
 
     p_query = sub.add_parser("query", help="match graph patterns with ?variables")
@@ -373,11 +378,6 @@ def _cmd_init(args) -> int:
         for name in templates.names():
             print(f"{name.ljust(width)}  {templates.summary(name)}")
         return 0
-    if not args.file:
-        print("error: init needs a file to write, e.g. `trikedb init graph.yaml` "
-              "(or --list to see the templates)", file=sys.stderr)
-        return 2
-
     body = templates.render(args.template)
     path = Path(args.file)
     # Never quietly replace a graph somebody has been adding to: the file is
@@ -386,12 +386,42 @@ def _cmd_init(args) -> int:
         print(f"error: {path} already exists — pass --force to overwrite it",
               file=sys.stderr)
         return 1
+    mcp_config_path = None
+    mcp_config = None
+    if args.mcp_client == "claude-code":
+        mcp_config_path = path.parent / ".mcp.json"
+        server = {"command": "trikedb", "args": ["mcp", path.name]}
+        mcp_config = {"mcpServers": {"trikedb": server}}
+        if mcp_config_path.exists():
+            try:
+                mcp_config = json.loads(mcp_config_path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError) as exc:
+                print(f"error: cannot update {mcp_config_path}: {exc}", file=sys.stderr)
+                return 1
+            if not isinstance(mcp_config, dict):
+                print(f"error: {mcp_config_path} must contain a JSON object", file=sys.stderr)
+                return 1
+            servers = mcp_config.setdefault("mcpServers", {})
+            if not isinstance(servers, dict):
+                print(f"error: {mcp_config_path} has an invalid mcpServers object", file=sys.stderr)
+                return 1
+            if "trikedb" in servers and servers["trikedb"] != server:
+                print(f"error: {mcp_config_path} already defines a different trikedb server",
+                      file=sys.stderr)
+                return 1
+            servers["trikedb"] = server
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(body, encoding="utf-8")
+    if mcp_config_path is not None:
+        mcp_config_path.write_text(
+            json.dumps(mcp_config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
 
     db = TrikeDB(str(path), autosave=False)
     print(f"wrote {path} — {len(db)} triples, {len(db.nodes())} nodes, "
           f"template {args.template!r}")
+    if mcp_config_path is not None:
+        print(f"wrote repository MCP config {mcp_config_path}")
     print("next:")
     print(f"  trikedb stats {path}          # what is in it")
     print(f"  trikedb ui {path}             # look at it in a browser")

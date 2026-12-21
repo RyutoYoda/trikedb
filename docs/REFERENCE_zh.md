@@ -383,7 +383,9 @@ API 能做的事，命令行都能做（`pip install trikedb`，或者
 
 ```bash
 trikedb init --list                              # 有哪些模板、各自适合做什么
+trikedb init                                      # 创建图
 trikedb init graph.yaml --template agent-memory  # 写出一份
+trikedb init --mcp-client claude-code             # 也创建 Claude Code 的 MCP 配置
 trikedb init graph.yaml --template minimal --force   # 覆盖已有文件
 ```
 
@@ -393,6 +395,10 @@ trikedb init graph.yaml --template minimal --force   # 覆盖已有文件
 | `service-map` | 谁调用谁、谁负责、哪一个已经废弃 |
 | `decision-log` | 没有先获批就无法记录的变更：`requires` 和 `by` 直接加在动作上 |
 | `minimal` | 三条事实，别的什么都没有，从这里往上搭 |
+
+TrikeDB 的必需 agent 基本规则作为内置 MCP server instructions 发送，先于任何工具调用。
+它不保存在图谱或 Markdown 文件中，也不会作为可编辑 playbook 显示在本体编辑器里。
+组织专属的附加规则可以作为全局 playbook 定义在图谱中，并在内置规则之后发送。
 
 不带 `--force` 时，`init` 拒绝覆盖已经存在的文件。文件就是数据库，
 所以这里的覆盖丢掉的不是一份草稿 —— 是整个数据库。每个模板在

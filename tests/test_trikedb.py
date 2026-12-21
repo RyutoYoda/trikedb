@@ -5241,6 +5241,52 @@ def test_init_writes_a_graph_and_refuses_to_clobber_one(tmp_path, capsys):
     assert path.read_text(encoding="utf-8") != first
 
 
+def test_init_keeps_required_guidance_inside_mcp_and_optional_repo_config(tmp_path, monkeypatch):
+    """Required baseline is system-managed; local MCP config is opt-in."""
+    import json
+    import yaml
+    from trikedb.cli import main
+    from trikedb.mcp_server import build_server
+
+    monkeypatch.chdir(tmp_path)
+    assert main(["init"]) == 0
+    graph_path = tmp_path / "graph.yaml"
+    config_path = tmp_path / ".mcp.json"
+
+    graph = yaml.safe_load(graph_path.read_text(encoding="utf-8"))
+    assert "global-agent-baseline" not in graph["nodes"]
+    assert not (tmp_path / "resources/playbooks/global-agent-baseline.md").exists()
+    assert not config_path.exists()
+
+    server = build_server(graph_path, workflow_state_dir=tmp_path / "state")
+    assert "MANDATORY FIRST TASK GUIDANCE" in server.instructions
+    assert "# TrikeDB agent baseline" in server.instructions
+    assert "wait for conversational approval" in server.instructions
+
+    assert main(["init", "--force", "--mcp-client", "claude-code"]) == 0
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    assert config["mcpServers"]["trikedb"] == {
+        "command": "trikedb", "args": ["mcp", "graph.yaml"]
+    }
+
+    assert "global-agent-baseline" not in yaml.safe_load(
+        graph_path.read_text(encoding="utf-8")
+    )["nodes"]
+
+
+def test_init_merges_repository_mcp_config_without_overwriting_other_servers(tmp_path):
+    import json
+    from trikedb.cli import main
+
+    config_path = tmp_path / ".mcp.json"
+    config_path.write_text(json.dumps({"mcpServers": {"other": {"command": "other"}}}),
+                          encoding="utf-8")
+    assert main(["init", str(tmp_path / "graph.yaml"), "--mcp-client", "claude-code"]) == 0
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    assert config["mcpServers"]["other"] == {"command": "other"}
+    assert config["mcpServers"]["trikedb"]["args"] == ["mcp", "graph.yaml"]
+
+
 def test_init_lists_templates_without_writing_anything(tmp_path, capsys):
     from trikedb import templates
     from trikedb.cli import main
@@ -5252,11 +5298,13 @@ def test_init_lists_templates_without_writing_anything(tmp_path, capsys):
     assert not list(tmp_path.iterdir())
 
 
-def test_init_without_a_file_says_what_to_type(capsys):
+def test_init_without_a_file_uses_the_default_graph_name(tmp_path, monkeypatch):
     from trikedb.cli import main
 
-    assert main(["init"]) == 2
-    assert "trikedb init graph.yaml" in capsys.readouterr().err
+    monkeypatch.chdir(tmp_path)
+    assert main(["init"]) == 0
+    assert (tmp_path / "graph.yaml").is_file()
+    assert not (tmp_path / ".mcp.json").exists()
 
 
 def test_readme_shell_commands_are_real_subcommands():

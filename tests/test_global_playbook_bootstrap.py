@@ -97,6 +97,17 @@ def test_prepare_task_delivers_global_playbook_before_workflow_start(tmp_path):
     assert changed["definition_changed"] is True
 
 
+def test_priority_100_global_playbook_is_sent_in_initialize_instructions(tmp_path):
+    server, _ = _server(tmp_path)
+
+    # MCP initialize instructions are delivered before the client can call
+    # search, sparql, agent_workflow, or any other registered tool.
+    assert "MANDATORY FIRST TASK GUIDANCE" in server.instructions
+    assert "# Shared baseline" in server.instructions
+    assert "priority 100" in server.instructions.lower()
+    assert "before selecting or calling any tool" in server.instructions
+
+
 def test_prepare_task_context_is_owner_scoped_single_use_and_does_not_store_prompt_or_markdown(
     tmp_path, monkeypatch,
 ):

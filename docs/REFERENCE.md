@@ -414,7 +414,9 @@ edit is a correction rather than an invention.
 
 ```bash
 trikedb init --list                              # the templates and what each is for
-trikedb init graph.yaml --template agent-memory  # write one
+trikedb init                                      # graph
+trikedb init graph.yaml --template agent-memory  # choose the graph path
+trikedb init --mcp-client claude-code             # also write a Claude Code MCP config
 trikedb init graph.yaml --template minimal --force   # overwrite an existing file
 ```
 
@@ -424,6 +426,15 @@ trikedb init graph.yaml --template minimal --force   # overwrite an existing fil
 | `service-map` | Who calls whom, who owns it, and which one is deprecated |
 | `decision-log` | Changes that cannot be recorded unless they were approved first: `requires` and `by` on the action itself |
 | `minimal` | Three facts and nothing else, to build up from |
+
+The MCP server includes TrikeDB's required agent baseline in its server
+instructions before the client can call a tool. It is built into the package,
+not stored in the graph or exposed as an editable playbook in the ontology UI.
+Add organization-specific global playbooks to a graph for extra rules; the
+baseline is presented first. `init` does not write an MCP client config by
+default. Use `--mcp-client claude-code` to merge a local `.mcp.json` entry for
+Claude Code. Other MCP clients use their own config formats; ChatGPT requires
+a remote MCP server or a Secure MCP Tunnel.
 
 Without `--force`, `init` refuses to write over a file that already exists. The
 file is the database, so an overwrite here is not a lost draft — it is the whole

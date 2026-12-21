@@ -123,12 +123,18 @@ db.to_html("graph.html")                 # a clickable page for your teammates
 Or from a blank repo, without writing any Python:
 
 ```bash
-trikedb init graph.yaml --template agent-memory   # a starting graph with a real shape
-trikedb add graph.yaml salesflow-crm PROVIDES crm-sync-job
-trikedb query graph.yaml -w "?vendor PROVIDES ?job"
-trikedb ui graph.yaml                             # open it in a browser
-trikedb fmt graph.yaml                            # expand long inline YAML entries for review
+pip install 'trikedb[mcp]'
+trikedb init
 ```
+
+In an empty repository, `trikedb init` creates `graph.yaml`. The MCP server
+includes TrikeDB's required agent baseline in its server instructions, before
+the client can call a tool. It is built into the package rather than stored as
+an editable graph node or Markdown file. Add organization-specific global
+playbooks to your graph when you need extra rules. `init` does not create an
+MCP client config by default. `trikedb init --mcp-client claude-code` optionally
+writes a repository-scoped `.mcp.json` for Claude Code. ChatGPT requires a
+remote MCP endpoint or a Secure MCP Tunnel and its own connection registration.
 
 ## Model an ordered workflow in YAML
 

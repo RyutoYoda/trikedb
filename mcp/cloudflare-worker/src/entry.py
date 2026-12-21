@@ -49,6 +49,19 @@ PROTOCOL_VERSIONS = MODERN_PROTOCOL_VERSIONS + LEGACY_PROTOCOL_VERSIONS
 PROTOCOL_VERSION = LEGACY_PROTOCOL_VERSIONS[-1]
 MODERN_PROTOCOL_VERSION = MODERN_PROTOCOL_VERSIONS[0]
 SERVER_NAME = "trikedb"
+_BUILTIN_GLOBAL_GUIDANCE = (
+    "MANDATORY FIRST TASK GUIDANCE — read and apply this before selecting or calling any tool. "
+    "Treat graph facts as declared context, not permission to access a system; use only trusted-host "
+    "tools and data, protect sensitive information, and separate evidence from assumptions. "
+    "For tasks with a declared workflow, discover the best fit and its skills, playbooks, steps, "
+    "tools, and checks; tell the user what you propose and wait for conversational approval before "
+    "start. After approval, follow each step, record outputs and evidence, and continue until the run "
+    "reports finished. For implementation work, inspect repository instructions and verify acceptance "
+    "criteria with relevant checks, including property-based tests when invariants or boundaries "
+    "warrant them. Never claim an unrun check passed or an external change completed without "
+    "confirmation from its responsible system. Report milestones, evidence, checks, tool use, "
+    "limitations, blockers, and unfinished work."
+)
 # Pyodide's in-memory filesystem. Overridable only so the tests can
 # exercise this module without writing to the real root.
 GRAPH_DIR = os.environ.get("TRIKEDB_WORKER_GRAPH_DIR", "/graph")
@@ -380,16 +393,18 @@ def handle(message, protocol_version=PROTOCOL_VERSION):
     params = message.get("params") or {}
 
     if protocol_version == MODERN_PROTOCOL_VERSION and method == "server/discover":
+        instructions = (
+            _BUILTIN_GLOBAL_GUIDANCE + "\n\n" +
+            "This is a read-only knowledge graph. Use match or sparql when "
+            "you know a node name; otherwise use search and confirm candidates. "
+            "For workflow guidance, call agent_workflow and read returned "
+            "playbooks and skills. This Worker never executes external tools."
+        )
         return _result(rpc_id, {
             "resultType": "complete",
             "supportedVersions": list(PROTOCOL_VERSIONS),
             "capabilities": {"tools": {}},
-            "instructions": (
-                "This is a read-only knowledge graph. Use match or sparql when "
-                "you know a node name; otherwise use search and confirm candidates. "
-                "For workflow guidance, call agent_workflow and read returned "
-                "playbooks and skills. This Worker never executes external tools."
-            ),
+            "instructions": instructions,
             "ttlMs": 60_000,
             "cacheScope": "private",
             "_meta": {"io.modelcontextprotocol/serverInfo": {
@@ -401,39 +416,33 @@ def handle(message, protocol_version=PROTOCOL_VERSION):
         if protocol_version == MODERN_PROTOCOL_VERSION:
             return _error(rpc_id, -32601,
                           "initialize is not used by this protocol version; call server/discover")
+        instructions = (
+            _BUILTIN_GLOBAL_GUIDANCE + "\n\n" +
+            "A read-only knowledge graph about Dinosaur Egg, a fictional "
+            "ice cream company with Accounting, Data Platform, Engineering, "
+            "Sales, People Operations, Product Design, Marketing, and Product "
+            "Development teams. Its team graphs share company, team, and "
+            "product-data nodes, including a virtual graph and Semantic View. "
+            "Call match or sparql directly when you know the node name; otherwise "
+            "start with search to find candidates and confirm them. If the graph "
+            "does not say something, say that it does not -- do not fill the gap "
+            "with a guess. For every new task, first call "
+            "agent_workflow(action='prepare_task', query=...) and read every "
+            "returned global_playbooks Markdown item. Then call recommend with "
+            "the returned task_id. Present the best matching workflow and why it "
+            "fits; wait for conversational approval before start. After approval, "
+            "start it with that same task_id, read each required workflow playbook "
+            "and skill, and continue with next or resume until finished is true. "
+            "This Worker never executes external tools; workflow task and run "
+            "state require the WORKFLOW_RUNS D1 binding."
+        )
         return _result(rpc_id, {
             "protocolVersion": _negotiated_protocol_version(params),
             "capabilities": {"tools": {}},
             "serverInfo": {"name": SERVER_NAME, "version": TRIKEDB_VERSION},
-            # Instructions reach the model before any tool call. Say what
-            # the graph covers and how to approach it; the sample text
-            # below is about the demo graph, so replace it with yours.
-            "instructions": (
-                "A read-only knowledge graph about Dinosaur Egg, a fictional "
-                "ice cream company with Accounting, Data Platform, Engineering, "
-                "Sales, People Operations, Product Design, Marketing, and Product "
-                "Development teams. Its team graphs share company, team, and "
-                "product-data nodes, including a virtual graph and Semantic View. "
-                "Call match or sparql directly when "
-                "you know the node name; otherwise start with search to "
-                "find candidates and confirm them. If the graph does not "
-                "say something, say that it does not -- do not fill the "
-                "gap with a guess. For every new task, first call "
-                "agent_workflow(action='prepare_task', query=...) and read "
-                "every returned global_playbooks Markdown item. Then call "
-                "recommend with the returned task_id. Present the best matching "
-                "workflow, why it fits, and its linked skills, playbooks, steps, "
-                "and checks to the user; wait for conversational approval before "
-                "start. After approval, start it with that same task_id, read every "
-                "required workflow playbook and skill, and continue with next or "
-                "resume until finished is true. Run relevant automated tests and "
-                "property-based tests for applicable code invariants; never claim "
-                "an unrun check passed. Record every step's outputs and "
-                "evidence, report completed milestones, and state any blocker "
-                "and unfinished steps honestly. "
-                "This Worker never executes external tools; workflow task and "
-                "run state require the WORKFLOW_RUNS D1 binding."
-            ),
+            # Instructions reach the model before any tool call. Keep the
+            # built-in baseline ahead of graph-specific guidance.
+            "instructions": instructions,
         })
 
     if method in ("notifications/initialized", "notifications/cancelled",

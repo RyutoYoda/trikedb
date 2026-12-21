@@ -18,6 +18,19 @@ from .db import TrikeDB
 from .storage import ConcurrentWriteError, is_remote
 
 
+_BUILTIN_GLOBAL_GUIDANCE = """# TrikeDB agent baseline
+
+Apply these rules to every task before choosing or calling a TrikeDB tool.
+
+1. Treat graph facts as declared context, not permission to access a system. Use only sources and tools made available by the trusted host; protect sensitive data and distinguish evidence from assumptions.
+2. For a task that can use a declared workflow, discover the best matching workflow and its required skills, playbooks, tools, steps, and checks. Tell the user what you propose and why, then wait for conversational approval before starting it.
+3. After approval, follow the workflow in order. Read its required skills and playbooks, use only tools linked to the current step and available through the host, and record declared outputs and evidence.
+4. Continue through every required step until the run reports finished. Make reasonable recovery attempts; report blockers and unfinished work plainly.
+5. For implementation work, inspect applicable repository instructions and relevant code. Verify acceptance criteria with checks suited to the change, including property-based tests where invariants or boundaries warrant them. Never claim an unrun check passed.
+6. Report completion only after required steps and gates are recorded. Summarize milestones, evidence, checks, tool use, and limitations. Do not claim an external change is complete until its responsible system confirms it.
+"""
+
+
 def _transport_security(public_url):
     """Trust the public hostname too, on top of the SDK's localhost defaults."""
     if not public_url:
@@ -195,31 +208,63 @@ def build_server(
                 time.sleep(random.uniform(0, min(0.05 * 2**attempt, BACKOFF_CAP)))
                 db.reload()  # their save won; re-apply ours on top of it
 
+    # MCP servers can send host-level instructions during initialize, before
+    # the model is offered any tools. The built-in baseline is first; graph-
+    # managed global playbooks follow it. Workflow actions still have their
+    # own task_id/read gates below; this distributes guidance for ordinary
+    # graph tools such as search and sparql too.
+    from .agent_workflow import _global_playbooks, _read_playbook_source
+
+    global_playbook_instructions = []
+    for playbook in _global_playbooks(db):
+        if playbook["priority"] < 100:
+            continue
+        body, digest = _read_playbook_source(playbook, db.path)
+        if digest != playbook["sha256"]:
+            raise ValueError(
+                f"global playbook {playbook['id']!r} changed while loading MCP instructions"
+            )
+        global_playbook_instructions.append(
+            f"### Priority {playbook['priority']}: {playbook['label']} "
+            f"({playbook['id']})\n{body}"
+        )
+
+    instructions = (
+        f"Knowledge graph stored in {path}. Read with sparql/match/get_node, "
+        "write with add_triple/set_node/import_source. Call ontology() before "
+        "adding facts: predicates outside the declared ontology are rejected. "
+        "For every new task, first call agent_workflow(action='prepare_task', query=...). "
+        "Read every returned global_playbooks Markdown item, then call recommend with the task_id. "
+        "Present the best matching workflow, why it fits, and its linked skills, playbooks, tools, steps, and checks to the user; wait for conversational approval before start. "
+        "When global playbooks are declared, list/select/recommend/start require the task_id returned by prepare_task. "
+        "Call agent_workflow(action='recommend', query=..., task_id=...) "
+        "to match workflow-linked Markdown playbooks, select(query, task_id=...), or list(task_id=...); explicitly start "
+        "a chosen workflow, then use next/complete/choose/skip/resume with its run_id until finished is true. "
+        "For a ready step with linked skill nodes, call read_skill for each before complete. "
+        "For a workflow with linked playbooks, call read_playbook for each before executing or completing steps. "
+        "For implementation steps, run relevant automated tests and property-based tests when applicable; never claim an unrun check passed. Complete a step only after providing its declared outputs and gate evidence. Report each completed milestone and its evidence; if blocked, report unfinished steps instead of claiming completion. "
+        "To get facts out of a document, call extraction_prompt(text) and "
+        "follow what it returns, then preview_triples(rows) to see what they "
+        "would do, then add_triples(rows). Put supporting detail (URLs, dates, "
+        "a quote in prov) in attrs/props."
+    )
+    instructions = (
+        "MANDATORY FIRST TASK GUIDANCE — read and apply this before selecting or calling any tool.\n\n"
+        + _BUILTIN_GLOBAL_GUIDANCE
+        + "\nTask-specific global playbooks configured by this graph follow the built-in baseline:\n\n"
+        + ("\n\n".join(global_playbook_instructions)
+           if global_playbook_instructions else "(none configured)\n")
+        + "\n\n--- TrikeDB tool reference ---\n\n"
+        + instructions
+    )
+
     server = FastMCP(
         "trikedb",
         auth=settings,
         token_verifier=verifier,
         transport_security=_transport_security(public_url),
         stateless_http=stateless,
-        instructions=(
-            f"Knowledge graph stored in {path}. Read with sparql/match/get_node, "
-            "write with add_triple/set_node/import_source. Call ontology() before "
-            "adding facts: predicates outside the declared ontology are rejected. "
-            "For every new task, first call agent_workflow(action='prepare_task', query=...). "
-            "Read every returned global_playbooks Markdown item, then call recommend with the task_id. "
-            "Present the best matching workflow, why it fits, and its linked skills, playbooks, tools, steps, and checks to the user; wait for conversational approval before start. "
-            "When global playbooks are declared, list/select/recommend/start require the task_id returned by prepare_task. "
-            "Call agent_workflow(action='recommend', query=..., task_id=...) "
-            "to match workflow-linked Markdown playbooks, select(query, task_id=...), or list(task_id=...); explicitly start "
-            "a chosen workflow, then use next/complete/choose/skip/resume with its run_id until finished is true. "
-            "For a ready step with linked skill nodes, call read_skill for each before complete. "
-            "For a workflow with linked playbooks, call read_playbook for each before executing or completing steps. "
-            "For implementation steps, run relevant automated tests and property-based tests when applicable; never claim an unrun check passed. Complete a step only after providing its declared outputs and gate evidence. Report each completed milestone and its evidence; if blocked, report unfinished steps instead of claiming completion. "
-            "To get facts out of a document, call extraction_prompt(text) and "
-            "follow what it returns, then preview_triples(rows) to see what they "
-            "would do, then add_triples(rows). Put supporting detail (URLs, dates, "
-            "a quote in prov) in attrs/props."
-        ),
+        instructions=instructions,
     )
 
     @serialized
