@@ -2,9 +2,11 @@
 
 The [starter graph demo](https://ryutoyoda.github.io/trikedb/cli-starter-demo.html) is the same small graph created by the commands below. It is separate from the Colab notebook: you can build and inspect the graph locally, one command at a time.
 
-From a new or empty project directory, initialize a `uv` project and add TrikeDB with its MCP extra:
+Create a throwaway directory for the demo, enter it, then initialize a `uv` project and add TrikeDB with its MCP extra. `uv` creates the project-local `.venv` used by the MCP registration below:
 
 ```bash
+mkdir trikedb-sandbox
+cd trikedb-sandbox
 uv init
 uv add 'trikedb[mcp]'
 ```
@@ -15,6 +17,12 @@ Initialize a useful starter graph, add one fact, and query it:
 uv run trikedb init
 uv run trikedb add graph.yaml sample-vendor PROVIDES sample-job
 uv run trikedb query graph.yaml -w '?vendor PROVIDES ?job'
+uv run trikedb stats graph.yaml
+```
+
+Confirm that the graph was loaded before registering it with an agent. The starter graph should report 7 triples and 2 `PROVIDES` facts:
+
+```bash
 uv run trikedb stats graph.yaml
 ```
 
@@ -35,6 +43,7 @@ Use a demo-specific server name so the demo can be removed without touching any 
 From the project directory:
 
 ```bash
+# The .venv was created by uv above; use this graph and this environment.
 codex mcp add trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
 codex mcp list
 ```
