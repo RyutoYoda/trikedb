@@ -120,12 +120,16 @@ db.to_html("graph.html")                 # チームに渡せるクリック可�
 空のリポジトリからなら、Python を1行も書かずに:
 
 ```bash
-trikedb init graph.yaml --template agent-memory   # 形のある初期グラフを書き出す
-trikedb add graph.yaml salesflow-crm PROVIDES crm-sync-job
-trikedb query graph.yaml -w "?vendor PROVIDES ?job"
-trikedb ui graph.yaml                             # ブラウザで開く
-trikedb fmt graph.yaml                            # 長いインラインYAMLをレビューしやすく整形
+pip install 'trikedb[mcp]'
+trikedb init
 ```
+
+空のリポジトリでは `trikedb init` が `graph.yaml` を作成する。必須のエージェント向け基本ルールは
+MCPサーバーの指示として組み込まれており、ツールを呼ぶ前にクライアントへ渡される。
+OntologyのノードやMarkdownファイルとしては保存されず、通常の編集画面から変更できない。
+組織固有の追加ルールはグラフにグローバルプレイブックとして定義でき、基本ルールの後に渡される。
+`init` はMCPクライアント設定を自動作成しない。Claude Code用の設定が必要なら
+`trikedb init --mcp-client claude-code` を指定する。ChatGPTではリモートMCPまたはSecure MCP Tunnelと、別途接続登録が必要。
 
 ## YAML で順序付きワークフローを作る
 

@@ -397,7 +397,9 @@ APIでできることは全部CLIでもできる(`pip install trikedb` または
 
 ```bash
 trikedb init --list                              # テンプレート一覧と、それぞれの用途
-trikedb init graph.yaml --template agent-memory  # 書き出す
+trikedb init                                      # グラフを作成
+trikedb init graph.yaml --template agent-memory  # グラフの保存先を指定
+trikedb init --mcp-client claude-code             # Claude Code用MCP設定も作成
 trikedb init graph.yaml --template minimal --force   # 既存ファイルを上書きする
 ```
 
@@ -407,6 +409,13 @@ trikedb init graph.yaml --template minimal --force   # 既存ファイルを上�
 | `service-map` | 誰が誰を呼び、誰が持っていて、どれが非推奨か |
 | `decision-log` | 先に承認されていなければ記録できない変更。`requires` と `by` をアクション自体に付ける |
 | `minimal` | 事実3件だけ。ここから積む |
+
+必須のエージェント向け基本ルールはTrikeDBのMCPサーバーに組み込まれ、ツール呼び出し前に
+サーバー指示としてクライアントへ渡される。グラフやMarkdownには保存されず、Ontology編集UIからは変更できない。
+組織固有の追加ルールはグローバルプレイブックとしてグラフに定義でき、基本ルールの後に渡される。
+`init`はデフォルトではMCPクライアント設定を作らない。
+`--mcp-client claude-code`を指定するとClaude Code用の`.mcp.json`を作成する。他のMCPクライアントは
+設定場所と形式が異なり、ChatGPTではリモートMCPまたはSecure MCP Tunnelが必要。
 
 `--force` なしでは、`init` はすでにあるファイルを上書きしない。ファイルが
 データベースそのものなので、ここでの上書きは下書きを失うのではなく、

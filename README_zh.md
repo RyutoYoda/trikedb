@@ -112,12 +112,14 @@ db.to_html("graph.html")                 # 一个可以点开看的页面，发�
 从空仓库开始，也可以一行 Python 都不写：
 
 ```bash
-trikedb init graph.yaml --template agent-memory   # 写出一个有形状的起始图谱
-trikedb add graph.yaml salesflow-crm PROVIDES crm-sync-job
-trikedb query graph.yaml -w "?vendor PROVIDES ?job"
-trikedb ui graph.yaml                             # 在浏览器里打开
-trikedb fmt graph.yaml                            # 展开过长的行内 YAML，便于审查
+pip install 'trikedb[mcp]'
+trikedb init
 ```
+
+在空仓库中，`trikedb init` 会创建 `graph.yaml`。必需的 agent 基本规则内置于 MCP server instructions，
+在客户端调用工具前发送；它不存储为图谱节点或 Markdown 文件，也不会出现在本体编辑器中。
+组织专属附加规则可以作为全局 playbook 添加到图谱中，并在内置规则之后发送。
+默认不会创建 MCP 客户端配置。ChatGPT 需要远程 MCP endpoint 或 Secure MCP Tunnel，并单独注册连接。
 
 ## 用 YAML 建模有序工作流
 

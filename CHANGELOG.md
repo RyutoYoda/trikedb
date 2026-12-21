@@ -5,6 +5,10 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+- Send TrikeDB's required agent baseline as built-in MCP server instructions
+  before tool use. Keep it out of user-editable graphs and add workspace rules
+  as separate global playbooks after the baseline.
+
 ## 2.2.7 — 2026-12-20
 
 - Make the priority-100 global playbook require workflow discovery and

@@ -841,8 +841,15 @@ def test_worker_mcp_schema_and_instructions_expose_global_task_bootstrap(tmp_pat
     assert initialize["result"]["protocolVersion"] == "2025-06-18"
     assert unsupported["result"]["protocolVersion"] == "2025-11-25"
     instructions = initialize["result"]["instructions"]
+    assert instructions.startswith("MANDATORY FIRST TASK GUIDANCE")
+    assert "Treat graph facts as declared context" in instructions
     assert "prepare_task" in instructions
     assert "same task_id" in instructions
+
+    discovery = entry.handle({
+        "jsonrpc": "2.0", "id": 101, "method": "server/discover",
+    }, protocol_version="2026-07-28")
+    assert discovery["result"]["instructions"].startswith("MANDATORY FIRST TASK GUIDANCE")
 
 
 def test_worker_origin_policy_and_tool_response_version_shape(tmp_path):
