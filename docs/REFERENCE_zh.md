@@ -722,7 +722,8 @@ vis-network 和 Oxigraph。Python 的 `offline=True` 或
 `trike ui generate --offline`（旧 `trikedb html` 也支持）会嵌入固定版本的
 JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打开，包括 SPARQL。
 
-- 力导向聚类，或者从左到右的流程（`--layout auto` 按图的形状自己选）；
+- 普通知识图使用力导向布局，已声明工作流使用从左到右布局（`--layout auto`
+  仅在声明了工作流顺序时选择流程布局）；
   workspace 会把每个成员图铺成自己的一格，并带上按图过滤的 chip
 - 点一个节点 → 详情面板（全部属性、URL 自动变链接、出入边）
 - 可点击的图例：勾选某个节点类型来过滤节点，点某个述语的色块来隐藏/显示

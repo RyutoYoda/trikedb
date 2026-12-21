@@ -2074,7 +2074,8 @@ def to_html(
 
     layout: initial layout — "flow" (hierarchical left-to-right, best
     for pipeline-shaped graphs), "free" (force-directed, best for dense
-    hub-shaped graphs), or "auto" (flow up to 150 triples, free above).
+    hub-shaped graphs), or "auto" (flow for declared workflow graphs up to
+    150 triples; free for general graphs and larger graphs).
     A toggle button switches at runtime either way.
 
     workflow_predicates: predicate name(s) whose directed edges define
@@ -2154,8 +2155,15 @@ def to_html(
     graph_colors = {g: PALETTE[(i + 3) % len(PALETTE)] for i, g in enumerate(graph_names)}
 
     if layout == "auto":
-        # workspaces tile projects on a grid, which needs the force layout
-        flow_default = len(triples) <= 150 and not graph_names
+        # Hierarchical layout is useful when edges encode an actual ordered
+        # workflow. Applying it to an ordinary knowledge graph invents a
+        # left-to-right process from unrelated business relations and packs
+        # node and edge labels together (notably in the quickstart graph).
+        flow_default = (
+            len(triples) <= 150
+            and not graph_names
+            and bool(workflow_preds)
+        )
     else:
         flow_default = layout == "flow"
 

@@ -843,8 +843,9 @@ The header embeds the TrikeDB logo. Set the graph title beside it with
   same description below the predicate name. Put a reader-facing translation in that declaration
   (for example, `NEXT_STEP: 次の工程へ進む`). Undeclared predicates retain their
   original name. Long event `note` values start collapsed and remain expandable.
-- force-directed clusters or left-to-right flow (`--layout auto` picks
-  by graph shape); workspaces tile each member graph into its own cell
+- force-directed placement for general graphs and left-to-right flow for
+  declared workflows (`--layout auto` picks the workflow layout only when
+  workflow order is declared); workspaces tile each member graph into its own cell
   with per-graph filter chips
 - click a node → detail panel (all properties, URLs linkified, in/out edges)
 - click a node → focus its reachable neighborhood; hidden predicates and graph/type filters constrain traversal. Enter a hop limit (blank `∞` means unlimited), then use **全体表示**, click the canvas background, or press **Esc** to clear focus. Out-of-range nodes and edges stay visible in muted gray. This is neighborhood navigation: it follows edges both ways and does not encode business-process order.
