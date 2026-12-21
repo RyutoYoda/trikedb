@@ -2,7 +2,7 @@
 
 # アーキテクチャ
 
-1グラフは1つのYAMLまたはJSON文書です。ストレージはバイト列とversion token、コアは事実とメタデータ、アダプターはPython・CLI・MCP・HTTPを担当します。小さな組み込みグラフライブラリで、トランザクション付きRDF datasetサーバーではありません。
+1つの編集可能なグラフは1つのYAMLまたはJSON文書です。ストレージはバイト列とversion token、コアは事実とメタデータ、アダプターはPython・CLI・MCP・HTTPを担当します。R2RMLの仮想グラフは別の読み取り経路で、既存のリレーショナル行をRDFとして参照し、YAML文書へコピーしません。小さな組み込みグラフライブラリで、トランザクション付きRDF datasetサーバーではありません。
 
 ```mermaid
 flowchart TB
@@ -19,12 +19,15 @@ flowchart TB
     WI("一括import<br/>CSV · Markdown · YAML<br/>Turtle · N-Triples · JSON-LD<br/>任意のSHACL検証後に保存")
     WP("プログラム<br/>SPARQL UPDATE")
     G{{"宣言・書き込みガード<br/>語彙 · domain → range · requires · by<br/>型変更は既存edgeを再検査 · batchは原子的に確定"}}
-    C("<b>1つの文書</b><br/>triples · nodes · 述語の宣言")
+    C("<b>1つの文書</b><br/>triples · nodes · 述語宣言 · workflow · R2RML mappings")
     subgraph pick["グラフはこのうち1つに存在 — 2つには存在しない"]
         direction LR
         SF("ファイル<br/>graph.yaml · graph.json")
         SO("オブジェクト<br/>s3:// · gs:// · az://")
     end
+    RT("既存のSQLテーブル<br/>SQLite · Snowflake · BigQuery · Databricks")
+    RM("R2RMLマッピング<br/>TrikeDB YAMLまたはTurtle · 読み取り専用DB-API")
+    RV("仮想RDFグラフ<br/>SPARQL · RDF出力")
     PO("oxigraph<br/>SPARQL SELECT · ASK")
     PR("rdflib.Graph<br/>更新 · owlrl · pyshacl<br/>Turtle · JSON-LD出力")
     PN("networkx<br/>グラフアルゴリズム")
@@ -53,6 +56,8 @@ flowchart TB
     C -.-> PN
     C -.-> PD
     C -.-> QAPI
+    C -.-> RM
+    RT --> RM --> RV --> RG
     QENG --> RQ
     PO --> RQ
     PR --> RQ
@@ -67,10 +72,10 @@ flowchart TB
     classDef store fill:#e3f3f4,stroke:#2b8a9c,color:#0c454f,rx:10,ry:10
     classDef proj fill:#efe9fb,stroke:#8055e6,color:#3a2568,rx:10,ry:10
     class LA,LG,LB,LC,LD,LE lbl
-    class WA,WC,WI,WP,RQ,RG,RS iface
+    class WA,WC,WI,WP,RQ,RG iface
     class C,G core
-    class SF,SO,SW store
-    class PO,PR,PN,PV,PD,QAPI,QENG proj
+    class SF,SO,RT store
+    class PO,PR,PN,PD,QAPI,QENG,RM,RV proj
 ```
 
 図は上から下へ読みます。コアは1つの文書、ストレージは選んだ保存先1つ、
@@ -78,7 +83,15 @@ flowchart TB
 必要なときだけ作るものは点線です。ガードは対応するAPI書き込みを守りますが、
 手編集ファイルは既定では修復のため開けますが、`audit`と任意の厳格loadでエラーを拒否できます。
 
+R2RML経路は通常の文書ストレージから独立しています。YAMLの`ontology.mappings`は
+`r2rml_mapping`ノードIDをキーにした設定で、ノード属性や通常のトリプルには投影されません。
+仮想グラフを開くときに標準R2RML RDFへメモリ上でコンパイルし、呼び出し側から渡された
+DB-API接続を使って元テーブルを読みます。Turtleマッピングも引き続き利用できます。
+一般的なSPARQL-to-SQL最適化や、既存MCP・HTMLアダプターからの仮想行読み取りは提供しません。
+詳細は[仮想グラフのマッピング仕様](VIRTUAL_GRAPH.md)を参照してください。
+
 独自のYAMLによるワークフロー記法は、トリプルとノード属性として同じ1つの文書に残ります。
+R2RMLマッピングも`ontology.mappings`として同じ文書に置けますが、通常のRDF投影とは別の設定です。
 RDFファイルは交換形式であり、別の保存層ではありません。取り込み時にSHACL shapesを指定した場合は、
 変更をメモリ上で検証し、成功した場合だけ保存します。
 

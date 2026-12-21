@@ -19,12 +19,15 @@ flowchart TB
     WI("bulk import<br/>CSV · Markdown · YAML<br/>Turtle · N-Triples · JSON-LD<br/>optional SHACL before save")
     WP("program<br/>SPARQL UPDATE")
     G{{"declaration & write guard<br/>vocabulary · domain → range · requires · by<br/>type changes re-check edges · batch settles atomically"}}
-    C("<b>ONE document</b><br/>triples · nodes · predicate declarations")
+    C("<b>ONE document</b><br/>triples · nodes · predicate declarations · workflows · R2RML mappings")
     subgraph pick["a graph lives in ONE of these — never in two"]
         direction LR
         SF("file<br/>graph.yaml · graph.json")
         SO("object<br/>s3:// · gs:// · az://")
     end
+    RT("existing SQL tables<br/>SQLite · Snowflake · BigQuery · Databricks")
+    RM("R2RML mapping<br/>TrikeDB YAML or Turtle · read-only DB-API")
+    RV("virtual RDF graph<br/>SPARQL · RDF export")
     PO("oxigraph<br/>SPARQL SELECT · ASK")
     PR("rdflib.Graph<br/>updates · owlrl · pyshacl<br/>Turtle · JSON-LD export")
     PN("networkx<br/>graph algorithms")
@@ -37,9 +40,6 @@ flowchart TB
     end
     RQ("agent MCP · CLI · REST · Python · HTML<br/>every reader of the graph itself")
     RG("program<br/>Python")
-    RT("existing SQL tables<br/>SQLite · Snowflake · BigQuery · Databricks")
-    RM("R2RML mapping<br/>Turtle · read-only DB-API")
-    RV("virtual RDF view<br/>SPARQL · RDF export")
 
     WA --> G
     WC --> G
@@ -56,12 +56,13 @@ flowchart TB
     C -.-> PN
     C -.-> PD
     C -.-> QAPI
+    C -.-> RM
+    RT --> RM --> RV --> RG
     QENG --> RQ
     PO --> RQ
     PR --> RQ
     PN --> RG
     PD --> RQ
-    RT --> RM --> RV --> RG
 
     style pick fill:none,stroke:#9aa4b3,stroke-width:1px,stroke-dasharray:4 6,color:#8d97a6
     style query fill:#f5f0ff,stroke:#8055e6,stroke-width:2px,color:#3a2568
@@ -71,7 +72,7 @@ flowchart TB
     classDef store fill:#e3f3f4,stroke:#2b8a9c,color:#0c454f,rx:10,ry:10
     classDef proj fill:#efe9fb,stroke:#8055e6,color:#3a2568,rx:10,ry:10
     class LA,LG,LB,LC,LD,LE lbl
-    class WA,WC,WI,WP,RQ,RG,RS iface
+    class WA,WC,WI,WP,RQ,RG iface
     class C,G core
     class SF,SO,RT store
     class PO,PR,PN,PD,QAPI,QENG,RM,RV proj
@@ -83,17 +84,22 @@ copies. Solid arrows move or persist the document; dotted arrows are built on
 demand. The guard protects supported API writes; hand-edited files open for
 repair by default, while `audit` and opt-in strict loading reject audit errors.
 
-The R2RML path is independent of the document storage choice. It reads source
-tables through the caller's DB-API connection and exposes a virtual RDF graph
-through Python. The first implementation pushes simple bound terms into SQL;
-RDFLib evaluates SPARQL joins. It does not yet provide a general SPARQL-to-SQL
-optimizer or expose virtual rows through the existing MCP and HTML adapters.
-See [the mapping contract](VIRTUAL_GRAPH.md).
+The R2RML path is independent of the document storage choice. The common YAML
+authoring form lives under `ontology.mappings`, keyed by an `r2rml_mapping`
+node ID; it is configuration, not an RDF node property or ordinary triple.
+TrikeDB compiles it to standard R2RML RDF in memory, then reads source tables
+through the caller's DB-API connection and exposes a virtual RDF graph through
+Python. Turtle mappings remain supported. The first implementation pushes
+simple bound terms into SQL; RDFLib evaluates SPARQL joins. It does not provide
+a general SPARQL-to-SQL optimizer or expose virtual rows through the existing
+MCP and HTML adapters. See [the mapping contract](VIRTUAL_GRAPH.md).
 
 The native YAML workflow notation remains in the one stored document as
-triples and node metadata. RDF files are interchange formats, not another
-storage layer. Import with optional SHACL shapes stages the changes in memory
-and saves only after validation succeeds.
+workflow declarations, triples, and node metadata. R2RML mapping definitions
+can live in the same YAML document but are separate mapping configuration, not
+part of the curated RDF projection. RDF files are interchange formats, not
+another storage layer. Import with optional SHACL shapes stages the changes in
+memory and saves only after validation succeeds.
 
 ## Agent workflow and shared Markdown policy
 

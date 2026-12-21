@@ -2,7 +2,7 @@
 
 # 架构
 
-一个图对应一份YAML或JSON文档。存储层负责字节与版本令牌，核心负责事实与元数据，适配器提供Python、CLI、MCP和HTTP。这是小型嵌入式图库，不是事务型RDF dataset服务器。
+一个可编辑图对应一份YAML或JSON文档。存储层负责字节与版本令牌，核心负责事实与元数据，适配器提供Python、CLI、MCP和HTTP。R2RML虚拟图是独立的只读路径，可将关系数据库中的现有行作为RDF读取，不会复制到YAML文档中。这是小型嵌入式图库，不是事务型RDF dataset服务器。
 
 ```mermaid
 flowchart TB
@@ -19,12 +19,15 @@ flowchart TB
     WI("批量导入<br/>CSV · Markdown · YAML<br/>Turtle · N-Triples · JSON-LD<br/>可选的SHACL验证后保存")
     WP("程序<br/>SPARQL UPDATE")
     G{{"声明与写入守卫<br/>词汇 · domain → range · requires · by<br/>类型变化重新检查边 · batch原子地完成"}}
-    C("<b>一份文档</b><br/>triples · nodes · 谓词声明")
+    C("<b>一份文档</b><br/>triples · nodes · 谓词声明 · workflows · R2RML mappings")
     subgraph pick["一个图只存在于其中一个 — 绝不同时存在"]
         direction LR
         SF("文件<br/>graph.yaml · graph.json")
         SO("对象<br/>s3:// · gs:// · az://")
     end
+    RT("现有SQL表<br/>SQLite · Snowflake · BigQuery · Databricks")
+    RM("R2RML映射<br/>TrikeDB YAML或Turtle · 只读DB-API")
+    RV("虚拟RDF图<br/>SPARQL · RDF导出")
     PO("oxigraph<br/>SPARQL SELECT · ASK")
     PR("rdflib.Graph<br/>更新 · owlrl · pyshacl<br/>导出Turtle · JSON-LD")
     PN("networkx<br/>图算法")
@@ -53,6 +56,8 @@ flowchart TB
     C -.-> PN
     C -.-> PD
     C -.-> QAPI
+    C -.-> RM
+    RT --> RM --> RV --> RG
     QENG --> RQ
     PO --> RQ
     PR --> RQ
@@ -67,17 +72,23 @@ flowchart TB
     classDef store fill:#e3f3f4,stroke:#2b8a9c,color:#0c454f,rx:10,ry:10
     classDef proj fill:#efe9fb,stroke:#8055e6,color:#3a2568,rx:10,ry:10
     class LA,LG,LB,LC,LD,LE lbl
-    class WA,WC,WI,WP,RQ,RG,RS iface
+    class WA,WC,WI,WP,RQ,RG iface
     class C,G core
-    class SF,SO,SW store
-    class PO,PR,PN,PV,PD,QAPI,QENG proj
+    class SF,SO,RT store
+    class PO,PR,PN,PD,QAPI,QENG,RM,RV proj
 ```
 
 按从上到下阅读：核心是一份文档，存储是选定的一个目的地，投影是按需生成的
 视图，而不是额外副本。实线表示文档移动或持久化，虚线表示按需生成。守卫保护
 受支持的 API 写入；手工编辑的文件默认可用于修复，`audit`和可选严格加载会拒绝错误。
 
+R2RML路径与文档存储选择无关。常用YAML映射定义在`ontology.mappings`下，并以`r2rml_mapping`节点ID为键；
+它是映射配置，不会变成RDF节点属性或普通三元组。打开虚拟图时，TrikeDB会在内存中将其编译为标准R2RML RDF，
+然后通过调用方传入的DB-API连接读取源表，并通过Python提供虚拟RDF图。仍支持Turtle映射。
+当前没有通用SPARQL-to-SQL优化器，也不会通过现有MCP和HTML适配器读取虚拟行。详情见[虚拟图映射规范](VIRTUAL_GRAPH.md)。
+
 原生YAML中的工作流表示仍以三元组和节点元数据保存在同一份文档中。
+R2RML映射定义也可以放在同一份YAML中，但它是与普通RDF投影分开的配置。
 RDF文件是交换格式，而不是另一层存储。导入时如果指定SHACL shapes，
 会先在内存中验证变更，仅在验证成功后保存。
 
