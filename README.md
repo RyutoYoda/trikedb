@@ -21,7 +21,7 @@
 
 **A knowledge graph your agent can read, in one file you can diff.**
 
-**Start here:** [Try the CLI demo](https://ryutoyoda.github.io/trikedb/cli-starter-demo.html) · [Follow the commands with uv](https://github.com/RyutoYoda/trikedb/blob/main/docs/CLI_DEMO.md) · [Try the Quickstart in Colab](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb) · [Browse the complete YAML template](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml) · [Explore the live graph](https://ryutoyoda.github.io/trikedb/) · [Deploy the ontology editor](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md)
+**Start here:** [Try the Quickstart in Colab](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb) · [Try the Quickstart in CLI](https://github.com/RyutoYoda/trikedb/blob/main/docs/CLI_DEMO.md) · [Browse the complete YAML template](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml) · [Explore the live graph](https://ryutoyoda.github.io/trikedb/) · [Deploy the ontology editor](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md)
 
 Your agent already reads your code. What it cannot read is everything that is
 *not* in the code: which job feeds which table, who owns what, which of two
