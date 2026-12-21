@@ -40,6 +40,7 @@ export async function previewProposal(selected, proposal) {
       nodes: sections.nodes || {},
       triples: sections.triples || [],
       workflows: sections.workflows || {},
+      mappings: sections.mappings || {},
     };
     validateGraph(candidate);
     const same = (left, right) => JSON.stringify(sortObject(left)) === JSON.stringify(sortObject(right));
@@ -55,6 +56,9 @@ export async function previewProposal(selected, proposal) {
     }
     for (const [id, workflow] of Object.entries(selected.graph.workflows || {})) {
       if (!same(candidate.workflows[id], workflow)) throw new Error(`Generated draft changes existing workflow ${id}`);
+    }
+    for (const [id, mapping] of Object.entries(selected.graph.mappings || {})) {
+      if (!same(candidate.mappings[id], mapping)) throw new Error(`Generated draft changes existing mapping ${id}`);
     }
     const updatedYaml = stringify(document, { lineWidth: 120 });
     const diff = createTwoFilesPatch(

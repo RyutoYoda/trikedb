@@ -143,6 +143,7 @@ export class GithubRepository {
       nodes: ontology.nodes || {},
       triples: ontology.triples || [],
       workflows: ontology.workflows || {},
+      mappings: ontology.mappings || {},
     };
     for (const workflow of Object.values(graph.workflows)) {
       for (const step of workflow.steps || []) if (typeof step.next === "string") step.next = [step.next];

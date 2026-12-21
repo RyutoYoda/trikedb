@@ -6,10 +6,12 @@ updated with default-graph SPARQL 1.1 operations. Built for LLM agents.
 
 from .db import OntologyError, Triple, TrikeDB
 from .r2rml import R2RMLVirtualGraph
+from .r2rml_yaml import mapping_to_turtle as r2rml_mapping_to_turtle
 
 __version__ = "2.2.7"
 __all__ = [
     "TrikeDB", "Triple", "OntologyError", "__version__", "R2RMLVirtualGraph",
+    "r2rml_mapping_to_turtle",
     "OntologyDraft", "generate_ontology_yaml",
 ]
 

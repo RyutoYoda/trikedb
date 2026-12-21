@@ -154,9 +154,8 @@ ontology:
     product-catalog-r2rml:
       type: r2rml_mapping
       label: Product Catalog R2RML Mapping
-      description: W3C R2RML Turtle mapping that exposes relational product tables as RDF.
+      description: R2RML mapping that exposes relational product tables as RDF.
       iri: "https://data.example.invalid/mappings/product-catalog"
-      format: Turtle
       standard: "https://www.w3.org/TR/r2rml/"
     product-catalog-virtual-graph:
       type: virtual_graph
@@ -356,3 +355,35 @@ ontology:
           next: publish-product
         - id: publish-product
           next: end
+  mappings:
+    product-catalog-r2rml:
+      standard: R2RML
+      prefixes:
+        ex: "https://data.example.invalid/product/"
+      triples_maps:
+        ProductSale:
+          logical_table:
+            table_name: "DINO_EGG_ANALYTICS.SALES.PRODUCT_SALES"
+          subject_map:
+            template: "https://data.example.invalid/product/sale/{SALE_ID}"
+            class: ex:ProductSale
+          predicate_object_maps:
+            - predicate: ex:flavor
+              object_map:
+                column: FLAVOR_NAME
+            - predicate: ex:soldAt
+              object_map:
+                parent_triples_map: Store
+                join_conditions:
+                  - child: STORE_ID
+                    parent: STORE_ID
+        Store:
+          logical_table:
+            table_name: "DINO_EGG_ANALYTICS.SALES.STORES"
+          subject_map:
+            template: "https://data.example.invalid/product/store/{STORE_ID}"
+            class: ex:Store
+          predicate_object_maps:
+            - predicate: ex:name
+              object_map:
+                column: STORE_NAME

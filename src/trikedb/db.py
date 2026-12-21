@@ -109,6 +109,9 @@ class TrikeDB:
         self.read_only = self._read_only_requested
         #: node name -> free-form properties (type, label, url, description, ...)
         self.nodes_meta: dict = {}
+        #: mapping node ID -> typed source-mapping configuration. These are
+        #: kept with the YAML source but are not projected as RDF literals.
+        self.mappings: dict = {}
         #: predicate -> human description. Empty dict means free-form predicates.
         self.ontology: dict = {}
         #: predicate -> Japanese description supplied by the source graph.
@@ -472,6 +475,31 @@ class TrikeDB:
     def node(self, name: str) -> dict:
         """The properties attached to a node (empty dict if none)."""
         return deepcopy(self.nodes_meta.get(str(name), {}))
+
+    def mapping(self, name: str) -> dict:
+        """The source mapping configuration attached to a mapping node."""
+        return deepcopy(self.mappings.get(str(name), {}))
+
+    def set_mapping(self, name: str, mapping: dict) -> dict:
+        """Set a validated R2RML YAML mapping for a declared mapping node."""
+        self._guard_writable()
+        from .r2rml_yaml import validate_mapping
+
+        node_id = str(name)
+        if (self.nodes_meta.get(node_id) or {}).get("type") != "r2rml_mapping":
+            raise ValueError(f"node {node_id!r} must have type 'r2rml_mapping'")
+        validate_mapping(mapping)
+        self.mappings[node_id] = deepcopy(mapping)
+        self._autosave()
+        return self.mapping(node_id)
+
+    def remove_mapping(self, name: str) -> bool:
+        """Remove a source mapping definition, keeping its graph node intact."""
+        self._guard_writable()
+        existed = self.mappings.pop(str(name), None) is not None
+        if existed:
+            self._autosave()
+        return existed
 
     # -------------------------------------------------------------- actions
 
@@ -891,6 +919,8 @@ class TrikeDB:
                 key=lambda d: _json.dumps(d, sort_keys=True, ensure_ascii=False),
             ),
         }
+        if self.mappings:
+            doc["mappings"] = self.mappings
         if self.predicate_rules:
             # Added only when there is one, so that every graph written
             # before declarations existed keeps the fingerprint its

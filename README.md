@@ -55,9 +55,10 @@ real [SPARQL 1.1](https://www.w3.org/TR/sparql11-query/) — executed by
 or just open the file and read it.
 
 Rows that already live in a relational database can also be viewed as a
-**virtual RDF graph** using a standard R2RML Turtle mapping. The rows stay in
-their source; a read-only DB-API connection supplies live SPARQL results. The
-same mapping can export an RDF snapshot for other graph systems. See
+**virtual RDF graph** using an R2RML mapping. Common mappings are authored in
+the TrikeDB YAML file and compiled directly to the standard R2RML RDF model;
+Turtle can be exported when needed. The rows stay in their source; a
+read-only DB-API connection supplies live SPARQL results. See
 [virtual graph mapping](https://github.com/RyutoYoda/trikedb/blob/main/docs/VIRTUAL_GRAPH.md) for R2RML support and test coverage,
 warehouse connectors, performance limits, and Neo4j interoperability.
 The [standards compatibility](https://github.com/RyutoYoda/trikedb/blob/main/docs/STANDARDS_COMPATIBILITY.md)

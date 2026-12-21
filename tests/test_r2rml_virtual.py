@@ -1,11 +1,16 @@
 """A W3C R2RML mapping over a DB-API connection, without graph storage."""
 
 import sqlite3
+import subprocess
+import sys
 
 import pytest
 from rdflib import Graph, Literal, URIRef
+import yaml
 
+from trikedb import TrikeDB
 from trikedb.r2rml import R2RMLVirtualGraph
+from trikedb.r2rml_yaml import mapping_to_graph, mapping_to_turtle
 
 
 MAPPING = """@prefix rr: <http://www.w3.org/ns/r2rml#> .
@@ -25,6 +30,31 @@ MAPPING = """@prefix rr: <http://www.w3.org/ns/r2rml#> .
   rr:subjectMap [ rr:template "https://example.org/company/{id}" ; rr:class ex:Company ] ;
   rr:predicateObjectMap [ rr:predicate ex:label ; rr:objectMap [ rr:column "name" ] ] .
 """
+
+YAML_MAPPING = {
+    "standard": "R2RML",
+    "prefixes": {"ex": "https://example.org/"},
+    "triples_maps": {
+        "Person": {
+            "logical_table": {"table_name": "people"},
+            "subject_map": {"template": "https://example.org/person/{id}", "class": "ex:Person"},
+            "predicate_object_maps": [
+                {"predicate": "ex:name", "object_map": {"column": "name"}},
+                {"predicate": "ex:worksFor", "object_map": {
+                    "parent_triples_map": "Company",
+                    "join_conditions": [{"child": "company_id", "parent": "id"}],
+                }},
+            ],
+        },
+        "Company": {
+            "logical_table": {"table_name": "companies"},
+            "subject_map": {"template": "https://example.org/company/{id}", "class": "ex:Company"},
+            "predicate_object_maps": [
+                {"predicate": "ex:label", "object_map": {"column": "name"}}
+            ],
+        },
+    },
+}
 
 
 def _fixture(tmp_path):
@@ -92,6 +122,108 @@ def test_untyped_mapping_allows_metadata_and_uses_base_iri_concatenation(tmp_pat
     connection.execute("INSERT INTO people VALUES (3, '../relative', NULL)")
     assert (URIRef("https://example.org/base/../relative"),
             URIRef("https://example.org/id"), Literal(3)) in view.graph
+
+
+def test_yaml_mapping_compiles_to_standard_r2rml_and_queries_live_rows(tmp_path):
+    connection, _ = _fixture(tmp_path)
+    graph = R2RMLVirtualGraph(YAML_MAPPING, connection)
+    rows = list(graph.sparql("""PREFIX ex: <https://example.org/>
+        SELECT ?person ?company WHERE {
+          ?person ex:worksFor ?company . ?person ex:name "Ada" .
+        }"""))
+    assert rows == [(URIRef("https://example.org/person/1"),
+                     URIRef("https://example.org/company/10"))]
+    standard = Graph().parse(data=mapping_to_turtle(YAML_MAPPING), format="turtle")
+    assert any(str(obj).endswith("#TriplesMap") for _, _, obj in standard)
+    assert len(mapping_to_graph(YAML_MAPPING)) > 0
+
+
+def test_nested_mapping_coexists_with_workflow_and_round_trips(tmp_path):
+    path = tmp_path / "ontology.yaml"
+    document = {
+        "ontology": {
+            "predicates": {"MAPS_TO": {"description": "Maps a mapping to a virtual graph"}},
+            "nodes": {
+                "sales-map": {"type": "r2rml_mapping", "label": "Sales map"},
+                "sales-graph": {"type": "virtual_graph", "label": "Sales graph"},
+                "inspect-sales": {"type": "workflow", "label": "Inspect sales"},
+                "inspect-sales-data": {"type": "process_step", "label": "Read product sales"},
+            },
+            "triples": [{"s": "sales-map", "p": "MAPS_TO", "o": "sales-graph"}],
+            "workflows": {"inspect-sales": {"steps": [{"id": "inspect-sales-data", "next": "end"}]}},
+            "mappings": {"sales-map": YAML_MAPPING},
+        }
+    }
+    path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+    db = TrikeDB(path)
+    assert db.mapping("sales-map") == YAML_MAPPING
+    assert db.triples(s="inspect-sales", p="HAS_STEP", o="inspect-sales-data")
+    assert not list(db.sparql("""PREFIX t: <urn:trikedb:>
+        SELECT ?value WHERE { <urn:trikedb:sales-map> t:mapping ?value }"""))
+    db.save()
+    reloaded = TrikeDB(path)
+    assert reloaded.mapping("sales-map") == YAML_MAPPING
+    assert reloaded.triples(s="inspect-sales", p="HAS_STEP", o="inspect-sales-data")
+
+
+def test_mapping_must_match_a_r2rml_mapping_node(tmp_path):
+    path = tmp_path / "bad-mapping.yaml"
+    path.write_text(yaml.safe_dump({"ontology": {
+        "nodes": {"sales-map": {"type": "virtual_graph"}},
+        "mappings": {"sales-map": YAML_MAPPING},
+    }}), encoding="utf-8")
+    with pytest.raises(ValueError, match="type: r2rml_mapping"):
+        TrikeDB(path)
+
+
+def test_virtual_graph_uses_mapping_from_trikedb_yaml(tmp_path):
+    connection, _ = _fixture(tmp_path)
+    path = tmp_path / "graph.yaml"
+    path.write_text(yaml.safe_dump({"ontology": {
+        "nodes": {"sales-map": {"type": "r2rml_mapping"}},
+        "mappings": {"sales-map": YAML_MAPPING},
+    }}), encoding="utf-8")
+    db = TrikeDB(path)
+    graph = R2RMLVirtualGraph.from_trikedb(db, "sales-map", connection)
+    assert list(graph.sparql('SELECT ?s WHERE { ?s <https://example.org/name> "Ada" }'))
+
+
+def test_cli_exports_mapping_as_standard_turtle(tmp_path):
+    path = tmp_path / "graph.yaml"
+    path.write_text(yaml.safe_dump({"ontology": {
+        "nodes": {"sales-map": {"type": "r2rml_mapping"}},
+        "mappings": {"sales-map": YAML_MAPPING},
+    }}), encoding="utf-8")
+    output = tmp_path / "sales-map.ttl"
+    result = subprocess.run(
+        [sys.executable, "-m", "trikedb.cli", "r2rml-turtle", str(path),
+         "sales-map", "-o", str(output)], capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert any(str(obj).endswith("#TriplesMap")
+               for _, _, obj in Graph().parse(output, format="turtle"))
+
+
+def test_workspace_union_carries_mapping_definitions_without_flattening_them(tmp_path):
+    source = tmp_path / "source.yaml"
+    source.write_text(yaml.safe_dump({"ontology": {
+        "nodes": {"sales-map": {"type": "r2rml_mapping"}},
+        "mappings": {"sales-map": YAML_MAPPING},
+    }}), encoding="utf-8")
+    domain = tmp_path / "domain.yaml"
+    domain.write_text(yaml.safe_dump({"ontology": {
+        "predicates": {"MAPS_TO": {"description": "maps to a virtual graph"}},
+        "nodes": {"sales-graph": {"type": "virtual_graph"}},
+        "triples": [{"s": "sales-map", "p": "MAPS_TO", "o": "sales-graph"}],
+    }}), encoding="utf-8")
+    workspace = tmp_path / "workspace.yaml"
+    workspace.write_text(yaml.safe_dump({"graphs": {
+        "source": source.name,
+        "domain": domain.name,
+    }}), encoding="utf-8")
+    db = TrikeDB(workspace)
+    assert db.mapping("sales-map") == YAML_MAPPING
+    assert any(t.s == "sales-map" and t.p == "MAPS_TO" for t in db.triples())
 
 
 def test_null_join_and_iri_escape(tmp_path):

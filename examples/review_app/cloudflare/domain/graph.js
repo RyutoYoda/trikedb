@@ -27,6 +27,7 @@ export function applyOperations(original, operations, source) {
   graph.nodes ||= {};
   graph.triples ||= [];
   graph.workflows ||= {};
+  graph.mappings ||= {};
   const predicates = graph.ontology?.predicates || {};
   for (let operation of operations) {
     if (!operation || typeof operation !== "object") throw new Error("Invalid operation");
@@ -203,6 +204,7 @@ export function toNestedYaml(graph) {
   ontology.nodes = graph.nodes || {};
   ontology.triples = graph.triples || [];
   ontology.workflows = graph.workflows || {};
+  ontology.mappings = graph.mappings || {};
   return { ontology };
 }
 

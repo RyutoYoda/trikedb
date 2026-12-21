@@ -79,7 +79,7 @@ def _graph_sections(document: dict) -> tuple[dict, bool]:
     ontology = document.get("ontology")
     if not isinstance(ontology, dict):
         return document, False
-    graph_keys = {"nodes", "triples", "workflows"}
+    graph_keys = {"nodes", "triples", "workflows", "mappings"}
     nested = bool(graph_keys.intersection(ontology)) or (
         "predicates" in ontology
         and not graph_keys.intersection(document)
@@ -97,6 +97,7 @@ def _editor_graph(document: dict) -> dict:
         "nodes": sections.get("nodes", {}),
         "triples": sections.get("triples", []),
         "workflows": sections.get("workflows", {}),
+        "mappings": sections.get("mappings", {}),
     }
     # The browser editor displays step labels/descriptions beside the workflow
     # references. In YAML, those fields live on the declared ontology nodes.
@@ -120,7 +121,7 @@ def _nest_graph_document(document: dict) -> dict:
     predicates = old.get("predicates", old) if isinstance(old, dict) else CommentedMap()
     ontology = CommentedMap()
     ontology["predicates"] = predicates
-    for key in ("nodes", "triples", "workflows"):
+    for key in ("nodes", "triples", "workflows", "mappings"):
         if key in document:
             ontology[key] = document.pop(key)
     document["ontology"] = ontology
