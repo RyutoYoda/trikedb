@@ -24,25 +24,56 @@ Open the graph in a browser:
 uv run trikedb ui graph.yaml
 ```
 
-To expose this graph to a local MCP client, run:
+## Use the graph from an agent
+
+MCP clients start the server process for you. Do not run `trikedb mcp graph.yaml` by itself in a terminal: without an MCP client sending JSON-RPC over stdin, a blank line or EOF produces a protocol error. For an existing graph, register the command with the client rather than rerunning `init`.
+
+Use a demo-specific server name so the demo can be removed without touching any existing MCP configuration.
+
+### Codex CLI
+
+From the project directory:
 
 ```bash
-uv run trikedb mcp graph.yaml
-```
-
-The MCP client must launch this command as a stdio server. Do not run it by itself in a terminal: without an MCP client sending JSON-RPC over stdin, a blank line or EOF produces a protocol error. For an existing graph, register the command with the client rather than rerunning `init`.
-
-For example, from the project directory, add it to Codex CLI:
-
-```bash
-codex mcp add trikedb -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+codex mcp add trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
 codex mcp list
 ```
 
-This adds the server to the Codex user's MCP configuration. Restart Codex CLI so it loads the server. Claude Code can instead use a project-scoped config:
+Codex stores this in the user's MCP configuration. Start or restart Codex CLI in the project directory.
+
+### Claude Code
+
+From the project directory:
 
 ```bash
-claude mcp add --scope project trikedb -- uv run trikedb mcp graph.yaml
+claude mcp add --scope project trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+claude mcp list
 ```
+
+Start or restart Claude Code in the project directory and approve the project MCP server if prompted. Run `/mcp` by itself to confirm the server is connected, then send the question below as a normal message.
+
+### Ask a question
+
+In Codex, the question is plain text: do not prefix it with `/mcp trikedb`. That is not how Codex selects an MCP server. The `@` picker is also unrelated; it selects mentions such as files, folders, plugins, skills, or tasks. Ask the agent:
+
+> Use the TrikeDB MCP tools to search `graph.yaml`. List every vendor-to-job `PROVIDES` fact and say whether each job has an `INGESTS_TO` table recorded. Do not infer missing relationships.
+
+Expected result: `salesflow-crm` provides `crm-sync-job`, which writes to `RAW_CRM_CONTACTS`; `sample-vendor` provides `sample-job`, which has no recorded `INGESTS_TO` destination.
+
+### Clean up
+
+Exit the agent session, then remove only the demo server registration:
+
+```bash
+codex mcp remove trikedb-cli-demo
+```
+
+For Claude Code, remove the project-scoped registration instead:
+
+```bash
+claude mcp remove trikedb-cli-demo --scope project
+```
+
+If you created a throwaway project directory for the demo, remove that directory when finished. Keep `graph.yaml` and the environment if you want to continue using them.
 
 The reproducible source YAML for the published graph is [`examples/cli-starter-demo.yaml`](../examples/cli-starter-demo.yaml).
