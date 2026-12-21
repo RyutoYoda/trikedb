@@ -21,7 +21,7 @@
 
 **エージェントが読めるナレッジグラフを、差分が読める1ファイルに。**
 
-**まずはこちら:** [CLIデモを見る](https://ryutoyoda.github.io/trikedb/cli-starter-demo.html) · [uvでコマンドを順に試す](https://github.com/RyutoYoda/trikedb/blob/main/docs/CLI_DEMO.md) · [QuickstartをColabで試す](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart_jp.ipynb) · [全パターン入りYAMLテンプレート](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml) · [ライブグラフを見る](https://ryutoyoda.github.io/trikedb/) · [オントロジー編集UIをデプロイする](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md)
+**まずはこちら:** [CLIデモを見る](https://ryutoyoda.github.io/trikedb/cli-starter-demo.html) · [uvでコマンドを順に試す](https://github.com/RyutoYoda/trikedb/blob/main/docs/CLI_DEMO_jp.md) · [QuickstartをColabで試す](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart_jp.ipynb) · [全パターン入りYAMLテンプレート](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml) · [ライブグラフを見る](https://ryutoyoda.github.io/trikedb/) · [オントロジー編集UIをデプロイする](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md)
 
 エージェントはコードなら読める。読めないのは、コードに書かれていないほうだ
 ——どのジョブがどのテーブルを作るのか、誰が持ち主なのか、よく似た2つの
@@ -82,7 +82,7 @@ RDFスナップショットも出力できます。[仮想グラフの説明](ht
   </a>
 </p>
 
-自分で同じグラフを作る場合は、[CLIの手順](https://github.com/RyutoYoda/trikedb/blob/main/docs/CLI_DEMO.md)に `uv init` から `trikedb mcp` までのコマンドを載せています。
+自分で同じグラフを作る場合は、[日本語CLI手順](https://github.com/RyutoYoda/trikedb/blob/main/docs/CLI_DEMO_jp.md)に `uv init` から質問、片付けまでを載せています。
 
 ## インストール
 

@@ -39,7 +39,7 @@ codex mcp add trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.y
 codex mcp list
 ```
 
-Codex stores this in the user's MCP configuration. Start or restart Codex CLI in the project directory.
+Codex stores this in the user's MCP configuration. Start or restart Codex CLI in the project directory. Run `/mcp` by itself to confirm the server is connected and see its tools.
 
 ### Claude Code
 
@@ -54,7 +54,7 @@ Start or restart Claude Code in the project directory and approve the project MC
 
 ### Ask a question
 
-In Codex, the question is plain text: do not prefix it with `/mcp trikedb`. That is not how Codex selects an MCP server. The `@` picker is also unrelated; it selects mentions such as files, folders, plugins, skills, or tasks. Ask the agent:
+After `/mcp` shows the server as connected, send the question as plain text. Do not append the question to the `/mcp` command or prefix it with `/mcp trikedb`; `/mcp` is for connection status and management. The `@` picker is also unrelated; it selects mentions such as files, folders, plugins, skills, or tasks. Ask the agent:
 
 > Use the TrikeDB MCP tools to search `graph.yaml`. List every vendor-to-job `PROVIDES` fact and say whether each job has an `INGESTS_TO` table recorded. Do not infer missing relationships.
 
