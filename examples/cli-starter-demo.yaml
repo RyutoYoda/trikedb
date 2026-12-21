@@ -24,6 +24,8 @@ ontology:
     LEGACY_DUMP: {type: table, deprecated: true}
     billing-api: {type: service}
     data-platform: {type: team}
+    sample-vendor: {type: vendor}
+    sample-job: {type: job}
 
   triples:
     - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job, prov: "https://runbook.example/salesflow"}

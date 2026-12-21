@@ -30,6 +30,19 @@ To expose this graph to a local MCP client, run:
 uv run trikedb mcp graph.yaml
 ```
 
-This starts the stdio MCP server. The MCP client must be configured to launch that command; running it in a terminal by itself does not connect an agent. Keep the server process running while the client uses it. The `uv run trikedb init --mcp-client claude-code` option can write a repository-scoped config when initializing a new graph for Claude Code. For an existing graph, add the `uv run trikedb mcp graph.yaml` command to the client's MCP configuration without rerunning `init`.
+The MCP client must launch this command as a stdio server. Do not run it by itself in a terminal: without an MCP client sending JSON-RPC over stdin, a blank line or EOF produces a protocol error. For an existing graph, register the command with the client rather than rerunning `init`.
+
+For example, from the project directory, add it to Codex CLI:
+
+```bash
+codex mcp add trikedb -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+codex mcp list
+```
+
+This adds the server to the Codex user's MCP configuration. Restart Codex CLI so it loads the server. Claude Code can instead use a project-scoped config:
+
+```bash
+claude mcp add --scope project trikedb -- uv run trikedb mcp graph.yaml
+```
 
 The reproducible source YAML for the published graph is [`examples/cli-starter-demo.yaml`](../examples/cli-starter-demo.yaml).
