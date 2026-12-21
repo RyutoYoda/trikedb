@@ -21,7 +21,7 @@
 
 **让智能体读得懂的知识图谱，装在一个你能看懂 diff 的文件里。**
 
-**从这里开始：**[在 Colab 试用 Quickstart（英文）](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb) · [查看完整 YAML 模板](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml) · [浏览在线图谱](https://ryutoyoda.github.io/trikedb/) · [部署本体编辑器](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md)
+**从这里开始：**[查看 CLI 演示](https://ryutoyoda.github.io/trikedb/cli-starter-demo.html) · [使用 uv 逐步运行命令](https://github.com/RyutoYoda/trikedb/blob/main/docs/CLI_DEMO.md) · [在 Colab 试用 Quickstart（英文）](https://colab.research.google.com/github/RyutoYoda/trikedb/blob/main/examples/trikedb_quickstart.ipynb) · [查看完整 YAML 模板](https://github.com/RyutoYoda/trikedb/blob/main/examples/trikedb_ontology_template.yaml) · [浏览在线图谱](https://ryutoyoda.github.io/trikedb/) · [部署本体编辑器](https://github.com/RyutoYoda/trikedb/blob/main/examples/review_app/README.md)
 
 你的智能体已经会读代码了。它读不到的是那些**不在**代码里的东西：哪个任务写入
 哪张表、谁在负责、两个长得很像的服务里哪个还活着。于是它开始猜，猜出来的是一个
@@ -71,6 +71,8 @@ Python 包开始，再按需增加远程 MCP 或图形编辑器：
     <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="展示财务、数据、应用开发、销售、人事和设计六个团队的 TrikeDB 图谱界面" />
   </a>
 </p>
+
+想亲自创建这样的图谱？[CLI 操作步骤](https://github.com/RyutoYoda/trikedb/blob/main/docs/CLI_DEMO.md)包含从 `uv init` 到 `trikedb mcp` 的可复制命令。
 
 ## 安装
 
