@@ -1,0 +1,41 @@
+# What an agent cannot read off the code: which job feeds which table,
+# which copy is the live one, who to ask. Point your agent at this file
+# and the names it uses are names that exist.
+#
+#   uv run trikedb ui graph.yaml    # look at it
+#   uv run trikedb mcp graph.yaml   # hand it to an agent (needs trikedb[mcp])
+#
+# Replace these facts with yours. Keep the ontology block: it is what
+# stops an agent — or a tired human — from inventing a predicate.
+
+ontology:
+  predicates:
+    OWNED_BY: {description: "job or service -> the team accountable for it", domain: [job, service], range: team}
+    PROVIDES: {description: "vendor -> the job that pulls from it", domain: vendor, range: job}
+    INGESTS_TO: {description: "job -> the table it lands in", domain: job, range: table}
+    READS: {description: "service -> a table it depends on", domain: service, range: table}
+    REPLACED_BY: {description: "the old thing -> the one to use instead", domain: table, range: table}
+    AFFECTED_BY: {description: "table -> something that happened to it", domain: table}
+
+  nodes:
+    crm-sync-job: {type: job, label: "CRM sync", schedule: hourly}
+    salesflow-crm: {type: vendor, url: "https://runbook.example/salesflow"}
+    RAW_CRM_CONTACTS: {type: table, pii: true, owner_slack: "#data-platform"}
+    LEGACY_DUMP: {type: table, deprecated: true}
+    billing-api: {type: service}
+    data-platform: {type: team}
+
+  triples:
+    - {s: salesflow-crm, p: PROVIDES, o: crm-sync-job, prov: "https://runbook.example/salesflow"}
+    - {s: crm-sync-job, p: INGESTS_TO, o: RAW_CRM_CONTACTS, schedule: hourly}
+    - {s: crm-sync-job, p: OWNED_BY, o: data-platform}
+    - {s: billing-api, p: READS, o: RAW_CRM_CONTACTS}
+  # The fact that saves an agent from a plausible wrong answer: there are
+  # two tables with similar names and only one of them is current.
+    - {s: LEGACY_DUMP, p: REPLACED_BY, o: RAW_CRM_CONTACTS, deprecated: true}
+  # Something that happened, written with trikedb act — it carries the
+  # date, who did it, and the state it left the table in.
+    - {s: RAW_CRM_CONTACTS, p: AFFECTED_BY, o: "email column dropped for privacy", at: "2026-03-04", by: data-platform, state: applied}
+    - s: sample-vendor
+      p: PROVIDES
+      o: sample-job

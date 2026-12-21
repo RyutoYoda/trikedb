@@ -66,6 +66,7 @@ jobs:
       - run: pip install -e "."
       - run: |
           python -m trikedb.cli check examples/workspace_split/workspace.yaml --html docs/index.html
+          python -m trikedb.cli check examples/cli-starter-demo.yaml --html docs/cli-starter-demo.html
 
   browser-smoke:
     runs-on: ubuntu-latest
