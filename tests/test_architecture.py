@@ -32,6 +32,7 @@ LAYERS = {
     "rules": 1,          # domain / range / requires / by
     "rdf": 1,            # the RDF projection
     "r2rml_processor": 0,  # standalone R2RML mapping and row conversion
+    "r2rml_yaml": 0,  # YAML authoring form compiled to standard R2RML RDF
     "r2rml": 1,          # read-only virtual RDF projection over DB-API rows
     "reasoning": 1,      # OWL-RL and SHACL over that projection
     "workflows": 1,      # membership and directed process-order semantics

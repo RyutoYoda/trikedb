@@ -79,7 +79,7 @@ def reload(db) -> TrikeDB:
     # Parsing can fail when a person is halfway through an edit. Keep the
     # old snapshot and its token in that case, so reads never see an empty
     # graph and a later write still conflicts with the changed file.
-    for name in ("nodes_meta", "ontology", "predicate_descriptions_ja", "predicate_iris",
+    for name in ("nodes_meta", "mappings", "ontology", "predicate_descriptions_ja", "predicate_iris",
                  "predicate_rules", "_triples", "workspace", "read_only",
                  "_workspace_nested_members",
                  "_version", "_rdf_cache", "_index", "_index_len",
@@ -122,7 +122,7 @@ def load(db) -> None:
             f"with triples/nodes/ontology keys, found {type(data).__name__}"
         )
     for key, want in (("triples", list), ("nodes", dict), ("graphs", dict),
-                      ("workflows", dict)):
+                      ("workflows", dict), ("mappings", dict)):
         if key in data and data[key] is not None and not isinstance(data[key], want):
             # Left to itself this surfaces as .items() on a list or a
             # dict() on a string, several frames away from the file that
@@ -139,9 +139,9 @@ def load(db) -> None:
     # A workspace manifest is deliberately not an ontology document. Graph
     # documents use the ontology mapping as their sole content root; accept
     # the old siblings while users migrate, but reject a half-migrated file.
-    nested_keys = {"predicates", "nodes", "triples", "workflows"}
-    root_graph_keys = {key for key in ("nodes", "triples", "workflows") if key in data}
-    nested_graph_keys = {key for key in ("nodes", "triples", "workflows")
+    nested_keys = {"predicates", "nodes", "triples", "workflows", "mappings"}
+    root_graph_keys = {key for key in ("nodes", "triples", "workflows", "mappings") if key in data}
+    nested_graph_keys = {key for key in ("nodes", "triples", "workflows", "mappings")
                          if key in ontology_value}
     if isinstance(graphs, dict) and not root_graph_keys and not nested_graph_keys:
         load_workspace(db, graphs)
@@ -161,7 +161,7 @@ def load(db) -> None:
     sections = ontology_value if nested else data
     if nested:
         for key, want in (("predicates", dict), ("nodes", dict),
-                          ("triples", list), ("workflows", dict)):
+                          ("triples", list), ("workflows", dict), ("mappings", dict)):
             if key in sections and sections[key] is not None and not isinstance(sections[key], want):
                 raise ValueError(
                     f"{db.path}: 'ontology.{key}:' must be a {want.__name__}, "
@@ -186,9 +186,25 @@ def load(db) -> None:
 
     declared_nodes = sections.get("nodes") or {}
     workflows = sections.get("workflows") or {}
+    mappings = sections.get("mappings") or {}
     workflow_nodes, workflow_triples = _compile_workflows(db.path, workflows, declared_nodes)
     for name, props in declared_nodes.items():
         db.nodes_meta[str(name)] = _plain(dict(props or {}))
+    from .r2rml_yaml import validate_mapping
+    for name, mapping in mappings.items():
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"{db.path}: ontology.mappings keys must be non-empty strings")
+        node_id = name
+        if (db.nodes_meta.get(node_id) or {}).get("type") != "r2rml_mapping":
+            raise ValueError(
+                f"{db.path}: ontology.mappings.{node_id} requires a matching "
+                "ontology.nodes entry with type: r2rml_mapping"
+            )
+        try:
+            validate_mapping(mapping)
+        except ValueError as exc:
+            raise ValueError(f"{db.path}: ontology.mappings.{node_id}: {exc}") from exc
+        db.mappings[node_id] = _plain(mapping)
     for name, props in workflow_nodes.items():
         db.nodes_meta[name] = _plain(props)
     triples = list(sections.get("triples") or []) + workflow_triples
@@ -206,7 +222,7 @@ def load(db) -> None:
     if _serialization(db.path) != "json":
         # Parsing for comments is only needed by writers. Keep reads fast.
         db._source_document = source_text
-    elif workflows:
+    elif workflows or mappings:
         db._source_document = deepcopy(data)
     if workflows:
         db._workflow_states = {str(wid): _workflow_state(db, str(wid)) for wid in workflows}
@@ -219,6 +235,15 @@ def _validate_nested_references(path, sections: dict, triples: list[dict]) -> No
     node_ids = {str(name) for name in (sections.get("nodes") or {})}
     predicates = {str(name) for name in (sections.get("predicates") or {})}
     errors = []
+    for mapping_id in (sections.get("mappings") or {}):
+        metadata = (sections.get("nodes") or {}).get(mapping_id) or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        if metadata.get("type") != "r2rml_mapping":
+            errors.append(
+                f"ontology.mappings.{mapping_id} requires a matching node with "
+                "type: r2rml_mapping"
+            )
     for group, declarations in (("nodes", sections.get("nodes") or {}),
                                 ("predicates", sections.get("predicates") or {})):
         seen = {}
@@ -275,6 +300,7 @@ def validate_nested(db) -> None:
         sections = {
             "nodes": db.nodes_meta,
             "predicates": {p: rules.declaration(db, p) for p in db.ontology},
+            "mappings": db.mappings,
         }
     else:
         source = db._source_document
@@ -345,7 +371,7 @@ def _source_tree(db):
     return db._source_document
 
 
-_GRAPH_SECTIONS = ("predicates", "nodes", "triples", "workflows")
+_GRAPH_SECTIONS = ("predicates", "nodes", "triples", "workflows", "mappings")
 
 
 def _source_sections(source: dict) -> tuple[dict, bool]:
@@ -353,8 +379,8 @@ def _source_sections(source: dict) -> tuple[dict, bool]:
     onto = source.get("ontology")
     if not isinstance(onto, dict):
         return source, False
-    root_sections = any(key in source for key in ("nodes", "triples", "workflows"))
-    nested_sections = any(key in onto for key in ("nodes", "triples", "workflows"))
+    root_sections = any(key in source for key in ("nodes", "triples", "workflows", "mappings"))
+    nested_sections = any(key in onto for key in ("nodes", "triples", "workflows", "mappings"))
     nested_predicates_only = (
         not root_sections and "predicates" in onto
         and set(onto).issubset(set(_GRAPH_SECTIONS))
@@ -399,7 +425,7 @@ def _ensure_nested_source(source: dict) -> dict:
         new_ontology = type(source)()
         new_ontology["predicates"] = type(source)()
 
-    for key in ("nodes", "triples", "workflows"):
+    for key in ("nodes", "triples", "workflows", "mappings"):
         if key in source:
             new_ontology[key] = source.pop(key)
             _transfer_key_comment(source, new_ontology, key)
@@ -638,6 +664,13 @@ def load_workspace(db, graphs: dict) -> None:
             merged = db.nodes_meta.setdefault(n, {})
             for k, v in props.items():
                 merged.setdefault(k, v)
+        for mapping_id, mapping in sub.mappings.items():
+            if mapping_id in db.mappings and _plain(db.mappings[mapping_id]) != _plain(mapping):
+                raise ValueError(
+                    f"{db.path}: workspace members define conflicting mappings "
+                    f"for {mapping_id!r}"
+                )
+            db.mappings[mapping_id] = deepcopy(mapping)
         for t in sub:
             db._triples.append(Triple(t.s, t.p, t.o, {**t.attrs, "graph": name}, t.rdf_terms))
     db._workspace_nested_members = complete_nested_members
@@ -699,10 +732,12 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
         db._source_document = original_source_text
         return target
     doc: dict = {}
-    if db.ontology:
+    if db.ontology or db.mappings:
         doc["ontology"] = {
             "predicates": {p: rules.declaration(db, p) for p in db.ontology}
         }
+        if db.mappings:
+            doc["ontology"]["mappings"] = deepcopy(db.mappings)
     if db.nodes_meta:
         doc["nodes"] = {k: dict(v) for k, v in db.nodes_meta.items()}
     doc["triples"] = [t.to_dict() for t in db._triples]
@@ -787,6 +822,10 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
             "nodes": doc.get("nodes", {}),
             "triples": doc.get("triples", []),
         }
+        if doc.get("ontology", {}).get("mappings") or "mappings" in sections:
+            values["mappings"] = doc.get("ontology", {}).get("mappings", {})
+        else:
+            sections.pop("mappings", None)
         if doc.get("workflows") or "workflows" in sections:
             values["workflows"] = doc.get("workflows", {})
         else:
@@ -836,6 +875,8 @@ def save(db, path: str | Path | None = None, *, width: int | None = None):
             yaml_doc["ontology"]["nodes"] = doc["nodes"]
         if doc.get("workflows"):
             yaml_doc["ontology"]["workflows"] = doc["workflows"]
+        if doc.get("ontology", {}).get("mappings"):
+            yaml_doc["ontology"]["mappings"] = doc["ontology"]["mappings"]
         text = yaml.dump(
             yaml_doc,
             Dumper=_YamlDumper,

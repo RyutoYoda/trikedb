@@ -266,6 +266,13 @@ def main(argv=None) -> int:
     p_turtle.add_argument("--base", default="urn:trikedb:",
                           help="base IRI for native node and predicate names")
 
+    p_r2rml = sub.add_parser(
+        "r2rml-turtle", help="export a YAML R2RML mapping as standard Turtle"
+    )
+    p_r2rml.add_argument("file", help="TrikeDB YAML file")
+    p_r2rml.add_argument("node", help="r2rml_mapping node ID")
+    p_r2rml.add_argument("--output", "-o", help="write to a file instead of stdout")
+
     p_validate = sub.add_parser(
         "validate", help="validate the graph against SHACL shapes (requires trikedb[shacl])"
     )
@@ -874,6 +881,24 @@ def _cmd_turtle(args) -> int:
     return 0
 
 
+def _cmd_r2rml_turtle(args) -> int:
+    from .r2rml_yaml import mapping_to_turtle
+
+    db = TrikeDB(args.file)
+    if db.node(args.node).get("type") != "r2rml_mapping":
+        raise ValueError(f"node {args.node!r} is not an r2rml_mapping")
+    mapping = db.mapping(args.node)
+    if not mapping:
+        raise ValueError(f"node {args.node!r} has no ontology.mappings definition")
+    turtle = mapping_to_turtle(mapping)
+    if args.output:
+        Path(args.output).write_text(turtle, encoding="utf-8")
+        print(f"wrote {args.output}")
+    else:
+        print(turtle, end="")
+    return 0
+
+
 def _cmd_validate(args) -> int:
     db = TrikeDB(args.file)
     conforms, report = db.validate(args.shapes, base=args.base)
@@ -985,6 +1010,7 @@ _COMMANDS = {
     "ui": _cmd_ui,
     "jsonld": _cmd_jsonld,
     "turtle": _cmd_turtle,
+    "r2rml-turtle": _cmd_r2rml_turtle,
     "check": _cmd_check,
     "audit": _cmd_audit,
     "validate": _cmd_validate,

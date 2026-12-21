@@ -7,8 +7,11 @@ the source tables at request time. No row data is copied into the YAML graph
 or into a warehouse graph-document row. Curated graphs and R2RML mappings
 remain reviewable files.
 
-The mapping is standard [W3C R2RML](https://www.w3.org/TR/r2rml/) Turtle,
-not a TrikeDB-specific relational-mapping dialect. The SQLite implementation
+The interchange mapping is standard [W3C R2RML](https://www.w3.org/TR/r2rml/)
+RDF, commonly written in Turtle. TrikeDB YAML provides an authoring form for
+common mappings under `ontology.mappings`. It compiles directly to an RDF
+mapping graph in memory; Turtle is only serialized when explicitly exported.
+Existing Turtle files remain supported for advanced mappings. The SQLite implementation
 passes all 63 R2RML cases in the pinned W3C suite. It supports base tables,
 `rr:sqlQuery` views, subject/predicate/object/graph maps and shortcuts,
 named graphs, blank nodes, classes, and parent-map joins. The suite does not
@@ -16,6 +19,59 @@ cover every SQL dialect or mapping edge case; see
 [standards compatibility](STANDARDS_COMPATIBILITY.md).
 
 ## Example
+
+Declare mapping metadata and graph relations with the regular ontology
+sections. Put the mapping language details in `ontology.mappings`, keyed by
+the `r2rml_mapping` node ID. Workflow definitions can reference the same
+virtual graph in `ontology.triples` or through workflow step resources.
+
+```yaml
+ontology:
+  nodes:
+    orders-r2rml:
+      type: r2rml_mapping
+      label: Orders R2RML mapping
+    orders-virtual-graph:
+      type: virtual_graph
+      label: Orders virtual RDF graph
+  triples:
+    - s: orders-r2rml
+      p: MAPS_TO
+      o: orders-virtual-graph
+  mappings:
+    orders-r2rml:
+      standard: R2RML
+      prefixes:
+        ex: https://example.org/
+      triples_maps:
+        Order:
+          logical_table:
+            table_name: orders
+          subject_map:
+            template: https://example.org/order/{id}
+            class: ex:Order
+          predicate_object_maps:
+            - predicate: ex:status
+              object_map:
+                column: status
+```
+
+The mapping config is not projected as a node-property literal. Open the
+configured mapping with the existing read-only virtual graph API:
+
+```python
+view = R2RMLVirtualGraph.from_trikedb(db, "orders-r2rml", connection)
+```
+
+Export standard Turtle only when another RDF tool needs the mapping:
+
+```bash
+trikedb r2rml-turtle graph.yaml orders-r2rml -o orders.ttl
+```
+
+The YAML authoring form supports common table, term-map, and parent-map join
+patterns. Use a standard Turtle file when a mapping needs other R2RML
+features.
 
 The same mapping works with any DB-API source that exposes the **same logical
 table and column names**. Connector credentials remain outside the mapping.

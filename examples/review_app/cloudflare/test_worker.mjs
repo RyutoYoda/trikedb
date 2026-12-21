@@ -347,6 +347,17 @@ test("updating a step label preserves its next step when the editor omits next",
   });
 });
 
+test("ordinary editor operations preserve R2RML mappings alongside workflows", () => {
+  const mapping = { standard: "R2RML", triples_maps: { product: { logical_table: { table_name: "products" } } } };
+  const graph = {
+    ontology: { predicates: {} }, nodes: {}, triples: [], workflows: { weekly: { steps: [] } },
+    mappings: { "product-catalog": mapping },
+  };
+  const nested = toNestedYaml(applyOperations(graph, [], "Editor test"));
+  assert.deepEqual(nested.ontology.workflows, graph.workflows);
+  assert.deepEqual(nested.ontology.mappings, graph.mappings);
+});
+
 test("the Worker preserves generated node IDs and resource metadata in previews", async () => {
   const id = "urn:uuid:123e4567-e89b-12d3-a456-426614174000";
   const mcp = {

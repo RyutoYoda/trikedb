@@ -125,12 +125,15 @@ class _TriplesMap:
 
 
 def _parse(mapping):
-    graph = Graph()
-    if isinstance(mapping, Path) or (isinstance(mapping, str) and "\n" not in mapping
-                                     and Path(mapping).exists()):
-        graph.parse(str(mapping), format="turtle")
+    if isinstance(mapping, Graph):
+        graph = mapping
     else:
-        graph.parse(data=str(mapping), format="turtle")
+        graph = Graph()
+        if isinstance(mapping, Path) or (isinstance(mapping, str) and "\n" not in mapping
+                                         and Path(mapping).exists()):
+            graph.parse(str(mapping), format="turtle")
+        else:
+            graph.parse(data=str(mapping), format="turtle")
     maps = {}
     for node in graph.subjects(RDF.type, RR.TriplesMap):
         logical = _one(graph, node, RR.logicalTable)
@@ -328,6 +331,9 @@ class R2RMLVirtualGraph:
     def __init__(self, mapping, connection, *, dialect="sqlite", placeholder=None, base_iri=None):
         if dialect not in {"sqlite", "snowflake", "bigquery", "databricks"}:
             raise ValueError(f"unsupported SQL dialect: {dialect}")
+        if isinstance(mapping, dict):
+            from .r2rml_yaml import mapping_to_graph
+            mapping = mapping_to_graph(mapping)
         self.processor = R2RMLProcessor(mapping, connection, dialect=dialect, base_iri=base_iri)
         try:
             self.mapping = _parse(mapping)
@@ -350,6 +356,16 @@ class R2RMLVirtualGraph:
             raise ValueError("unsupported DB-API placeholder")
         self.graph = (Graph(store=_VirtualStore(self.mapping, connection, dialect, placeholder))
                       if self.mapping is not None else Graph(store=_ProcessorStore(self.processor)))
+
+    @classmethod
+    def from_trikedb(cls, db, mapping_node, connection, **kwargs):
+        """Open the mapping declared for a TrikeDB mapping node."""
+        if db.node(mapping_node).get("type") != "r2rml_mapping":
+            raise ValueError(f"node {mapping_node!r} is not an r2rml_mapping")
+        mapping = db.mapping(mapping_node)
+        if not mapping:
+            raise ValueError(f"node {mapping_node!r} has no ontology.mappings definition")
+        return cls(mapping, connection, **kwargs)
 
     def sparql(self, query):
         """Run a SPARQL query against the live virtual graph."""

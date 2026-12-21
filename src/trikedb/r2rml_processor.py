@@ -1,7 +1,8 @@
 """R2RML row-to-RDF processor, independent of the virtual query fast path.
 
-The mapping is a reviewed Turtle file and the DB-API connection must be
-read-only. SQL queries in a mapping are restricted to one SELECT statement.
+Mappings may arrive as standard Turtle or as a compiled RDF graph from the
+TrikeDB YAML authoring form. The DB-API connection must be read-only. SQL
+queries in a mapping are restricted to one SELECT statement.
 """
 
 from __future__ import annotations
@@ -193,11 +194,15 @@ class R2RMLProcessor:
     def __init__(self, mapping, connection, dialect="sqlite", base_iri=None):
         self.connection = connection
         self.dialect = dialect
-        source = Path(mapping).read_text(encoding="utf-8") if isinstance(mapping, Path) or (
-            isinstance(mapping, str) and "\n" not in mapping and Path(mapping).exists()) else str(mapping)
-        base_match = re.search(r'@base\s+<([^>]+)>', source)
-        self.base = base_iri or (base_match.group(1) if base_match else "http://example.org/")
-        graph = Graph().parse(data=source, format="turtle", publicID=self.base)
+        if isinstance(mapping, Graph):
+            graph = mapping
+            self.base = base_iri or "http://example.org/"
+        else:
+            source = Path(mapping).read_text(encoding="utf-8") if isinstance(mapping, Path) or (
+                isinstance(mapping, str) and "\n" not in mapping and Path(mapping).exists()) else str(mapping)
+            base_match = re.search(r'@base\s+<([^>]+)>', source)
+            self.base = base_iri or (base_match.group(1) if base_match else "http://example.org/")
+            graph = Graph().parse(data=source, format="turtle", publicID=self.base)
         for _, predicate, _ in graph:
             if str(predicate).startswith(str(RR)) and predicate not in _ALLOWED:
                 raise ValueError(f"unsupported R2RML property: {predicate}")
