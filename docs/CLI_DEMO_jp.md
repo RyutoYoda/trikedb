@@ -2,9 +2,11 @@
 
 [スターターグラフのデモ](https://ryutoyoda.github.io/trikedb/cli-starter-demo.html)は、以下のコマンドで作る小さなグラフを表示しています。Colabとは別のデモです。コマンドを順に実行して、初期化、事実の追加、検索、ブラウザー表示を試せます。
 
-新しい、または空のプロジェクトディレクトリで、`uv`プロジェクトを作りTrikeDBを追加します。
+デモ用のディレクトリを作って移動し、`uv`プロジェクトを作ってTrikeDBを追加します。ここで作られるプロジェクト内の`.venv`を、後のMCP登録で使います。
 
 ```bash
+mkdir trikedb-sandbox
+cd trikedb-sandbox
 uv init
 uv add 'trikedb[mcp]'
 ```
@@ -15,6 +17,12 @@ uv add 'trikedb[mcp]'
 uv run trikedb init
 uv run trikedb add graph.yaml sample-vendor PROVIDES sample-job
 uv run trikedb query graph.yaml -w '?vendor PROVIDES ?job'
+uv run trikedb stats graph.yaml
+```
+
+エージェントに登録する前に、グラフが読み込まれたことを確認します。スターターグラフでは、7 triplesと2件の`PROVIDES`が表示されます。
+
+```bash
 uv run trikedb stats graph.yaml
 ```
 
@@ -35,6 +43,7 @@ MCPクライアントがサーバープロセスを起動します。`trikedb mc
 プロジェクトディレクトリから登録します。
 
 ```bash
+# 上でuvが作ったプロジェクト内の.venvとgraph.yamlを使います。
 codex mcp add trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
 codex mcp list
 ```
