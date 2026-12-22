@@ -26,7 +26,7 @@ uv run trikedb ui graph.yaml
 
 ## エージェントからグラフを使う
 
-MCPクライアントがサーバープロセスを起動します。`trikedb mcp graph.yaml`を単独でターミナルから実行しないでください。MCPクライアントが標準入力からJSON-RPCを送らないため、空行や入力終了でプロトコルエラーになります。既存グラフでは、`init`をやり直さず、クライアントにコマンドを登録します。
+`uv add`で`.venv`が作られ、TrikeDBとMCPがその中にインストールされます。以降も`uv run`を使い、このプロジェクト環境でコマンドを実行します。MCPクライアントがサーバープロセスを起動します。`trikedb mcp graph.yaml`を単独でターミナルから実行しないでください。MCPクライアントが標準入力からJSON-RPCを送らないため、空行や入力終了でプロトコルエラーになります。既存グラフでは、`init`をやり直さず、クライアントにコマンドを登録します。
 
 既存のMCP設定を消さずに片付けられるよう、デモ専用の名前を使います。すでに `trikedb` というMCP設定がある場合は、それを削除しないでください。
 
@@ -35,7 +35,7 @@ MCPクライアントがサーバープロセスを起動します。`trikedb mc
 プロジェクトディレクトリから登録します。
 
 ```bash
-codex mcp add trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+codex mcp add trikedb-cli-demo -- uv run --project "$(pwd)" trikedb mcp "$(pwd)/graph.yaml"
 codex mcp list
 ```
 
@@ -46,7 +46,7 @@ CodexはユーザーのMCP設定に登録します。プロジェクトディレ
 プロジェクトディレクトリから登録します。
 
 ```bash
-claude mcp add --scope project trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+claude mcp add --scope project trikedb-cli-demo -- uv run --project "$(pwd)" trikedb mcp "$(pwd)/graph.yaml"
 claude mcp list
 ```
 

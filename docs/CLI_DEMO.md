@@ -26,7 +26,7 @@ uv run trikedb ui graph.yaml
 
 ## Use the graph from an agent
 
-MCP clients start the server process for you. Do not run `trikedb mcp graph.yaml` by itself in a terminal: without an MCP client sending JSON-RPC over stdin, a blank line or EOF produces a protocol error. For an existing graph, register the command with the client rather than rerunning `init`.
+`uv add` creates `.venv` and installs TrikeDB and MCP into it. Keep using `uv run` so each command uses that project environment. MCP clients start the server process for you. Do not run `trikedb mcp graph.yaml` by itself in a terminal: without an MCP client sending JSON-RPC over stdin, a blank line or EOF produces a protocol error. For an existing graph, register the command with the client rather than rerunning `init`.
 
 Use a demo-specific server name so the demo can be removed without touching any existing MCP configuration.
 
@@ -35,7 +35,7 @@ Use a demo-specific server name so the demo can be removed without touching any 
 From the project directory:
 
 ```bash
-codex mcp add trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+codex mcp add trikedb-cli-demo -- uv run --project "$(pwd)" trikedb mcp "$(pwd)/graph.yaml"
 codex mcp list
 ```
 
@@ -46,7 +46,7 @@ Codex stores this in the user's MCP configuration. Start or restart Codex CLI in
 From the project directory:
 
 ```bash
-claude mcp add --scope project trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+claude mcp add --scope project trikedb-cli-demo -- uv run --project "$(pwd)" trikedb mcp "$(pwd)/graph.yaml"
 claude mcp list
 ```
 
