@@ -75,8 +75,24 @@ and guarded completion. It does not execute external MCP tools: `execute_step`
 returns an explicit error because this read-only Worker has no trusted tool
 dispatcher. Workflow task contexts and runs require a D1 binding; without it,
 ordinary graph queries and workflows without global playbooks remain usable,
-while global task preparation and run actions return a clear setup error. To
-enable them:
+while global task preparation and run actions return a clear setup error.
+
+For `agent_workflow(action="complete")`, the canonical `evidence` value is
+an array of gate results. If an MCP connector exposes this parameter as an
+object rather than an array, submit the equivalent object wrapper:
+
+```json
+{"evidence": {"results": [{"gate": "tests", "result": "pass", "reference": "example://report"}]}}
+```
+
+For a step without gates, use `{"evidence": {"results": []}}` (or omit
+`evidence`). The Worker unwraps the object before passing the array to the
+shared workflow engine; missing, failed, duplicate and unknown gate reports
+remain rejected. Refresh the MCP connector's tool definition after deploying
+a schema change. The standard Python MCP server still accepts the canonical
+array.
+
+To enable D1-backed runs:
 
 1. Create a D1 database in your own Cloudflare account.
 2. Apply the migrations in `migrations/` with Wrangler, including
