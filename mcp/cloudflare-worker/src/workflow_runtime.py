@@ -107,11 +107,23 @@ def _invoke(graph, args: dict, owner: str, state_root: Path | str,
         if task_context is not None:
             workflow.store.restore_task_context(task_context)
         action = args.get("action")
+        evidence = args.get("evidence")
+        if action == "complete" and isinstance(evidence, dict):
+            # Some MCP clients expose only object parameters. Unwrap at the
+            # transport boundary; the shared engine still validates every gate
+            # and stores the canonical list, even with an older package release.
+            # Preserve the previously accepted empty object for gateless steps.
+            if evidence and (set(evidence) != {"results"} or
+                             not isinstance(evidence["results"], list)):
+                raise ValueError("evidence object must contain only a results array")
+            evidence = evidence.get("results", [])
+        if action == "complete" and evidence is not None and not isinstance(evidence, list):
+            raise ValueError("evidence must be a list of gate results")
         result = workflow.handle(
             action, owner,
             workflow_id=args.get("workflow_id"), run_id=args.get("run_id"),
             step_id=args.get("step_id"), artifacts=args.get("artifacts"),
-            evidence=args.get("evidence"), query=args.get("query"),
+            evidence=evidence, query=args.get("query"),
             target_id=args.get("target_id"), reason=args.get("reason"),
             skill_id=args.get("skill_id"), inputs=args.get("inputs"),
             playbook_id=args.get("playbook_id"), task_id=args.get("task_id"),
