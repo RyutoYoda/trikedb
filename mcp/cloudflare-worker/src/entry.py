@@ -176,7 +176,24 @@ TOOLS = [
                 "run_id": {"type": "string"},
                 "step_id": {"type": "string"},
                 "artifacts": {"type": "object"},
-                "evidence": {"type": "array", "items": {"type": "object"}},
+                "evidence": {
+                    "description": (
+                        "Gate results as an array of {gate, result, reference}, or "
+                        "an object with a single results array for object-only MCP clients. "
+                        "Use an empty array (or {\"results\": []}) when no gates are declared."
+                    ),
+                    "anyOf": [
+                        {"type": "array", "items": {"type": "object"}},
+                        {
+                            "type": "object",
+                            "properties": {
+                                "results": {"type": "array", "items": {"type": "object"}},
+                            },
+                            "required": ["results"],
+                            "additionalProperties": False,
+                        },
+                    ],
+                },
                 "query": {"type": "string"},
                 "target_id": {"type": "string"},
                 "reason": {"type": "string"},
