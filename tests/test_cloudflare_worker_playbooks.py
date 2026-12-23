@@ -878,3 +878,70 @@ def test_worker_origin_policy_and_tool_response_version_shape(tmp_path):
     }, "2025-11-25")
     assert "structuredContent" not in old_result["result"]
     assert "structuredContent" in current_result["result"]
+
+
+@pytest.mark.parametrize("gated, wire_format", [
+    (False, "object"), (True, "object"),
+    (False, "array"), (True, "array"), (False, "omitted"),
+])
+def test_worker_mcp_evidence_object_wrapper_preserves_gate_validation(tmp_path, gated, wire_format):
+    """Object-only MCP clients can submit evidence without weakening checks."""
+    from jsonschema import validate
+
+    files = _bundle_files()
+    graph_yaml = files.pop("app.yaml")
+    if gated:
+        graph_yaml = graph_yaml.replace(
+            "          outputs: [answer]",
+            "          outputs: [answer]\n"
+            "          gates:\n"
+            "            - {id: tests, kind: test, description: Run tests}",
+        )
+    files["workspace.yaml"] = graph_yaml
+    entry, _ = _load_entry_module(tmp_path, files)
+    worker = entry.Default(env=types.SimpleNamespace(DEV_OPEN="1", WORKFLOW_RUNS=FakeD1()))
+
+    def rpc(method, params=None):
+        name = (params or {}).get("name")
+        response = asyncio.run(worker.fetch(MCPHttpRequest(
+            _modern_request(method, params), _modern_headers(method, name),
+        )))
+        assert response.status == 200, response.body
+        return json.loads(response.body)["result"]
+
+    schema = next(tool["inputSchema"] for tool in rpc("tools/list")["tools"]
+                  if tool["name"] == "agent_workflow")
+
+    def call(action, **kwargs):
+        return rpc("tools/call", {"name": "agent_workflow",
+                                 "arguments": {"action": action, **kwargs}})
+
+    started = call("start", workflow_id="review")["structuredContent"]
+    run_id = started["run_id"]
+    call("read_playbook", run_id=run_id, playbook_id="guide")
+    args = {"action": "complete", "run_id": run_id, "step_id": "inspect",
+            "artifacts": {"answer": "synthetic report"}}
+    evidence = [{"gate": "tests", "result": "pass", "reference": "example://tests"}] if gated else []
+    valid = {"results": evidence}
+    # Both wire formats are advertised by tools/list.
+    validate({**args, "evidence": valid}, schema)
+    validate({**args, "evidence": evidence}, schema)
+    bad = [{"results": {}}, {"results": [], "unexpected": True}, {"wrong": []}, False, ""]
+    if gated:
+        bad += [{}, {"results": []}, {"results": [dict(evidence[0], result="fail")]},
+                {"results": evidence * 2}, {"results": [dict(evidence[0], gate="unknown")]}]
+    for item in bad:
+        result = call("complete", run_id=run_id, step_id="inspect",
+                      artifacts=args["artifacts"], evidence=item)
+        assert result["isError"] is True
+        assert not call("resume", run_id=run_id)["structuredContent"]["completed"]
+    if gated:
+        assert call("complete", run_id=run_id, step_id="inspect",
+                    artifacts=args["artifacts"])["isError"] is True
+    wire_args = ({"evidence": valid} if wire_format == "object" else
+                 {"evidence": evidence} if wire_format == "array" else {})
+    result = call("complete", run_id=run_id, step_id="inspect",
+                  artifacts=args["artifacts"], **wire_args)["structuredContent"]
+    assert result["finished"]
+    assert result["completed"]["inspect"]["evidence"] == evidence
+    assert call("resume", run_id=run_id)["structuredContent"]["finished"]
