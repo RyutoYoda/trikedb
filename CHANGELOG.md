@@ -5,6 +5,15 @@ Notable changes, newest first. Versions before 0.30.0 are in the
 
 ## Unreleased
 
+## 2.2.10 — 2026-12-29
+
+- Project timed event attributes to PROV-O and OWL-Time while keeping the
+  TrikeDB YAML representation and existing RDF annotations compatible.
+- Record content-free workflow operations and export their runtime history as
+  PROV-O/P-Plan Turtle through the `agent_workflow` MCP tool.
+- Document separate portable exports for graph definitions, R2RML mappings,
+  and workflow execution history.
+
 ## 2.2.9 — 2026-12-21
 
 - Default ordinary knowledge graphs to force-directed layout and reserve the

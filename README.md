@@ -218,6 +218,17 @@ Everything else — inference, SHACL, workspaces, S3 storage and virtual SQL gra
 HTTP server — is there when you need it and costs nothing until then.
 See [the reference](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md).
 
+Timed event attributes keep their readable YAML names. In RDF, `at` is projected
+to PROV-O `prov:atTime` when it is an ISO date-time; date-only values retain day
+precision through OWL-Time `time:Instant` and `time:inXSDDate`. Optional
+`valid_from` / `valid_to` attributes project to an OWL-Time interval. TrikeDB's
+existing `t:at` annotation remains available for compatibility.
+
+Workflow runs stay outside the canonical YAML. The `agent_workflow` MCP tool
+can export a run's content-free operation receipts as PROV-O/P-Plan Turtle.
+The export omits prompts, tool arguments, artifact bodies, and evidence URLs.
+See the [workflow reference](https://github.com/RyutoYoda/trikedb/blob/main/docs/REFERENCE.md#agent-workflow-mcp).
+
 ## Exchange with standard RDF
 
 Keep YAML for editing and review. Import Turtle, N-Triples, or JSON-LD, then

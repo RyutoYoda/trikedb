@@ -170,7 +170,7 @@ TOOLS = [
                 "action": {"type": "string", "enum": [
                     "prepare_task", "list", "select", "recommend", "start", "next", "resume",
                     "read_skill", "read_playbook", "execute_step", "complete",
-                    "choose", "skip",
+                    "choose", "skip", "export_rdf",
                 ]},
                 "workflow_id": {"type": "string"},
                 "run_id": {"type": "string"},

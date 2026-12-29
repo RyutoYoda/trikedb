@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from trikedb import TrikeDB
+from rdflib import Graph, Namespace, RDF
 
 
 FLOW = """
@@ -113,6 +114,14 @@ def test_agent_workflow_mcp_branch_join_gates_and_restart(tmp_path):
     assert finished["finished"] and not finished["ready"]
     assert "agent-reported" in finished["evidence_note"]
     assert not path.read_text(encoding="utf-8").count("example://")
+    exported = _call(server, "export_rdf", run_id=run_id)
+    assert exported["format"] == "text/turtle"
+    graph = Graph().parse(data=exported["rdf"], format="turtle")
+    prov = Namespace("http://www.w3.org/ns/prov#")
+    pplan = Namespace("http://purl.org/net/p-plan#")
+    assert len(list(graph.subjects(RDF.type, pplan.Activity))) >= 2
+    assert list(graph.triples((None, prov.startedAtTime, None)))
+    assert not any("example://" in str(term) for triple in graph for term in triple)
 
 
 def test_shipped_example_can_run_through_mcp(tmp_path):

@@ -308,7 +308,9 @@ def build_server(
         complete(run_id, step_id, artifacts, evidence);
         choose(run_id, step_id, target_id, reason); skip(run_id, step_id, reason);
         read_skill(run_id, step_id, skill_id); read_playbook(run_id, playbook_id);
-        resume(run_id). `ready` contains
+        resume(run_id); export_rdf(run_id) returns a PROV-O/P-Plan Turtle
+        projection of the run without prompts, tool arguments, or artifact bodies.
+        `ready` contains
         steps on active routes whose predecessors are settled. Evidence items
         are {gate, result: "pass", reference}; references are recorded claims
         unless the gate declares a supported verifier. Runs survive restarts
