@@ -3,13 +3,75 @@
 from pathlib import Path
 
 import pytest
-from rdflib import Graph, Namespace, RDF, URIRef
+from rdflib import Graph, Literal, Namespace, RDF, URIRef
+from rdflib.compare import isomorphic
 
 from trikedb import TrikeDB
 
 
 PPLAN = Namespace("http://purl.org/net/p-plan#")
 T = Namespace("urn:trikedb:")
+PROV = Namespace("http://www.w3.org/ns/prov#")
+TIME = Namespace("http://www.w3.org/2006/time#")
+XSD = Namespace("http://www.w3.org/2001/XMLSchema#")
+
+
+def test_existing_event_yaml_projects_at_and_validity_to_w3c_time(tmp_path):
+    path = tmp_path / "events.yaml"
+    path.write_text("""ontology:
+  predicates:
+    AFFECTED_BY: {description: a dated change event}
+  nodes:
+    service: {type: service, label: Example service}
+  triples:
+    - s: service
+      p: AFFECTED_BY
+      o: service entered maintenance
+      at: "2026-12-28T10:15:00+09:00"
+      valid_from: "2026-12-28T10:00:00+09:00"
+      valid_to: "2026-12-28T10:30:00+09:00"
+      by: release-agent
+      state: maintenance
+      prov: deployment record
+""", encoding="utf-8")
+    db = TrikeDB(path)
+    graph = db.to_rdflib()
+    statement = next(graph.subjects(RDF.type, RDF.Statement))
+
+    assert (statement, RDF.type, PROV.InstantaneousEvent) in graph
+    assert (statement, PROV.atTime,
+            Literal(
+                "2026-12-28T10:15:00+09:00", datatype=XSD.dateTime
+            )) in graph
+    intervals = list(graph.objects(statement, TIME.hasTime))
+    interval = next(value for value in intervals if (value, RDF.type, TIME.Interval) in graph)
+    begin = graph.value(interval, TIME.hasBeginning)
+    end = graph.value(interval, TIME.hasEnd)
+    assert str(graph.value(begin, TIME.inXSDDateTimeStamp)) == "2026-12-28T10:00:00+09:00"
+    assert str(graph.value(end, TIME.inXSDDateTimeStamp)) == "2026-12-28T10:30:00+09:00"
+
+    # The YAML-native annotations remain queryable and survive save/reload.
+    assert (statement, T.at, Literal("2026-12-28T10:15:00+09:00")) in graph
+    assert db.sparql("ASK { ?event prov:atTime ?when . ?event time:hasTime ?interval . ?interval a time:Interval }")
+    db.save()
+    reloaded = TrikeDB(path)
+    assert isomorphic(graph, reloaded.to_rdflib())
+
+
+def test_date_only_event_time_keeps_day_precision_as_owl_time(tmp_path):
+    path = tmp_path / "events.yaml"
+    path.write_text("""ontology:
+  predicates: {AFFECTED_BY: {}}
+  nodes: {service: {type: service}}
+  triples:
+    - {s: service, p: AFFECTED_BY, o: maintenance, at: "2026-12-28", state: maintenance}
+""", encoding="utf-8")
+    graph = TrikeDB(path).to_rdflib()
+    statement = next(graph.subjects(RDF.type, RDF.Statement))
+    instant = next(graph.objects(statement, TIME.hasTime))
+    assert (instant, RDF.type, TIME.Instant) in graph
+    assert str(graph.value(instant, TIME.inXSDDate)) == "2026-12-28"
+    assert graph.value(statement, PROV.atTime) is None
 
 
 def test_branching_workflow_projects_pplan_in_both_engines_and_after_save(tmp_path):

@@ -13,13 +13,54 @@ for the three that are public: to_rdflib, sparql and update.
 from __future__ import annotations
 
 import re
+from datetime import date, datetime
 
 from .model import OntologyError, Triple, _iri_node, _shorten
 
 
 PPLAN = "http://purl.org/net/p-plan#"
 PROV = "http://www.w3.org/ns/prov#"
+TIME = "http://www.w3.org/2006/time#"
 XSD = "http://www.w3.org/2001/XMLSchema#"
+
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DATETIME = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$"
+)
+
+
+def _time_instant(value, name: str, time_ns, xsd_ns):
+    """Build an OWL-Time instant without inventing precision or a timezone."""
+    from rdflib import BNode, Literal, RDF
+
+    text = str(value)
+    instant = BNode(name)
+    if _DATE.fullmatch(text):
+        try:
+            date.fromisoformat(text)
+        except ValueError:
+            return None
+        datatype = xsd_ns.date
+        property_ = time_ns.inXSDDate
+    elif _DATETIME.fullmatch(text):
+        try:
+            datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith("Z") else text)
+        except ValueError:
+            return None
+        if text.endswith("Z") or re.search(r"[+-]\d{2}:\d{2}$", text):
+            datatype = xsd_ns.dateTimeStamp
+            property_ = time_ns.inXSDDateTimeStamp
+        else:
+            # OWL-Time deprecates inXSDDateTime but retains it for timestamps
+            # that do not carry a timezone. Do not silently assume UTC.
+            datatype = xsd_ns.dateTime
+            property_ = time_ns.inXSDDateTime
+    else:
+        return None
+    return instant, [
+        (instant, RDF.type, time_ns.Instant),
+        (instant, property_, Literal(text, datatype=datatype)),
+    ]
 
 
 def _binding_value(db, term, base: str, typed: bool):
@@ -87,6 +128,7 @@ def to_rdflib(db, base: str = "urn:trikedb:", node_props: bool = True,
     g.bind("t", base)
     g.bind("pplan", PPLAN)
     g.bind("prov", PROV)
+    g.bind("time", TIME)
     for triple in statements(db, base, node_props, edge_attrs):
         g.add(triple)
     return g
@@ -96,6 +138,10 @@ def statements(db, base: str, node_props: bool = True,
                 edge_attrs: bool = True):
     """One typed RDF projection shared by every exporter and engine."""
     from rdflib import BNode, Literal, RDF, URIRef
+    from rdflib.namespace import Namespace
+    prov_ns = Namespace(PROV)
+    time_ns = Namespace(TIME)
+    xsd_ns = Namespace(XSD)
     # User blank nodes and synthetic statement nodes must not collide.
     used = {str(term) for t in db._triples for term in _triple_terms(db, t, base)
             if isinstance(term, BNode)}
@@ -114,6 +160,44 @@ def statements(db, base: str, node_props: bool = True,
             yield st, RDF.object, o
             for key, value in t.attrs.items():
                 yield st, URIRef(_iri_node(str(key), base)), Literal(value)
+            # Keep the authored TrikeDB annotation above for backwards
+            # compatibility, and add a standards-based temporal projection.
+            # `at` means when this event happened; it is not a location.
+            if "at" in t.attrs:
+                instant_result = _time_instant(
+                    t.attrs["at"], f"trikedb-event-time-{i}", time_ns, xsd_ns
+                )
+                if instant_result is not None:
+                    instant, instant_statements = instant_result
+                    yield st, RDF.type, prov_ns.InstantaneousEvent
+                    yield st, time_ns.hasTime, instant
+                    yield from instant_statements
+                    text = str(t.attrs["at"])
+                    if _DATETIME.fullmatch(text):
+                        # PROV-O requires xsd:dateTime. An explicitly zoned
+                        # value is also kept as the more precise OWL-Time form.
+                        yield st, prov_ns.atTime, Literal(
+                            text, datatype=xsd_ns.dateTime
+                        )
+
+            # valid_from / valid_to describe the period for which the
+            # statement applies, distinct from `at` (when it was recorded).
+            if "valid_from" in t.attrs or "valid_to" in t.attrs:
+                interval = BNode(f"trikedb-valid-time-{i}")
+                yield st, time_ns.hasTime, interval
+                yield interval, RDF.type, time_ns.Interval
+                for key, predicate in (("valid_from", time_ns.hasBeginning),
+                                       ("valid_to", time_ns.hasEnd)):
+                    if key not in t.attrs:
+                        continue
+                    instant_result = _time_instant(
+                        t.attrs[key], f"trikedb-{key}-{i}", time_ns, xsd_ns
+                    )
+                    if instant_result is None:
+                        continue
+                    instant, instant_statements = instant_result
+                    yield interval, predicate, instant
+                    yield from instant_statements
     if node_props:
         for name, props in db.nodes_meta.items():
             for key, value in props.items():
@@ -282,6 +366,7 @@ def sparql(db, query: str, base: str = "urn:trikedb:", *, typed: bool = True):
         f"PREFIX t: <{base}>\n"
         f"PREFIX pplan: <{PPLAN}>\n"
         f"PREFIX prov: <{PROV}>\n"
+        f"PREFIX time: <{TIME}>\n"
         "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\n" + query
     )
     if db.sparql_engine == "oxigraph":
@@ -361,6 +446,7 @@ def update(db, query: str, base: str = "urn:trikedb:") -> int:
     prefixed = (f"PREFIX t: <{base}>\n"
                 f"PREFIX pplan: <{PPLAN}>\n"
                 f"PREFIX prov: <{PROV}>\n"
+                f"PREFIX time: <{TIME}>\n"
                 "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\n" + query)
     parsed = translateUpdate(parseUpdate(prefixed))
     # This is a single default graph, not an RDF dataset. Reject dataset
