@@ -590,7 +590,8 @@ class RunStore:
             completed TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
             skill_reads TEXT NOT NULL DEFAULT '{}',
             playbook_reads TEXT NOT NULL DEFAULT '{}',
-            executions TEXT NOT NULL DEFAULT '{}'
+            executions TEXT NOT NULL DEFAULT '{}',
+            events TEXT NOT NULL DEFAULT '[]'
         )""")
         columns = {column[1] for column in conn.execute("PRAGMA table_info(runs)")}
         if "skill_reads" not in columns:
@@ -599,6 +600,8 @@ class RunStore:
             conn.execute("ALTER TABLE runs ADD COLUMN executions TEXT NOT NULL DEFAULT '{}'")
         if "playbook_reads" not in columns:
             conn.execute("ALTER TABLE runs ADD COLUMN playbook_reads TEXT NOT NULL DEFAULT '{}'")
+        if "events" not in columns:
+            conn.execute("ALTER TABLE runs ADD COLUMN events TEXT NOT NULL DEFAULT '[]'")
         conn.execute("""CREATE TABLE IF NOT EXISTS task_contexts (
             task_id TEXT PRIMARY KEY, owner TEXT NOT NULL, global_hashes TEXT NOT NULL,
             candidates TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, used_at TEXT
@@ -622,15 +625,15 @@ class RunStore:
         run = {"run_id": secrets.token_urlsafe(24), "workflow_id": plan["id"],
                "owner": owner, "plan": plan, "fingerprint": _fingerprint(plan),
                "completed": {}, "skill_reads": {}, "playbook_reads": {},
-               "executions": {}, "created_at": now, "updated_at": now}
+               "executions": {}, "events": [], "created_at": now, "updated_at": now}
         with self.transaction() as conn:
             conn.execute("""INSERT INTO runs
                 (run_id, workflow_id, owner, plan, fingerprint, completed,
-                created_at, updated_at, skill_reads, playbook_reads, executions)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                created_at, updated_at, skill_reads, playbook_reads, executions, events)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                          (run["run_id"], run["workflow_id"], owner,
                           json.dumps(plan, ensure_ascii=False), run["fingerprint"],
-                          "{}", now, now, "{}", "{}", "{}"))
+                          "{}", now, now, "{}", "{}", "{}", "[]"))
         return run
 
     def prepare_task(self, owner: str, global_hashes: dict[str, str]) -> str:
@@ -744,6 +747,7 @@ class RunStore:
         run["skill_reads"] = json.loads(run["skill_reads"])
         run["playbook_reads"] = json.loads(run["playbook_reads"])
         run["executions"] = json.loads(run["executions"])
+        run["events"] = json.loads(run.get("events") or "[]")
         return run
 
     def get(self, run_id: str, owner: str) -> dict:
@@ -753,6 +757,15 @@ class RunStore:
     def snapshot(self, run_id: str, owner: str) -> dict:
         """Export one caller-owned run for a durable host-managed ledger."""
         return self.get(run_id, owner)
+
+    def append_event(self, run_id: str, owner: str, event: dict) -> dict:
+        """Append a content-free action receipt to the caller-owned run."""
+        with self.transaction() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            run = self._load(conn, run_id, owner)
+            run["events"].append(dict(event, sequence=len(run["events"]) + 1))
+            self._save(conn, run)
+            return run
 
     def restore(self, run: dict) -> None:
         """Load a trusted ledger snapshot into an isolated local run store."""
@@ -772,30 +785,35 @@ class RunStore:
             "completed", "skill_reads", "playbook_reads", "executions",
         )):
             raise ValueError("workflow run snapshot has invalid state")
+        events = run.get("events", [])
+        if not isinstance(events, list) or any(not isinstance(event, dict) for event in events):
+            raise ValueError("workflow run snapshot has invalid event history")
         try:
             with self.transaction() as conn:
                 conn.execute("""INSERT INTO runs
                     (run_id, workflow_id, owner, plan, fingerprint, completed,
-                    created_at, updated_at, skill_reads, playbook_reads, executions)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    created_at, updated_at, skill_reads, playbook_reads, executions, events)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (run["run_id"], run["workflow_id"], run["owner"],
                      json.dumps(run["plan"], ensure_ascii=False), run["fingerprint"],
                      json.dumps(run["completed"], ensure_ascii=False),
                      run["created_at"], run["updated_at"],
                      json.dumps(run["skill_reads"], ensure_ascii=False),
                      json.dumps(run["playbook_reads"], ensure_ascii=False),
-                     json.dumps(run["executions"], ensure_ascii=False)))
+                     json.dumps(run["executions"], ensure_ascii=False),
+                     json.dumps(events, ensure_ascii=False)))
         except sqlite3.IntegrityError as exc:
             raise ValueError("workflow run snapshot already exists") from exc
 
     @staticmethod
     def _save(conn, run: dict) -> None:
         run["updated_at"] = _stamp()
-        conn.execute("UPDATE runs SET completed=?, skill_reads=?, playbook_reads=?, executions=?, updated_at=? WHERE run_id=?",
+        conn.execute("UPDATE runs SET completed=?, skill_reads=?, playbook_reads=?, executions=?, events=?, updated_at=? WHERE run_id=?",
                      (json.dumps(run["completed"], ensure_ascii=False),
                       json.dumps(run["skill_reads"], ensure_ascii=False),
                       json.dumps(run["playbook_reads"], ensure_ascii=False),
                       json.dumps(run["executions"], ensure_ascii=False),
+                      json.dumps(run.get("events", []), ensure_ascii=False),
                       run["updated_at"], run["run_id"]))
 
     @staticmethod
@@ -1062,6 +1080,53 @@ class AgentWorkflow:
                inputs: dict | None = None, playbook_id: str | None = None,
                task_id: str | None = None, mcp_server: str | None = None,
                mcp_tool: str | None = None) -> dict:
+        started_at = _stamp()
+        try:
+            result = self._handle(
+                action, owner, workflow_id, run_id, step_id, artifacts, evidence,
+                query, target_id, reason, skill_id, inputs, playbook_id, task_id,
+                mcp_server, mcp_tool,
+            )
+        except Exception as exc:
+            if run_id and action != "export_rdf":
+                try:
+                    self.store.append_event(run_id, owner, {
+                        "action": action, "started_at": started_at,
+                        "ended_at": _stamp(), "status": "failed",
+                        "step_id": step_id, "mcp_server": mcp_server,
+                        "mcp_tool": mcp_tool, "error_type": type(exc).__name__,
+                    })
+                except (ValueError, sqlite3.Error):
+                    pass
+            raise
+        event_run_id = run_id or (result.get("run_id") if isinstance(result, dict) else None)
+        if event_run_id and action != "export_rdf":
+            recorded_server, recorded_tool = mcp_server, mcp_tool
+            if action == "execute_step" and (not recorded_server or not recorded_tool):
+                try:
+                    saved = self.store.get(event_run_id, owner)
+                    target = next((item for item in saved["plan"].get("steps", [])
+                                   if item.get("id") == step_id), {})
+                    executor = target.get("agent", {}).get("executor", {})
+                    recorded_server = recorded_server or executor.get("server")
+                    recorded_tool = recorded_tool or executor.get("tool")
+                except (ValueError, sqlite3.Error):
+                    pass
+            self.store.append_event(event_run_id, owner, {
+                "action": action, "started_at": started_at, "ended_at": _stamp(),
+                "status": "succeeded", "step_id": step_id,
+                "mcp_server": recorded_server, "mcp_tool": recorded_tool,
+            })
+        return result
+
+    def _handle(self, action: str, owner: str, workflow_id: str | None = None,
+                run_id: str | None = None, step_id: str | None = None,
+                artifacts: dict | None = None, evidence: list[dict] | None = None,
+                query: str | None = None, target_id: str | None = None,
+                reason: str | None = None, skill_id: str | None = None,
+                inputs: dict | None = None, playbook_id: str | None = None,
+                task_id: str | None = None, mcp_server: str | None = None,
+                mcp_tool: str | None = None) -> dict:
         global_playbooks = _global_playbooks(self.db)
         if action == "prepare_task":
             if not isinstance(query, str) or not query.strip():
@@ -1085,6 +1150,13 @@ class AgentWorkflow:
                          if global_playbooks else
                          "No global playbooks are configured; call recommend(query) directly."),
             }
+        if action == "export_rdf":
+            if not run_id:
+                raise ValueError("export_rdf requires run_id")
+            from .workflow_rdf import workflow_run_to_turtle
+            return {"run_id": run_id,
+                    "format": "text/turtle",
+                    "rdf": workflow_run_to_turtle(self.store.get(run_id, owner))}
         if global_playbooks and action in {"list", "select", "recommend", "start"}:
             if not task_id:
                 raise ValueError(f"call prepare_task before {action} so shared playbooks are delivered first")

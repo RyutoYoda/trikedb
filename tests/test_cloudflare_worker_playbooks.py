@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from rdflib import Graph, Namespace, RDF
 
 
 WORKER_ROOT = Path(__file__).resolve().parents[1] / "mcp" / "cloudflare-worker"
@@ -423,6 +424,25 @@ def test_d1_run_ledger_rejects_stale_updates_and_hides_runs_from_other_owners(tm
     asyncio.run(ledger.compare_and_swap(snapshot, initial["version"]))
     with pytest.raises(ValueError, match="changed concurrently"):
         asyncio.run(ledger.compare_and_swap(snapshot, initial["version"]))
+
+
+def test_d1_run_history_exports_as_prov_o_turtle(tmp_path):
+    graph, _ = _workflow_graph(tmp_path)
+    ledger = D1RunLedger(FakeD1())
+    owner = "synthetic-owner"
+    started = asyncio.run(handle_agent_workflow(
+        graph, ledger, {"action": "start", "workflow_id": "review"}, owner,
+        state_root=tmp_path / "request-state",
+    ))
+    exported = asyncio.run(handle_agent_workflow(
+        graph, ledger, {"action": "export_rdf", "run_id": started["run_id"]}, owner,
+        state_root=tmp_path / "export-request-state",
+    ))
+    parsed = Graph().parse(data=exported["rdf"], format="turtle")
+    pplan = Namespace("http://purl.org/net/p-plan#")
+    assert exported["format"] == "text/turtle"
+    assert list(parsed.subjects(RDF.type, pplan.Activity))
+    assert "synthetic-owner" not in exported["rdf"]
 
 
 def test_worker_workflow_refuses_external_execution_and_enforces_owner_scope(tmp_path):

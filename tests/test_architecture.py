@@ -52,6 +52,7 @@ LAYERS = {
     "extract": 4,        # document -> candidate triples
     "embeddings": 4,
     "agent_workflow": 4,  # agent-facing run planning and local execution ledger
+    "workflow_rdf": 4,  # portable PROV-O/P-Plan run projection
     "generation": 4,    # application use case; provider and document IO are ports
     "generation_documents": 4,  # input-format adapter for ontology generation
     "generation_providers": 4,  # outbound model-provider adapters
