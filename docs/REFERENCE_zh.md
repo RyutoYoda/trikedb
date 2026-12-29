@@ -871,6 +871,7 @@ Turtle（`.ttl`）、N-Triples（`.nt`）和 JSON-LD（`.jsonld`），并导出 
 trikedb import graph.yaml source.ttl --shapes shapes.ttl --base https://example.org/kg/
 trikedb turtle graph.yaml --base https://example.org/kg/ > graph.ttl
 trikedb jsonld graph.yaml --base https://example.org/kg/ > graph.jsonld
+trikedb r2rml-turtle graph.yaml product-catalog-mapping > mapping.ttl
 trikedb validate graph.yaml shapes.ttl --base https://example.org/kg/
 ```
 

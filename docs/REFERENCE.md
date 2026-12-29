@@ -1047,7 +1047,9 @@ access to other tools outside TrikeDB can bypass this workflow control.
 `execute_step` is an operational API, not an RDF predicate. P-Plan continues
 to describe the planned workflow and steps; a real invocation may be described
 separately with PROV-O `prov:Activity` associated with the plan and agent.
-The private SQLite run ledger is not automatically emitted as PROV-O RDF.
+The private SQLite/D1 run ledger stays separate from YAML. `export_rdf` on
+`agent_workflow` projects content-free workflow operation receipts to PROV-O
+activities and P-Plan steps.
 
 ### User-defined predicates and agent-workflow integrations
 
@@ -1170,6 +1172,7 @@ Call the **one** `agent_workflow` tool with these actions:
 | `read_skill` | `run_id`, `step_id`, `skill_id` | Delivers a required skill and records its content digest |
 | `read_playbook` | `run_id`, `playbook_id` | Delivers a linked Markdown playbook and records its content digest |
 | `resume` | `run_id` | Restores a run after a client or server restart |
+| `export_rdf` | `run_id` | Returns the operation history as PROV-O/P-Plan Turtle |
 
 For `complete`, `artifacts` maps **every** declared output name to a non-empty
 reference. `evidence` is a list with one item per gate, each shaped like
@@ -1187,6 +1190,14 @@ not in the canonical graph. See
 [`examples/advanced/agent_workflow_decision.yaml`](../examples/advanced/agent_workflow_decision.yaml).
 If the workflow definition changes, existing runs remain
 readable but cannot advance; start a new run against the new definition.
+
+Each run snapshot carries content-free receipts for workflow operations.
+`export_rdf` projects them to PROV-O activities and P-Plan steps. It includes
+action names, timestamps, outcomes, step links, and declared MCP server/tool
+identities; it excludes call arguments, task text, artifact bodies, and
+evidence URLs. Caller identity is a stable SHA-256 pseudonym in the export.
+Existing run snapshots remain readable, but operations from before this feature
+cannot be reconstructed.
 
 By default, the tool records **agent-reported references**. A test or E2E gate
 can declare `verifier: junit`. Set `TRIKEDB_AGENT_WORKFLOW_EVIDENCE_DIR` to a
@@ -1297,8 +1308,16 @@ language-tagged literals. Blank-node labels and triple order are not identities.
 trikedb import graph.yaml source.ttl --shapes shapes.ttl --base https://example.org/kg/
 trikedb turtle graph.yaml --base https://example.org/kg/ > graph.ttl
 trikedb jsonld graph.yaml --base https://example.org/kg/ > graph.jsonld
+trikedb r2rml-turtle graph.yaml product-catalog-mapping > mapping.ttl
 trikedb validate graph.yaml shapes.ttl --base https://example.org/kg/
 ```
+
+The portable surfaces are separate by design: `turtle` exports the authored
+graph definition, `r2rml-turtle` exports a relational data mapping, and
+`agent_workflow(action="export_rdf", run_id=...)` exports one runtime history.
+R2RML keeps source rows in their database. RDF export does not transfer source
+credentials, product-specific permissions, executable action handlers, or
+service-specific policy; those need an adapter at the destination.
 
 Choose one stable base IRI for native names without explicit `iri` values and
 use it for every export, SPARQL query, and SHACL validation. The default

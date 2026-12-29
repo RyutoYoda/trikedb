@@ -828,7 +828,11 @@ JS/WASMとライセンス表示を埋め込む。ファイルは大きくなる�
 完了条件 `gates` を宣言できる。gate の種類は `test`、`e2e`、`review`、`manual`。
 
 操作は `prepare_task(query)`、`list(task_id)`、`select(query, task_id)`、`recommend(query, task_id)`、`start(workflow_id, task_id)`、`next`、`execute_step`、`complete`、`choose`、
-`skip`、`read_skill`、`read_playbook`、`resume`。`select` はSPARQL（既定はPyOxigraph）でワークフローと工程の関係を取得し、ID・ラベル・概要・工程名をPythonで字句照合して候補と
+`skip`、`read_skill`、`read_playbook`、`resume`、`export_rdf(run_id)`。`export_rdf` は
+実行の操作記録をPROV-O/P-PlanのTurtleで返す。呼び出し引数、タスク本文、成果物本文、
+証拠リンクは含めず、呼び出し元は安定したSHA-256仮名で表す。新しい記録は実行ごとに
+追加される。既存の実行も読み込めるが、機能追加前の操作履歴は復元できない。
+`select` はSPARQL（既定はPyOxigraph）でワークフローと工程の関係を取得し、ID・ラベル・概要・工程名をPythonで字句照合して候補と
 一致語を返し、実行は開始しない。`complete` には全成果物の参照先と、各 gate の
 `pass` と証拠の参照先が必要。通常の分岐は並列の必須作業。工程に
 `next_mode: choose_one` を宣言すると、完了後に `choose` で接続先を一つ選び、
@@ -923,8 +927,6 @@ Cloudflare Workerサンプルでも利用できます。D1のタスクコンテ�
 認証情報がなく、実行は拒否する。失敗・切断時は結果を `uncertain` とし、
 無確認の再実行を拒否する。ツールの成功応答だけでは変更の実在は確認できない。
 接続先の許可と結果の検証はホスト側の責任で、認証情報は YAML に書かない。
-これは RDF の述語ではなく実行 API。計画は P-Plan、実行事実は別途 PROV-O で
-表現できるが、SQLite の実行記録は自動で PROV-O に変換されない。
 架空の[分岐サンプル](../examples/advanced/agent_workflow_decision.yaml)を参照。
 厳格なゲートでは `workflow_id` と `required_jobs` を併記する。指定ワークフローの
 同じ実行回で、列挙したジョブがすべて成功した場合だけ完了を認める。
@@ -990,8 +992,15 @@ IRI、空白ノード、データ型付き・言語タグ付きリテラルは�
 trikedb import graph.yaml source.ttl --shapes shapes.ttl --base https://example.org/kg/
 trikedb turtle graph.yaml --base https://example.org/kg/ > graph.ttl
 trikedb jsonld graph.yaml --base https://example.org/kg/ > graph.jsonld
+trikedb r2rml-turtle graph.yaml product-catalog-mapping > mapping.ttl
 trikedb validate graph.yaml shapes.ttl --base https://example.org/kg/
 ```
+
+持ち出し口は役割ごとに分かれます。`turtle` は定義済みグラフ、
+`r2rml-turtle` はリレーショナルデータへのマッピング、
+`agent_workflow(action="export_rdf", run_id=...)` は一つの実行履歴を出力します。
+R2RMLでは行データは元DBに残ります。RDF出力だけでは、接続資格情報、製品固有の権限、
+実行可能なアクション処理、サービス固有ポリシーは移りません。移行先に合わせた接続・実行アダプターが必要です。
 
 独自名には安定したbase IRIを一つ決め、エクスポート・SPARQL・SHACLで
 同じ値を使ってください。既定値の`urn:trikedb:`は互換性のために残ります。
