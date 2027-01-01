@@ -68,7 +68,7 @@ Python 包开始，再按需增加远程 MCP 或图形编辑器：
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="TrikeDB 中 Dinosaur Egg 冰淇淋公司的知识图谱，使用圆形节点和直线边" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="TrikeDB 工作区中选中的 Dinosaur Egg 节点、淡化的周围图谱和打开的详情面板；圆形节点与直线边" />
   </a>
 </p>
 

@@ -80,7 +80,7 @@ need them:
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="Dinosaur Egg Ice Cream Company graph in TrikeDB, with circular nodes and straight edges" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="TrikeDB workspace with Dinosaur Egg selected, neighboring nodes highlighted, surrounding graph muted, and details open; circular nodes and straight edges" />
   </a>
 </p>
 
