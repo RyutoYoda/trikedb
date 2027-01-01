@@ -10,6 +10,13 @@ from playwright.sync_api import sync_playwright
 from trikedb import TrikeDB
 
 
+def click_language(page):
+    language = page.locator("#btn-language")
+    if not language.is_visible():
+        page.locator("#btn-view-settings").click()
+    language.click()
+
+
 def run():
     with TemporaryDirectory(prefix="trikedb-browser-") as root, sync_playwright() as pw:
         chrome = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
@@ -55,12 +62,12 @@ def run():
 
         # Switching language keeps the selected node and open detail panel.
         page.evaluate("focusNode('CUSTOMERS')")
-        page.locator("#btn-language").click()
+        click_language(page)
         assert page.locator("#nav-title-view").text_content() == "表示"
         assert page.evaluate("focusCenter") == "CUSTOMERS"
         assert page.locator("#detail").evaluate("el => el.classList.contains('open')")
         assert page.evaluate("new URL(location.href).searchParams.get('lang')") == "ja"
-        page.locator("#btn-language").click()
+        click_language(page)
         assert page.locator("#nav-title-view").text_content() == "View"
         assert page.evaluate("focusCenter") == "CUSTOMERS"
         assert page.evaluate("new URL(location.href).searchParams.get('lang')") == "en"
@@ -87,8 +94,8 @@ def run():
         published = Path(__file__).resolve().parents[1] / "docs" / "index.html"
         page.goto(published.as_uri() + "?lang=ja", wait_until="domcontentloaded")
         page.wait_for_selector("canvas")
-        assert page.locator("#btn-language").is_visible()
-        page.locator("#btn-language").click()
+        assert page.locator("#btn-view-settings").is_visible()
+        click_language(page)
         assert page.locator("#nav-title-view").text_content() == "View"
         assert not errors, errors
 
@@ -120,7 +127,7 @@ def run():
         page.locator("#btn-workflow").click()
         page.locator("#workflow-list .workflow-option").click()
         assert page.evaluate("workflowMode") is True
-        page.locator("#btn-language").click()
+        click_language(page)
         assert page.evaluate("workflowMode") is True
         assert page.locator("#workflow-context").count() == 1
         assert not errors, errors
@@ -145,9 +152,9 @@ def run():
         # the node wears the state the last event left it in
         assert page.evaluate("currentState('RAW_SPEND')") == "pending-review"
         assert page.evaluate("eventsOf['RAW_SPEND'].length") == 2
-        page.locator("#btn-language").click()
+        click_language(page)
         assert page.locator("#stripcount").text_content() == str(page.evaluate("timeline.length")) + " 件"
-        page.locator("#btn-language").click()
+        click_language(page)
         assert page.evaluate("timeOf(eventsOf['RAW_SPEND'][0])") == "2025-07-02"  # newest first
         # a real node that an event points at is still a real node
         assert page.evaluate("eventNodes.has('Operation Bagration')") is False
@@ -537,11 +544,11 @@ def run():
         # Focus styling must not undo workspace visibility filters.
         page.evaluate("hiddenPreds.clear(); refreshVisibility(); startFocus('L0')")
         assert page.evaluate("nodes.get(nodeIds.get('R0')).hidden") is True
-        page.locator("#btn-language").click()
+        click_language(page)
         assert page.locator("#workspace-select-all").text_content() == "すべて"
         assert page.locator("#workspace-select-none").text_content() == "なし"
         assert page.evaluate("nodes.get(nodeIds.get('R0')).hidden") is True
-        page.locator("#btn-language").click()
+        click_language(page)
         assert page.locator("#workspace-select-all").text_content() == "all"
         assert not errors, errors
 
