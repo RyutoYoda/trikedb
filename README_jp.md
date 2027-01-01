@@ -78,7 +78,7 @@ RDFスナップショットも出力できます。[仮想グラフの説明](ht
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="丸いノードと直線エッジで表示したDinosaur Egg Ice Cream CompanyのTrikeDBグラフ" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="Dinosaur Eggを選択し、周囲のグラフを薄く表示して詳細を開いたTrikeDBワークスペース。丸ノードと直線エッジ" />
   </a>
 </p>
 
