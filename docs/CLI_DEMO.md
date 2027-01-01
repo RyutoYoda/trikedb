@@ -32,6 +32,11 @@ Open the graph in a browser:
 uv run trikedb ui graph.yaml
 ```
 
+Open the gear menu in the upper-right corner to change the language, theme,
+node shape, and edge style. The default view uses circular nodes and straight
+edges. Event markers remain diamonds. Choose **Graph guide** in the menu for a
+short explanation of the graph symbols.
+
 ## Use the graph from an agent
 
 MCP clients start the server process for you. Do not run `trikedb mcp graph.yaml` by itself in a terminal: without an MCP client sending JSON-RPC over stdin, a blank line or EOF produces a protocol error. For an existing graph, register the command with the client rather than rerunning `init`.
@@ -43,8 +48,7 @@ Use a demo-specific server name so the demo can be removed without touching any 
 From the project directory:
 
 ```bash
-# The .venv was created by uv above; use this graph and this environment.
-codex mcp add trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+uv run trikedb connect codex --name trikedb-cli-demo
 codex mcp list
 ```
 
@@ -55,7 +59,7 @@ Codex stores this in the user's MCP configuration. Start or restart Codex CLI in
 From the project directory:
 
 ```bash
-claude mcp add --scope project trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+uv run trikedb connect claude --name trikedb-cli-demo
 claude mcp list
 ```
 

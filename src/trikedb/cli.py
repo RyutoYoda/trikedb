@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -45,6 +48,14 @@ def main(argv=None) -> int:
         "--mcp-client", choices=("claude-code", "none"), default="none",
         help="optionally write a repository-scoped MCP config for Claude Code",
     )
+
+    p_connect = sub.add_parser(
+        "connect", help="register this graph with a local AI client's MCP config"
+    )
+    p_connect.add_argument("client", choices=("codex", "claude"),
+                           help="AI client to configure")
+    p_connect.add_argument("--name", default="trikedb", metavar="NAME",
+                           help="MCP server name (default: trikedb)")
 
     p_query = sub.add_parser("query", help="match graph patterns with ?variables")
 
@@ -434,6 +445,98 @@ def _cmd_init(args) -> int:
     print(f"  trikedb ui {path}             # look at it in a browser")
     print(f"  trikedb mcp {path}            # hand it to an agent (trikedb[mcp])")
     return 0
+
+
+def _cmd_connect(args) -> int:
+    """Register the current graph through the selected client's own CLI.
+
+    Use the same graph discovery as ``trikedb ui`` and an absolute path to
+    the running TrikeDB executable, so the registration survives a different
+    shell working directory and uses the same Python environment.
+    """
+    path = Path(_find_graph()).resolve()
+    executable = str(Path(sys.argv[0]).resolve())
+    client = args.client
+    name = args.name
+    client_executable = shutil.which(client)
+    if client_executable is None:
+        print(f"error: {client} CLI was not found on PATH", file=sys.stderr)
+        return 1
+    if importlib.util.find_spec("mcp") is None:
+        print("error: MCP support is not installed; install 'trikedb[mcp]' first",
+              file=sys.stderr)
+        return 1
+
+    server_args = ["mcp", str(path)]
+    if client == "codex":
+        try:
+            existing = subprocess.run(
+                [client_executable, "mcp", "get", "--json", name],
+                capture_output=True, text=True, check=False, timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            print(f"error: could not inspect Codex MCP config: {exc}", file=sys.stderr)
+            return 1
+        if existing.returncode == 0:
+            try:
+                config = json.loads(existing.stdout)
+                transport = config["transport"]
+            except (json.JSONDecodeError, KeyError, TypeError) as exc:
+                print(f"error: could not read existing Codex MCP entry {name!r}: {exc}",
+                      file=sys.stderr)
+                return 1
+            if not isinstance(transport, dict):
+                print(f"error: could not read existing Codex MCP entry {name!r}: "
+                      "transport is not an object", file=sys.stderr)
+                return 1
+            if transport.get("command") == executable and transport.get("args") == server_args:
+                print(f"already connected: {name} → {path}")
+                return 0
+            print(f"error: Codex already has an MCP server named {name!r}; "
+                  "choose another with --name or remove it explicitly first",
+                  file=sys.stderr)
+            return 1
+        if f"No MCP server named '{name}' found." not in existing.stderr:
+            detail = existing.stderr.strip() or existing.stdout.strip() or "unknown error"
+            print(f"error: could not inspect Codex MCP config: {detail}", file=sys.stderr)
+            return 1
+        command = [client_executable, "mcp", "add", name, "--", executable, *server_args]
+    else:
+        config_path = Path.cwd() / ".mcp.json"
+        if config_path.exists():
+            try:
+                project_config = json.loads(config_path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError) as exc:
+                print(f"error: cannot inspect {config_path}: {exc}", file=sys.stderr)
+                return 1
+            if not isinstance(project_config, dict):
+                print(f"error: {config_path} must contain a JSON object", file=sys.stderr)
+                return 1
+            servers = project_config.get("mcpServers", {})
+            if not isinstance(servers, dict):
+                print(f"error: {config_path} has an invalid mcpServers object", file=sys.stderr)
+                return 1
+            existing = servers.get(name)
+            if existing is not None:
+                if (isinstance(existing, dict)
+                        and existing.get("command") == executable
+                        and existing.get("args") == server_args
+                        and existing.get("type", "stdio") == "stdio"):
+                    print(f"already connected: {name} → {path}")
+                    return 0
+                print(f"error: Claude Code already has an MCP server named {name!r} "
+                      f"in {config_path}; choose another with --name or remove it explicitly first",
+                      file=sys.stderr)
+                return 1
+        command = [client_executable, "mcp", "add", "--scope", "project", name,
+                   "--", executable, *server_args]
+
+    try:
+        result = subprocess.run(command, check=False)
+    except OSError as exc:
+        print(f"error: could not start {client} CLI: {exc}", file=sys.stderr)
+        return 1
+    return result.returncode
 
 
 def _print_rows(rows, as_json: bool) -> int:
@@ -992,6 +1095,7 @@ def _cmd_serve(args) -> int:
 
 _COMMANDS = {
     "init": _cmd_init,
+    "connect": _cmd_connect,
     "fmt": _cmd_fmt,
     "query": _cmd_query,
     "sparql": _cmd_sparql,

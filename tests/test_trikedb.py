@@ -231,6 +231,49 @@ def test_html_export(db, tmp_path):
     assert 'network.on("click", (params) =>' in html and "applyFocusStyles();" in html
 
 
+def test_html_node_shape_toggle_switches_between_boxes_and_circles():
+    db = TrikeDB()
+    db.add("service", "CHANGED", "deploy completed", at="2026-12-31")
+    html = db.to_html()
+
+    assert 'id="btn-view-settings"' in html and 'id="view-settings-menu"' in html
+    assert '#btn-view-settings, #btn-fit { width: 40px; height: 40px;' in html
+    assert '#sidebar .nav-group summary::after { content: "+"' in html
+    assert '#sidebar .nav-group[open] summary::after { content: "−"' in html
+    assert 'id="btn-shape"' in html and 'id="btn-edge-style"' in html
+    assert 'id="btn-language"' in html and 'id="btn-theme"' in html
+    assert 'settingsMenu.hidden = !open' in html
+    assert 'let nodeShape = "circle";' in html
+    assert 'let edgeStyle = "straight";' in html
+    assert 'const circleSize = 34 + Math.min(Math.max(0, nodeDegree - 1), 10) * 2.5;' in html
+    assert 'value: degree[id]' not in html
+    assert 'id="graph-guide"' in html and 'id="btn-guide"' in html
+    assert 'red diamond is event text' in html
+    assert html.index('id="nav-title-search"') < html.index('id="nav-depth-group"')
+    assert '#sidebar h2 { margin: 18px 0 8px; color: var(--text); font-size: 14px;' in html
+    assert '#sidebar #nav-depth-label { display: block; color: var(--text); font-size: 14px;' in html
+    assert 'id="btn-shape"' in html
+    assert 'nodes: { shape: nodeShape' in html
+    assert 'network.setOptions({ nodes: { shape: nodeShape } })' in html
+    assert 'localStorage.setItem("trikedb-node-shape", nodeShape)' in html
+    # Event payloads remain diamonds while ordinary graph nodes follow the toggle.
+    assert 'shape: "diamond"' in html
+    assert 'next === "circle" ? "ノードを丸にする"' in html
+
+
+def test_html_edge_toggle_switches_between_curves_and_straight_lines():
+    db = TrikeDB()
+    db.add("service", "CALLS", "worker")
+    html = db.to_html()
+
+    assert 'id="view-settings-menu"' in html
+    assert 'id="btn-edge-style"' in html
+    assert 'localStorage.getItem("trikedb-edge-style")' in html
+    assert 'network.setOptions({ edges: { smooth } })' in html
+    assert 'edgeStyle === "curve" && showDetail' in html
+    assert 'next === "straight" ? "エッジを直線にする"' in html
+
+
 def test_html_event_predicates_detected(tmp_path):
     db = TrikeDB()
     db.add("T", "AFFECTED_BY", "2025-04 API v3: units changed")   # dated object
@@ -2524,6 +2567,14 @@ def test_workspace_html_has_graph_filter_and_theme(tmp_path):
     assert "finance" in block and "platform" in block
     assert "2 workspace graphs" in html
     assert "btn-theme" in html and "body.light" in html  # light mode present
+
+
+def test_html_shows_package_version_in_sidebar():
+    from trikedb import __version__
+
+    html = TrikeDB().to_html()
+    assert f"TrikeDB v{__version__}" in html
+    assert 'id="sidebar-footer"' in html
 
 
 # ----------------------------------------------------------------- serve
@@ -5297,6 +5348,148 @@ def test_init_merges_repository_mcp_config_without_overwriting_other_servers(tmp
     config = json.loads(config_path.read_text(encoding="utf-8"))
     assert config["mcpServers"]["other"] == {"command": "other"}
     assert config["mcpServers"]["trikedb"]["args"] == ["mcp", "graph.yaml"]
+
+
+def test_connect_codex_registers_the_auto_selected_graph_with_absolute_paths(
+    tmp_path, monkeypatch, capsys
+):
+    import sys
+    from types import SimpleNamespace
+
+    from trikedb.cli import main
+
+    (tmp_path / "graph.yaml").write_text("triples: []\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", [str(tmp_path / ".venv/bin/trikedb")])
+    monkeypatch.setattr("trikedb.cli.shutil.which", lambda name: f"/bin/{name}")
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if command[1:4] == ["mcp", "get", "--json"]:
+            return SimpleNamespace(returncode=1, stderr="Error: No MCP server named 'trikedb' found.\n")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("trikedb.cli.subprocess.run", run)
+    assert main(["connect", "codex"]) == 0
+    assert calls == [
+        ["/bin/codex", "mcp", "get", "--json", "trikedb"],
+        ["/bin/codex", "mcp", "add", "trikedb", "--",
+         str((tmp_path / ".venv/bin/trikedb").resolve()), "mcp",
+         str((tmp_path / "graph.yaml").resolve())],
+    ]
+    assert "already connected" not in capsys.readouterr().out
+
+
+def test_connect_codex_does_not_replace_an_existing_server(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+    from types import SimpleNamespace
+
+    from trikedb.cli import main
+
+    (tmp_path / "graph.yaml").write_text("triples: []\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    executable = str((tmp_path / ".venv/bin/trikedb").resolve())
+    monkeypatch.setattr(sys, "argv", [executable])
+    monkeypatch.setattr("trikedb.cli.shutil.which", lambda name: f"/bin/{name}")
+    add_calls = []
+
+    def run(command, **kwargs):
+        if command[1:4] == ["mcp", "get", "--json"]:
+            return SimpleNamespace(returncode=0, stdout=json.dumps({
+                "transport": {"command": "/other/trikedb", "args": ["mcp", "/other/graph.yaml"]}
+            }), stderr="")
+        add_calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("trikedb.cli.subprocess.run", run)
+    assert main(["connect", "codex"]) == 1
+    assert add_calls == []
+    assert "already has an MCP server named 'trikedb'" in capsys.readouterr().err
+
+
+def test_connect_codex_is_idempotent_for_the_same_server(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+    from types import SimpleNamespace
+
+    from trikedb.cli import main
+
+    (tmp_path / "graph.yaml").write_text("triples: []\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    executable = str((tmp_path / ".venv/bin/trikedb").resolve())
+    graph = str((tmp_path / "graph.yaml").resolve())
+    monkeypatch.setattr(sys, "argv", [executable])
+    monkeypatch.setattr("trikedb.cli.shutil.which", lambda name: f"/bin/{name}")
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout=json.dumps({
+            "transport": {"command": executable, "args": ["mcp", graph]}
+        }), stderr="")
+
+    monkeypatch.setattr("trikedb.cli.subprocess.run", run)
+    assert main(["connect", "codex"]) == 0
+    assert len(calls) == 1
+    assert "already connected: trikedb" in capsys.readouterr().out
+
+
+def test_connect_claude_registers_project_scope_and_preserves_other_servers(
+    tmp_path, monkeypatch
+):
+    import json
+    import sys
+    from types import SimpleNamespace
+
+    from trikedb.cli import main
+
+    (tmp_path / "graph.yaml").write_text("triples: []\n", encoding="utf-8")
+    config_path = tmp_path / ".mcp.json"
+    config_path.write_text(json.dumps({
+        "mcpServers": {"other": {"command": "other-command", "args": []}}
+    }), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    executable = str((tmp_path / ".venv/bin/trikedb").resolve())
+    monkeypatch.setattr(sys, "argv", [executable])
+    monkeypatch.setattr("trikedb.cli.shutil.which", lambda name: f"/bin/{name}")
+    calls = []
+    monkeypatch.setattr("trikedb.cli.subprocess.run", lambda command, **kwargs: (
+        calls.append(command) or SimpleNamespace(returncode=0)
+    ))
+
+    assert main(["connect", "claude", "--name", "trikedb-demo"]) == 0
+    assert calls == [[
+        "/bin/claude", "mcp", "add", "--scope", "project", "trikedb-demo", "--",
+        executable, "mcp", str((tmp_path / "graph.yaml").resolve()),
+    ]]
+    assert json.loads(config_path.read_text(encoding="utf-8"))["mcpServers"]["other"] == {
+        "command": "other-command", "args": []
+    }
+
+
+def test_connect_claude_does_not_replace_a_conflicting_project_entry(
+    tmp_path, monkeypatch, capsys
+):
+    import json
+    import sys
+
+    from trikedb.cli import main
+
+    (tmp_path / "graph.yaml").write_text("triples: []\n", encoding="utf-8")
+    (tmp_path / ".mcp.json").write_text(json.dumps({
+        "mcpServers": {"trikedb": {"command": "different", "args": ["mcp", "other.yaml"]}}
+    }), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", [str(tmp_path / ".venv/bin/trikedb")])
+    monkeypatch.setattr("trikedb.cli.shutil.which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr("trikedb.cli.subprocess.run", lambda *args, **kwargs: pytest.fail(
+        "a conflicting Claude entry must not be replaced"
+    ))
+
+    assert main(["connect", "claude"]) == 1
+    assert "already has an MCP server named 'trikedb'" in capsys.readouterr().err
 
 
 def test_init_lists_templates_without_writing_anything(tmp_path, capsys):

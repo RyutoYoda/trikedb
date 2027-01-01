@@ -75,12 +75,12 @@ need them:
 
 <p align="center">
   <b>Live demo</b> —
-  <a href="https://ryutoyoda.github.io/trikedb/">explore six teams and their shared company graph</a>
+  <a href="https://ryutoyoda.github.io/trikedb/">explore the Dinosaur Egg company graph</a>
 </p>
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="TrikeDB graph UI showing Accounting, Data, Engineering, Sales, People Operations, Product Design, Marketing, and Product Development" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="Dinosaur Egg Ice Cream Company graph in TrikeDB, with circular nodes and straight edges" />
   </a>
 </p>
 
@@ -120,7 +120,7 @@ db.add("crm-sync-job", "INGESTS_TO", "RAW_CRM_CONTACTS", schedule="hourly")
 db.set_node("RAW_CRM_CONTACTS", type="table", pii=True)
 
 db.query(["?vendor PROVIDES ?job", "?job INGESTS_TO ?table"])
-db.to_html("graph.html")                 # a clickable page for your teammates
+db.to_html("graph.html")                 # interactive graph with shape and edge-style toggles
 ```
 
 Or from a blank repo, without writing any Python:
@@ -135,9 +135,11 @@ includes TrikeDB's required agent baseline in its server instructions, before
 the client can call a tool. It is built into the package rather than stored as
 an editable graph node or Markdown file. Add organization-specific global
 playbooks to your graph when you need extra rules. `init` does not create an
-MCP client config by default. `trikedb init --mcp-client claude-code` optionally
-writes a repository-scoped `.mcp.json` for Claude Code. ChatGPT requires a
-remote MCP endpoint or a Secure MCP Tunnel and its own connection registration.
+MCP client config by default. From the project directory, use `trikedb connect
+codex` or `trikedb connect claude` to register the graph through the installed
+client CLI. Codex stores the entry in the user's MCP config; Claude Code stores
+it in the project's `.mcp.json`. ChatGPT requires a remote MCP endpoint or a
+Secure MCP Tunnel and its own connection registration.
 
 ## Model an ordered workflow in YAML
 

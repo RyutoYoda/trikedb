@@ -416,6 +416,8 @@ edit is a correction rather than an invention.
 trikedb init --list                              # the templates and what each is for
 trikedb init                                      # graph
 trikedb init graph.yaml --template agent-memory  # choose the graph path
+trikedb connect codex                            # register the selected graph with Codex
+trikedb connect claude                           # register it with Claude Code
 trikedb init --mcp-client claude-code             # also write a Claude Code MCP config
 trikedb init graph.yaml --template minimal --force   # overwrite an existing file
 ```
@@ -432,9 +434,11 @@ instructions before the client can call a tool. It is built into the package,
 not stored in the graph or exposed as an editable playbook in the ontology UI.
 Add organization-specific global playbooks to a graph for extra rules; the
 baseline is presented first. `init` does not write an MCP client config by
-default. Use `--mcp-client claude-code` to merge a local `.mcp.json` entry for
-Claude Code. Other MCP clients use their own config formats; ChatGPT requires
-a remote MCP server or a Secure MCP Tunnel.
+default. From the project directory, `trikedb connect codex` and
+`trikedb connect claude` register the selected graph through the installed
+client CLI. Codex stores its entry in user config; Claude Code uses the
+project's `.mcp.json`. The older `--mcp-client claude-code` init option remains
+available. ChatGPT requires a remote MCP server or a Secure MCP Tunnel.
 
 Without `--force`, `init` refuses to write over a file that already exists. The
 file is the database, so an overwrite here is not a lost draft — it is the whole
@@ -823,9 +827,11 @@ The header embeds the TrikeDB logo. Set the graph title beside it with
   details. The menu button collapses the explorer. Focus still mutes out-of-range
   nodes and edges instead of removing them.
   The explorer uses Japanese labels when the browser language is Japanese.
-  The header's language button switches Japanese and English in place, retaining
-  the selected node, workflow, filters, and open detail panel. The choice is
-  reflected in the URL as `?lang=ja` or `?lang=en` for shared links.
+  The gear menu holds language (Japanese or English), light/dark theme, node
+  shape, and edge style. The default graph view uses circular nodes and straight
+  edges; event markers remain diamonds. Language is reflected in the URL as
+  `?lang=ja` or `?lang=en` for shared links. A Graph guide in the menu explains
+  the visual conventions and links to the full guide.
 - the relation filter holds a separate definitions button. Advanced queries
   hold the SPARQL editor and search-to-SPARQL action; the latter is disabled
   until a search term is entered and searches subjects, predicates, and objects.

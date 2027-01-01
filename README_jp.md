@@ -73,12 +73,12 @@ RDFスナップショットも出力できます。[仮想グラフの説明](ht
 
 <p align="center">
   <b>ライブデモ</b> —
-  <a href="https://ryutoyoda.github.io/trikedb/">6チームと、チームをまたぐ会社のグラフを見る</a>
+  <a href="https://ryutoyoda.github.io/trikedb/">Dinosaur Egg社のグラフを見る</a>
 </p>
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="経理、データ、アプリ開発、営業、人事、デザインの6チームを表示するTrikeDBグラフUI" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="丸いノードと直線エッジで表示したDinosaur Egg Ice Cream CompanyのTrikeDBグラフ" />
   </a>
 </p>
 
@@ -117,7 +117,7 @@ db.add("crm-sync-job", "INGESTS_TO", "RAW_CRM_CONTACTS", schedule="hourly")
 db.set_node("RAW_CRM_CONTACTS", type="table", pii=True)
 
 db.query(["?vendor PROVIDES ?job", "?job INGESTS_TO ?table"])
-db.to_html("graph.html")                 # チームに渡せるクリック可能なページ
+db.to_html("graph.html")                 # ノード形状とエッジ線を切り替えられるグラフ画面
 ```
 
 空のリポジトリからなら、Python を1行も書かずに:
@@ -131,8 +131,9 @@ trikedb init
 MCPサーバーの指示として組み込まれており、ツールを呼ぶ前にクライアントへ渡される。
 OntologyのノードやMarkdownファイルとしては保存されず、通常の編集画面から変更できない。
 組織固有の追加ルールはグラフにグローバルプレイブックとして定義でき、基本ルールの後に渡される。
-`init` はMCPクライアント設定を自動作成しない。Claude Code用の設定が必要なら
-`trikedb init --mcp-client claude-code` を指定する。ChatGPTではリモートMCPまたはSecure MCP Tunnelと、別途接続登録が必要。
+`init` はMCPクライアント設定を自動作成しない。プロジェクトディレクトリから
+`trikedb connect codex` または `trikedb connect claude` を実行すると、インストール済みのクライアントCLIを使って登録する。
+Codexはユーザー設定、Claude Codeはプロジェクトの `.mcp.json` に登録する。ChatGPTではリモートMCPまたはSecure MCP Tunnelと、別途接続登録が必要。
 
 ## YAML で順序付きワークフローを作る
 
