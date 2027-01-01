@@ -19,6 +19,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Union
 
+from . import __version__
 from .model import TIME_ATTRS
 from .workflows import _validate_workflows
 
@@ -208,6 +209,31 @@ _TEMPLATE = """<!DOCTYPE html>
           font-size: 9px; line-height: 10px; text-align: center; font-weight: 700; }
   #tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
            gap: 8px 10px; margin-left: auto; }
+  #view-settings { position: relative; }
+  #btn-view-settings, #btn-fit { width: 40px; height: 40px; padding: 0; display: grid;
+    place-items: center; font-size: 21px; line-height: 1; }
+  #btn-fit { font-size: 12px; }
+  #view-settings-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30;
+    width: 230px; padding: 12px; display: grid; gap: 8px; box-sizing: border-box;
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.3); }
+  #view-settings-menu[hidden] { display: none; }
+  .view-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .view-setting-label { font-size: 12px; color: var(--dim); }
+  .view-setting-row .btn { min-width: 76px; }
+  #btn-guide { width: 100%; margin-top: 3px; text-align: left; }
+  #graph-guide { width: min(560px, calc(100vw - 36px)); max-height: min(78vh, 680px);
+    padding: 0; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--panel); color: var(--text); box-shadow: 0 18px 50px rgba(0,0,0,.4); }
+  #graph-guide::backdrop { background: rgba(10,15,25,.55); }
+  #graph-guide header { position: static; height: auto; padding: 16px 18px;
+    border-bottom: 1px solid var(--border); background: var(--panel); }
+  #graph-guide h2 { font-size: 17px; margin: 0; }
+  #graph-guide-body { padding: 16px 20px; line-height: 1.55; font-size: 13px; }
+  #graph-guide-body ul { padding-left: 20px; margin: 8px 0 14px; }
+  #graph-guide-body li { margin: 7px 0; }
+  #graph-guide-body a { color: #5a83b8; }
+  #graph-guide-close { margin: 0 18px 16px auto; display: block; }
   #search { width: 210px; padding: 6px 9px; border-radius: 7px; border: 1px solid var(--border);
             background: var(--bg); color: var(--text); font-size: 12px; }
   .btn { padding: 6px 11px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg);
@@ -339,10 +365,13 @@ _TEMPLATE = """<!DOCTYPE html>
      changes only which controls are visible and where they are placed. */
   :root { --sidew: 270px; }
   #sidebar { position: fixed; top: var(--hdr); left: 0; bottom: 0; width: var(--sidew);
-    z-index: 19; box-sizing: border-box; overflow-y: auto; padding: 16px 14px 28px;
+    z-index: 19; box-sizing: border-box; overflow-y: auto; padding: 16px 14px 52px;
     background: var(--panel); border-right: 1px solid var(--border); scrollbar-width: thin; }
-  #sidebar h2 { margin: 18px 0 8px; color: var(--dim); font-size: 11px;
-    font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  #sidebar-footer { position: fixed; left: 0; bottom: 0; z-index: 20; width: var(--sidew);
+    box-sizing: border-box; padding: 9px 14px 8px; border-top: 1px solid var(--border);
+    background: var(--panel); color: var(--dim); font-size: 10px; }
+  #sidebar h2 { margin: 18px 0 8px; color: var(--text); font-size: 14px;
+    font-weight: 700; letter-spacing: 0; text-transform: none; }
   #sidebar h2:first-child { margin-top: 0; }
   #sidebar .nav-actions { display: grid; gap: 6px; }
   #sidebar .nav-actions .btn { width: 100%; text-align: left; min-height: 38px;
@@ -355,8 +384,8 @@ _TEMPLATE = """<!DOCTYPE html>
   #sidebar #focus-status { margin: 8px 0 12px; color: var(--dim); font-size: 11px;
     line-height: 1.45; overflow-wrap: anywhere; }
   #sidebar #nav-depth-group { margin: 12px 0 18px; }
-  #sidebar #nav-depth-label { display: block; color: var(--text); font-size: 12px;
-    font-weight: 600; }
+  #sidebar #nav-depth-label { display: block; color: var(--text); font-size: 14px;
+    font-weight: 700; }
   #sidebar .nav-help { margin: 4px 0 8px; color: var(--dim); font-size: 11px;
     line-height: 1.45; }
   #sidebar #nav-relation-guide { margin: 2px 0 10px; }
@@ -366,7 +395,12 @@ _TEMPLATE = """<!DOCTYPE html>
   #sidebar .nav-group { margin-top: 15px; border-top: 1px solid var(--border);
     padding-top: 12px; }
   #sidebar .nav-group summary { cursor: pointer; color: var(--text); font-size: 12px;
-    font-weight: 600; min-height: 30px; }
+    font-weight: 600; min-height: 30px; display: flex; align-items: center;
+    list-style: none; }
+  #sidebar .nav-group summary::-webkit-details-marker { display: none; }
+  #sidebar .nav-group summary::after { content: "+"; margin-left: auto; padding-left: 12px;
+    color: #2c4a6e; font-size: 20px; line-height: 1; font-weight: 500; }
+  #sidebar .nav-group[open] summary::after { content: "−"; }
   #sidebar .nav-group[open] summary { margin-bottom: 8px; }
   #sidebar #graph-filter-count { color: var(--dim); font-weight: 400; }
   #sidebar #nav-layers .btn.active { background: var(--bg); border-color: var(--border); }
@@ -450,15 +484,50 @@ _TEMPLATE = """<!DOCTYPE html>
     <input id="focus-depth" type="number" min="0" step="1" inputmode="numeric" placeholder="空欄＝制限なし" aria-label="number of relation hops when focusing a node; blank means unlimited" title="node focus depth; blank means unlimited">
     <button class="btn" id="btn-unfocus" title="clear the selection and return to the whole graph" hidden>← 全体に戻る</button>
     <button class="btn" id="btn-fit">Fit</button>
-    <button class="btn" id="btn-theme" title="switch to dark mode">dark</button>
-    <button class="btn" id="btn-language" type="button" title="Switch to Japanese">日本語</button>
+    <div id="view-settings">
+      <button class="btn" id="btn-view-settings" type="button" aria-label="Display settings" title="Display settings" aria-controls="view-settings-menu" aria-expanded="false">⚙</button>
+      <div id="view-settings-menu" role="group" aria-label="Display settings" hidden>
+        <div class="view-setting-row"><span class="view-setting-label" id="setting-language-label">Language</span><button class="btn" id="btn-language" type="button" title="Switch to Japanese">日本語</button></div>
+        <div class="view-setting-row"><span class="view-setting-label" id="setting-theme-label">Theme</span><button class="btn" id="btn-theme" title="switch to dark mode">dark</button></div>
+        <div class="view-setting-row"><span class="view-setting-label" id="setting-shape-label">Node shape</span><button class="btn" id="btn-shape" type="button" aria-label="switch node shape to circle" title="switch node shape to circle" aria-pressed="false">□</button></div>
+        <div class="view-setting-row"><span class="view-setting-label" id="setting-edge-label">Edge lines</span><button class="btn" id="btn-edge-style" type="button" aria-label="switch edges to straight lines" title="switch edges to straight lines" aria-pressed="false">curve</button></div>
+        <button class="btn" id="btn-guide" type="button">Graph guide</button>
+      </div>
+    </div>
   </div>
 </div>
+
+<dialog id="graph-guide" aria-labelledby="graph-guide-title">
+  <header><h2 id="graph-guide-title">Graph guide</h2></header>
+  <div id="graph-guide-body">
+    <div id="graph-guide-en">
+      <ul>
+        <li>Nodes are things in the graph. Their outline color marks the node type.</li>
+        <li>An arrow points from the subject to the object. Its label is the predicate.</li>
+        <li>Dashed lines mark a deprecated relationship or a dated event. A red diamond is event text, not a regular entity.</li>
+        <li>Circle size reflects how many relationships touch a node. The default is circles with straight lines; use the gear menu to switch to boxes or curved lines.</li>
+      </ul>
+      <a href="https://github.com/RyutoYoda/trikedb/blob/main/docs/GRAPH_UI_GUIDE.md" target="_blank" rel="noopener noreferrer">Read the full graph guide on GitHub</a>
+    </div>
+    <div id="graph-guide-ja" hidden>
+      <ul>
+        <li>ノードはグラフ内のものごとです。枠線の色はノード種別を表します。</li>
+        <li>矢印は主語から目的語へ向き、線のラベルは関係の名前です。</li>
+        <li>点線は廃止済みの関係か、時刻付きイベントを示します。赤いダイヤは通常のものごとではなく、イベント本文です。</li>
+        <li>丸の大きさは、そのノードにつながる関係の数を表します。初期表示は丸と直線です。歯車メニューから四角や曲線に切り替えられます。</li>
+      </ul>
+      <a href="https://github.com/RyutoYoda/trikedb/blob/main/docs/GRAPH_UI_GUIDE_jp.md" target="_blank" rel="noopener noreferrer">GitHubで詳しい説明を読む</a>
+    </div>
+  </div>
+  <button class="btn" id="graph-guide-close" type="button">Close</button>
+</dialog>
 
 <aside id="sidebar" aria-label="Graph explorer">
   <h2 id="nav-title-view">View</h2>
   <div id="nav-modes" class="nav-actions"></div>
   <div id="focus-status" aria-live="polite">Showing the whole graph</div>
+  <h2 id="nav-title-search">Search</h2>
+  <div id="nav-search"></div>
   <div id="nav-depth-group">
     <label id="nav-depth-label" for="focus-depth">Node and SPARQL result range</label>
     <p id="nav-depth-help" class="nav-help">How many links from a selected node or SPARQL match to show? Large graphs start at 2; 0 shows matches only, blank means unlimited.</p>
@@ -468,8 +537,6 @@ _TEMPLATE = """<!DOCTYPE html>
   <div id="nav-workflow-context">
     <label id="workflow-context-row" title="Expand tools, data objects, and other assets linked to workflow steps"><input id="workflow-context" type="checkbox"><span id="workflow-context-label">関連部品をグラフに展開</span></label>
   </div>
-  <h2 id="nav-title-search">Search</h2>
-  <div id="nav-search"></div>
   <details id="nav-advanced" class="nav-group">
     <summary id="nav-title-advanced">Advanced queries</summary>
     <p id="nav-query-help" class="nav-help">Search subjects, relations and objects, or write a SPARQL query.</p>
@@ -492,6 +559,7 @@ _TEMPLATE = """<!DOCTYPE html>
   </details>
   <h2 id="nav-title-layers">Layers</h2>
   <div id="nav-layers" class="nav-actions"></div>
+  <div id="sidebar-footer">TrikeDB v__VERSION__</div>
 </aside>
 <div id="graphbar"></div>
 <section id="workflow-picker" hidden aria-label="workflow selector">
@@ -572,6 +640,9 @@ const UI_TEXT = {
   "nav-title-workspaces": ["ワークスペース", "Workspaces"],
   "nav-title-types": ["ノード種別", "Node types"],
   "nav-title-relations": ["関係の種類", "Relations"],
+  "btn-guide": ["グラフの見方", "Graph guide"],
+  "graph-guide-title": ["グラフの見方", "Graph guide"],
+  "graph-guide-close": ["閉じる", "Close"],
   "nav-title-layers": ["表示レイヤー", "Layers"],
   "nav-title-advanced": ["高度な検索", "Advanced queries"],
   "nav-depth-label": ["選択・SPARQL結果の表示範囲", "Node and SPARQL result range"],
@@ -594,6 +665,18 @@ function applyStaticLanguage() {
   for (const [id, labels] of Object.entries(UI_TEXT))
     document.getElementById(id).textContent = labels[uiJa ? 0 : 1];
   for (const [id, labels] of Object.entries({
+    "setting-language-label": ["言語", "Language"],
+    "setting-theme-label": ["テーマ", "Theme"],
+    "setting-shape-label": ["ノード形状", "Node shape"],
+    "setting-edge-label": ["線", "Edge lines"],
+  })) document.getElementById(id).textContent = labels[uiJa ? 0 : 1];
+  const settingsButton = document.getElementById("btn-view-settings");
+  settingsButton.title = uiJa ? "表示設定" : "Display settings";
+  settingsButton.setAttribute("aria-label", settingsButton.title);
+  document.getElementById("view-settings-menu").setAttribute("aria-label", settingsButton.title);
+  document.getElementById("graph-guide-ja").hidden = !uiJa;
+  document.getElementById("graph-guide-en").hidden = uiJa;
+  for (const [id, labels] of Object.entries({
     search: ["ノードを検索…", "search nodes..."],
     "query-search": ["主語・関係・目的語を検索…", "Search subjects, relations, objects..."],
     "workflow-search": ["ワークフローを検索…", "search workflows..."],
@@ -605,6 +688,32 @@ function applyStaticLanguage() {
   button.setAttribute("aria-label", button.title);
 }
 applyStaticLanguage();
+const settingsButton = document.getElementById("btn-view-settings");
+const settingsMenu = document.getElementById("view-settings-menu");
+settingsButton.onclick = () => {
+  const open = settingsMenu.hidden;
+  settingsMenu.hidden = !open;
+  settingsButton.setAttribute("aria-expanded", String(open));
+};
+document.addEventListener("click", event => {
+  if (!document.getElementById("view-settings").contains(event.target)) {
+    settingsMenu.hidden = true;
+    settingsButton.setAttribute("aria-expanded", "false");
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !settingsMenu.hidden) {
+    settingsMenu.hidden = true;
+    settingsButton.setAttribute("aria-expanded", "false");
+    settingsButton.focus();
+  }
+});
+const graphGuide = document.getElementById("graph-guide");
+document.getElementById("btn-guide").onclick = () => graphGuide.showModal();
+document.getElementById("graph-guide-close").onclick = () => graphGuide.close();
+graphGuide.addEventListener("click", event => {
+  if (event.target === graphGuide) graphGuide.close();
+});
 if (matchMedia("(max-width: 760px)").matches) document.body.classList.add("sidebar-closed");
 const sidebarToggle = document.getElementById("btn-sidebar");
 sidebarToggle.setAttribute("aria-expanded", String(!document.body.classList.contains("sidebar-closed")));
@@ -744,7 +853,13 @@ const nodes = new vis.DataSet(ids.map(id => {
     return n;
   }
   const meta = NODES_META[id] || {};
-  const n = { id: nodeIds.get(id), label: meta.label ? String(meta.label) : wrap(id), value: degree[id] || 1 };
+  const nodeDegree = degree[id] || 1;
+  // Keep circle labels inside their nodes and their size stable across theme
+  // updates. `value` delegates sizing to vis-network and can shrink nodes
+  // after a style update; explicit size retains a small degree signal without
+  // reducing one-link nodes to tiny rings around their labels.
+  const circleSize = 34 + Math.min(Math.max(0, nodeDegree - 1), 10) * 2.5;
+  const n = { id: nodeIds.get(id), label: meta.label ? String(meta.label) : wrap(id), size: circleSize };
   const evs = eventsOf[id];
   if (evs) {   // this node has a history: read its state off the node itself
     const st = currentState(id);
@@ -808,7 +923,6 @@ const edges = new vis.DataSet(TRIPLES.map((t, i) => {
   if (largeGraph) {
     e.label = "";
     e.arrows = { to: { enabled: false } };
-    e.smooth = false;
   }
   return e;
 }));
@@ -829,9 +943,16 @@ const FREE_OPTS = {
              stabilization: { iterations: largeGraph ? 100 : Math.min(1200, Math.max(200, ids.length * 12)) } },
 };
 let flow = __FLOW_DEFAULT__;
+let nodeShape = "circle";
+let edgeStyle = "straight";
+try { if (localStorage.getItem("trikedb-node-shape") === "circle") nodeShape = "circle"; } catch (e) {}
+try {
+  const savedEdgeStyle = localStorage.getItem("trikedb-edge-style");
+  if (savedEdgeStyle === "curve" || savedEdgeStyle === "straight") edgeStyle = savedEdgeStyle;
+} catch (e) {}
 const network = new vis.Network(document.getElementById("graph"), { nodes, edges }, {
   ...(flow ? FLOW_OPTS : FREE_OPTS),
-  nodes: { shape: "box", font: { color: "#e8e8ea", size: 12, face: "Menlo, monospace" },
+  nodes: { shape: nodeShape, font: { color: "#e8e8ea", size: 12, face: "Menlo, monospace" },
            // Do NOT set `scaling` here. vis rewrites any scaling object we
            // pass down, and the label comes out with a NaN font size: every
            // box then measures 0px of text and renders empty at every zoom.
@@ -843,7 +964,8 @@ const network = new vis.Network(document.getElementById("graph"), { nodes, edges
   // rectangles when several lines cross or a label is clipped by zoom.
   edges: { arrows: "to", font: { color: "#9a9daa", size: 9, strokeWidth: 0,
                                  background: "transparent" },
-           smooth: { type: "cubicBezier", forceDirection: "horizontal", roundness: 0.4 } },
+           smooth: edgeStyle === "curve"
+             ? { type: "cubicBezier", forceDirection: "horizontal", roundness: 0.4 } : false },
   interaction: { hover: !largeGraph, hideEdgesOnDrag: largeGraph,
                  hideEdgesOnZoom: largeGraph },
 });
@@ -989,7 +1111,8 @@ function applyFocusStyles() {
     const showDetail = !largeGraph || (!overview && (inFocus || workflowContext));
     return { id: i, arrows: workflowMode || !showDetail ? { to: { enabled: false } } : "to",
       label: showDetail ? edgeLabels[i] : "",
-      smooth: showDetail ? { type: "cubicBezier", forceDirection: "horizontal", roundness: 0.4 } : false,
+      smooth: edgeStyle === "curve" && showDetail
+        ? { type: "cubicBezier", forceDirection: "horizontal", roundness: 0.4 } : false,
       width: event ? (light ? 2.6 : 2) : (light ? 1.8 : 1),
       color: { color, highlight: inFocus ? th.edgeHl : dim,
                hover: inFocus || workflowContext ? color : dim },
@@ -1538,6 +1661,48 @@ function updateThemeButton() {
 }
 document.getElementById("btn-theme").onclick = () =>
   applyTheme(document.body.classList.contains("light") ? "dark" : "light");
+function updateShapeButton() {
+  const button = document.getElementById("btn-shape");
+  const next = nodeShape === "box" ? "circle" : "box";
+  const label = uiJa
+    ? (next === "circle" ? "ノードを丸にする" : "ノードを四角にする")
+    : `Switch node shape to ${next}`;
+  button.textContent = nodeShape === "box" ? "□" : "○";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-pressed", String(nodeShape === "circle"));
+}
+document.getElementById("btn-shape").onclick = () => {
+  nodeShape = nodeShape === "box" ? "circle" : "box";
+  network.setOptions({ nodes: { shape: nodeShape } });
+  try { localStorage.setItem("trikedb-node-shape", nodeShape); } catch (e) {}
+  updateShapeButton();
+};
+updateShapeButton();
+function updateEdgeStyleButton() {
+  const button = document.getElementById("btn-edge-style");
+  const next = edgeStyle === "curve" ? "straight" : "curve";
+  const label = uiJa
+    ? (next === "straight" ? "エッジを直線にする" : "エッジを曲線にする")
+    : `Switch edges to ${next === "straight" ? "straight lines" : "curves"}`;
+  button.textContent = uiJa ? (edgeStyle === "curve" ? "曲線" : "直線") : edgeStyle;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-pressed", String(edgeStyle === "straight"));
+}
+document.getElementById("btn-edge-style").onclick = () => {
+  edgeStyle = edgeStyle === "curve" ? "straight" : "curve";
+  const smooth = edgeStyle === "curve"
+    ? { type: "cubicBezier", forceDirection: "horizontal", roundness: 0.4 } : false;
+  network.setOptions({ edges: { smooth } });
+  edges.update(TRIPLES.map((t, i) => ({
+    id: i, smooth: edgeStyle === "curve"
+      ? { type: "cubicBezier", forceDirection: "horizontal", roundness: 0.4 } : false,
+  })));
+  try { localStorage.setItem("trikedb-edge-style", edgeStyle); } catch (e) {}
+  updateEdgeStyleButton();
+};
+updateEdgeStyleButton();
 // ?theme=light|dark lets an embedding page pick the theme without touching
 // the visitor's own saved preference.
 const urlTheme = new URLSearchParams(location.search).get("theme");
@@ -2010,6 +2175,8 @@ document.getElementById("btn-language").onclick = () => {
   applyStaticLanguage();
   updateFilterControlsLanguage();
   updateThemeButton();
+  updateShapeButton();
+  updateEdgeStyleButton();
   updateFocus();
   if (!workflowPicker.hidden) renderWorkflowPicker();
   if (timeline.length) {
@@ -2204,6 +2371,7 @@ def to_html(
 
     replacements = {
         "TITLE": escape(str(title), quote=True), "SUBTITLE": subtitle,
+        "VERSION": escape(__version__, quote=True),
         "BRAND_LOGO": brand_logo,
         "TRIPLES": script_json(triples), "PREDICATES": script_json(colors),
         "NODES_META": script_json(nodes_meta), "NODE_TYPES": script_json(type_colors),

@@ -408,6 +408,8 @@ APIでできることは全部CLIでもできる(`pip install trikedb` または
 trikedb init --list                              # テンプレート一覧と、それぞれの用途
 trikedb init                                      # グラフを作成
 trikedb init graph.yaml --template agent-memory  # グラフの保存先を指定
+trikedb connect codex                            # 選択されたグラフをCodexに登録
+trikedb connect claude                           # Claude Codeに登録
 trikedb init --mcp-client claude-code             # Claude Code用MCP設定も作成
 trikedb init graph.yaml --template minimal --force   # 既存ファイルを上書きする
 ```
@@ -422,9 +424,10 @@ trikedb init graph.yaml --template minimal --force   # 既存ファイルを上�
 必須のエージェント向け基本ルールはTrikeDBのMCPサーバーに組み込まれ、ツール呼び出し前に
 サーバー指示としてクライアントへ渡される。グラフやMarkdownには保存されず、Ontology編集UIからは変更できない。
 組織固有の追加ルールはグローバルプレイブックとしてグラフに定義でき、基本ルールの後に渡される。
-`init`はデフォルトではMCPクライアント設定を作らない。
-`--mcp-client claude-code`を指定するとClaude Code用の`.mcp.json`を作成する。他のMCPクライアントは
-設定場所と形式が異なり、ChatGPTではリモートMCPまたはSecure MCP Tunnelが必要。
+`init`はデフォルトではMCPクライアント設定を作らない。プロジェクトディレクトリから
+`trikedb connect codex` または `trikedb connect claude` を実行すると、インストール済みのクライアントCLIを使って登録する。
+Codexはユーザー設定、Claude Codeはプロジェクトの`.mcp.json`を使う。以前からある
+`--mcp-client claude-code`オプションも引き続き使える。ChatGPTではリモートMCPまたはSecure MCP Tunnelが必要。
 
 `--force` なしでは、`init` はすでにあるファイルを上書きしない。ファイルが
 データベースそのものなので、ここでの上書きは下書きを失うのではなく、
@@ -780,6 +783,9 @@ JS/WASMとライセンス表示を埋め込む。ファイルは大きくなる�
   メニューボタンでサイドバーを畳める。ノードやワークフローへのフォーカス時も、
   範囲外のノード・線は消さずにグレー表示する
   サイドバーの見出しはブラウザ言語が日本語なら日本語になり、`?lang=ja` でも指定できる
+- 右上の歯車メニューで言語、ライト/ダーク、ノード形状、エッジ線を切り替える。
+  初期表示は丸ノードと直線。イベント表示はダイヤ形のまま。メニューの「グラフガイド」から
+  色や線の意味を確認できる
 - 初回はライト表示。切替後のテーマは保存され、URLの `?theme=light` / `?theme=dark`
   はそのページで保存済みの選択より優先する
 - 関係フィルタ内の「関係の説明・ルールを見る」は定義一覧を開く。

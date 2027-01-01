@@ -8,6 +8,10 @@ data connects the teams, including an R2RML mapping, a virtual graph, and a Snow
 Semantic View. The workspace also includes workflows, Playbooks, Skills, MCP server
 nodes, and a global Playbook.
 
+For the compact 10-triple graph shown in the README screenshot, open the
+**[Dinosaur Egg graph demo](dinosaur-egg-graph-demo.yaml)**. It uses circular
+nodes and straight edges in the HTML workbench.
+
 Then use one of these focused references:
 
 1. **[Ontology template](trikedb_ontology_template.yaml)** — the complete

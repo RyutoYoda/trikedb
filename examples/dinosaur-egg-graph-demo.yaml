@@ -1,0 +1,26 @@
+ontology:
+  predicates:
+    SELLS: {description: Company sells a product}
+    FORECASTS: {description: Model forecasts product demand}
+    BASED_ON: {description: Forecast uses a source record}
+    SHIPS_TO: {description: Shipment goes to a store}
+    RECORDS: {description: Record captures a forecast}
+  nodes:
+    company: {type: company, label: Dinosaur Egg Ice Cream Company}
+    forecast-model: {type: service, label: Demand Forecast Model}
+    sales-record: {type: document, label: Store sales last week (110 tubs)}
+    forecast: {type: document, label: Forecast next week (120 tubs)}
+    shipment: {type: document, label: Next shipment (120 tubs, up from 80)}
+    product: {type: product, label: Dinosaur Egg Ice Cream}
+    store: {type: customer, label: Convenience Store 001}
+  triples:
+    - {s: company, p: SELLS, o: product}
+    - {s: forecast-model, p: FORECASTS, o: product}
+    - {s: forecast-model, p: BASED_ON, o: sales-record}
+    - {s: forecast-model, p: RECORDS, o: forecast}
+    - {s: shipment, p: BASED_ON, o: forecast}
+    - {s: shipment, p: SHIPS_TO, o: store}
+    - {s: company, p: SELLS, o: store}
+    - {s: sales-record, p: BASED_ON, o: store}
+    - {s: company, p: BASED_ON, o: forecast-model}
+    - {s: shipment, p: BASED_ON, o: sales-record}

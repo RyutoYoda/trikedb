@@ -63,12 +63,12 @@ Python 包开始，再按需增加远程 MCP 或图形编辑器：
 
 <p align="center">
   <b>在线演示</b> —
-  <a href="https://ryutoyoda.github.io/trikedb/">探索六个团队及其共享的公司知识图谱</a>
+  <a href="https://ryutoyoda.github.io/trikedb/">探索 Dinosaur Egg 公司知识图谱</a>
 </p>
 
 <p align="center">
   <a href="https://ryutoyoda.github.io/trikedb/">
-    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="展示财务、数据、应用开发、销售、人事和设计六个团队的 TrikeDB 图谱界面" />
+    <img src="https://raw.githubusercontent.com/RyutoYoda/trikedb/main/docs/trikedb-demo-light.png" width="1200" alt="TrikeDB 中 Dinosaur Egg 冰淇淋公司的知识图谱，使用圆形节点和直线边" />
   </a>
 </p>
 

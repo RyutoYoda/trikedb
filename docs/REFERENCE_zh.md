@@ -385,6 +385,8 @@ API 能做的事，命令行都能做（`pip install trikedb`，或者
 trikedb init --list                              # 有哪些模板、各自适合做什么
 trikedb init                                      # 创建图
 trikedb init graph.yaml --template agent-memory  # 写出一份
+trikedb connect codex                            # 把当前选中的图注册到 Codex
+trikedb connect claude                           # 注册到 Claude Code
 trikedb init --mcp-client claude-code             # 也创建 Claude Code 的 MCP 配置
 trikedb init graph.yaml --template minimal --force   # 覆盖已有文件
 ```
@@ -399,6 +401,9 @@ trikedb init graph.yaml --template minimal --force   # 覆盖已有文件
 TrikeDB 的必需 agent 基本规则作为内置 MCP server instructions 发送，先于任何工具调用。
 它不保存在图谱或 Markdown 文件中，也不会作为可编辑 playbook 显示在本体编辑器里。
 组织专属的附加规则可以作为全局 playbook 定义在图谱中，并在内置规则之后发送。
+`init` 默认不创建 MCP 客户端配置。从项目目录运行 `trikedb connect codex` 或
+`trikedb connect claude`，会通过已安装的客户端 CLI 注册当前选中的图。Codex 写入用户配置；
+Claude Code 写入项目的 `.mcp.json`。旧的 `--mcp-client claude-code` 选项仍然可用。
 
 不带 `--force` 时，`init` 拒绝覆盖已经存在的文件。文件就是数据库，
 所以这里的覆盖丢掉的不是一份草稿 —— 是整个数据库。每个模板在
@@ -742,6 +747,8 @@ JS/WASM 和许可证声明；文件更大，但可从无网络的 `file://` 打�
   画成红色菱形；那是在提示你把这个事件 promote 掉，而不是一个已经完成的形状
   （`--events AFFECTED_BY` 可以钉死哪些述语算数）
 - 明暗切换（会记住），内嵌内容哈希供 `trikedb check` 用
+- 右上角齿轮菜单可切换语言、明暗主题、节点形状和边线样式。默认使用圆形节点和直线；
+  事件标记仍为菱形。菜单中的 Graph guide 解释图形符号并链接到完整说明。
 
 ## Agent Workflow MCP
 

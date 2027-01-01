@@ -32,6 +32,8 @@ uv run trikedb stats graph.yaml
 uv run trikedb ui graph.yaml
 ```
 
+右上の歯車メニューで言語、テーマ、ノード形状、エッジ線を切り替えられます。初期表示は丸ノードと直線です。イベント表示はダイヤ形のままです。記号の意味はメニュー内の「グラフガイド」で確認できます。
+
 ## エージェントからグラフを使う
 
 MCPクライアントがサーバープロセスを起動します。`trikedb mcp graph.yaml`を単独でターミナルから実行しないでください。MCPクライアントが標準入力からJSON-RPCを送らないため、空行や入力終了でプロトコルエラーになります。既存グラフでは、`init`をやり直さず、クライアントにコマンドを登録します。
@@ -43,8 +45,7 @@ MCPクライアントがサーバープロセスを起動します。`trikedb mc
 プロジェクトディレクトリから登録します。
 
 ```bash
-# 上でuvが作ったプロジェクト内の.venvとgraph.yamlを使います。
-codex mcp add trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+uv run trikedb connect codex --name trikedb-cli-demo
 codex mcp list
 ```
 
@@ -55,7 +56,7 @@ CodexはユーザーのMCP設定に登録します。プロジェクトディレ
 プロジェクトディレクトリから登録します。
 
 ```bash
-claude mcp add --scope project trikedb-cli-demo -- "$(pwd)/.venv/bin/trikedb" mcp "$(pwd)/graph.yaml"
+uv run trikedb connect claude --name trikedb-cli-demo
 claude mcp list
 ```
 

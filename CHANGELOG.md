@@ -3,7 +3,15 @@
 Notable changes, newest first. Versions before 0.30.0 are in the
 [commit history](https://github.com/RyutoYoda/trikedb/commits/main).
 
-## Unreleased
+## 2.2.11 — 2027-01-01
+
+- Add `trikedb connect codex|claude` to register the graph in the current
+  directory through each installed MCP client's CLI, without replacing a
+  conflicting server entry.
+- Add graph-toolbar toggles between box and circle node shapes and between
+  curved and straight edges; event markers keep their distinct diamond shape.
+  Circle nodes and straight edges are the default. Group visual preferences in
+  a gear menu, add a graph guide, and show the package version in the sidebar.
 
 ## 2.2.10 — 2026-12-29
 
